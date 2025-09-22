@@ -9,6 +9,9 @@ import { renderToElement } from "@web/core/utils/render";
 function isTimelineCard(el) {
     return el.matches(".s_timeline_card");
 }
+function isTimelineRow(el) {
+    return el.matches(".s_timeline_row");
+}
 
 export class AddMilestoneAction extends BuilderAction {
     static id = "addMilestone";
@@ -35,6 +38,11 @@ export class TimelineOptionPlugin extends Plugin {
     static id = "timelineOption";
     /** @type {import("plugins").WebsiteResources} */
     resources = {
+        remove_disabled_reason_providers: (el) => {
+            if (this.isLastTimelineItem(el)) {
+                return _t("You can't remove the last item.");
+            }
+        },
         builder_actions: {
             AddMilestoneAction,
         },
@@ -95,6 +103,21 @@ export class TimelineOptionPlugin extends Plugin {
         const firstContentEl = timelineRowEl.querySelector(".s_timeline_content");
         timelineRowEl.append(firstContentEl);
         timelineCardEls.forEach((card) => card.classList.toggle("text-md-end"));
+    }
+
+    isLastTimelineItem(el) {
+        const timelineEl = el.closest(".s_timeline");
+        if (timelineEl) {
+            // Check if it's the last row
+            if (isTimelineRow(el)) {
+                return timelineEl.querySelectorAll(".s_timeline_row").length === 1;
+            }
+            // Check if it's the last card
+            if (isTimelineCard(el)) {
+                return timelineEl.querySelectorAll(".s_timeline_card").length === 1;
+            }
+        }
+        return false;
     }
 }
 
