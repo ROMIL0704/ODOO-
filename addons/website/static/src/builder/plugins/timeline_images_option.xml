@@ -6,10 +6,8 @@
         <BuilderButton
             type="'success'"
             action="'addItem'"
-            actionParam="'.s_timeline_images_row'"
-            actionValue="'beforebegin'"
-            preview="false"
-            applyTo="':scope > :has(.s_timeline_images_row)'">
+            actionParam="'.s_timeline_images_row:last-of-type'"
+            preview="false">
             Add Date
         </BuilderButton>
     </BuilderRow>

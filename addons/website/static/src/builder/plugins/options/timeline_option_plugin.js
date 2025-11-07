@@ -3,15 +3,41 @@ import { _t } from "@web/core/l10n/translation";
 import { localization } from "@web/core/l10n/localization";
 import { registry } from "@web/core/registry";
 import { withSequence } from "@html_editor/utils/resource";
+import { BuilderAction } from "@html_builder/core/builder_action";
+import { renderToElement } from "@web/core/utils/render";
 
 function isTimelineCard(el) {
     return el.matches(".s_timeline_card");
+}
+
+export class AddMilestoneAction extends BuilderAction {
+    static id = "addMilestone";
+    static dependencies = ["selection", "builderOptions"];
+    apply({ editingElement, value: position }) {
+        const rowContainerEl = editingElement.querySelector(".s_timeline_row_container");
+        // Clone dot Element to preserve same styling of the last element.
+        const dotElements = rowContainerEl.querySelectorAll(".o_dot");
+        const newDotEL = dotElements[dotElements.length - 1]?.cloneNode();
+        // Clone line ELement to preserve same styling.
+        const newDotLineEl = rowContainerEl.querySelector(".o_dot_line")?.cloneNode();
+        const newRowEl = renderToElement("website.s_timeline_row_additional", {
+            position,
+        });
+
+        newRowEl.prepend(newDotEL);
+        newRowEl.prepend(newDotLineEl);
+        rowContainerEl.append(newRowEl);
+        this.dependencies.builderOptions.setNextTarget(newRowEl);
+    }
 }
 
 export class TimelineOptionPlugin extends Plugin {
     static id = "timelineOption";
     /** @type {import("plugins").WebsiteResources} */
     resources = {
+        builder_actions: {
+            AddMilestoneAction,
+        },
         dropzone_selectors: {
             selector: ".s_timeline_row",
             dropNear: ".s_timeline_row",
@@ -27,6 +53,19 @@ export class TimelineOptionPlugin extends Plugin {
     setup() {
         this.isEditableRTL = this.config.isEditableRTL;
         this.isBackendRTL = localization.direction === "rtl";
+        this.upgradeSnippet();
+    }
+
+    // TODO: Remove this method when data-vxml is reintroduced.
+    upgradeSnippet() {
+        // This is for pages which already existed before the plugin was
+        // created.
+        const timelineEls = this.document.querySelectorAll(".s_timeline");
+        timelineEls.forEach((timelineEl) => {
+            timelineEl
+                .querySelector(".o_container_small div")
+                ?.classList.add("s_timeline_row_container");
+        });
     }
 
     getActiveOverlayButtons(target) {
