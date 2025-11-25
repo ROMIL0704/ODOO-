@@ -23,10 +23,22 @@ class TestMultistepManufacturingWarehouse(TestMrpCommon):
         product_form = Form(cls.env['product.product'])
         product_form.name = 'Stick'
         product_form.uom_id = cls.uom_unit
+<<<<<<< 792d3990b63b693685c92d26aa8db7dcb73556c4
         product_form.tracking = 'none'
         product_form.route_ids.clear()
         product_form.route_ids.add(cls.route_mto)
+||||||| 5e623af55fba64e812db6bcaf06d8f7c5d08f055
+        product_form.is_storable = True
+        product_form.route_ids.clear()
+        product_form.route_ids.add(cls.warehouse.mto_pull_id.route_id)
+=======
+        product_form.is_storable = True
+>>>>>>> 1fe64222748f5a3dd46895827b66203c16d704fb
         cls.finished_product = product_form.save()
+        # Assign the MTO route directly to avoid requiring route_ids to be
+        # visible in the form (which would need product_selectable routes to
+        # be present, an assumption that doesn't hold on DBs without demo data)
+        cls.finished_product.route_ids = cls.warehouse.mto_pull_id.route_id
 
         # Create raw product for manufactured product
         product_form = Form(cls.env['product.product'])
