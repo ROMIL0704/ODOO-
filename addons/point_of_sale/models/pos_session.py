@@ -474,6 +474,7 @@ class PosSession(models.Model):
 
         self.write({'state': 'closed'})
         self.env.flush_all()  # ensure sale.report is up to date
+        self.env.invalidate_all()  # invalidate after unlinking moves
         return True
 
     def _post_statement_difference(self, amount):
