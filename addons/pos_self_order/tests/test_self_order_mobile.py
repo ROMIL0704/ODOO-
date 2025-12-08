@@ -385,5 +385,45 @@ class TestSelfOrderMobile(SelfOrderCommonTest):
 
         self.start_tour('/pos/ui?config_id=%d' % self.pos_config.id, 'test_pos_self_order_table_transfer', login='pos_user')
 
+<<<<<<< a7fc7478366dacc301e5dc3a58c8219abefa41c7
         order = self.pos_config.current_session_id.order_ids[0]
         self.assertEqual(order.self_ordering_table_id, order.table_id)
+||||||| 30ecdec8ab1c82778347a37f3e0c7d3c78e7ad86
+        order = self.pos_config.current_session_id.order_ids[0]
+        self.assertEqual(order.self_ordering_table_id, order.table_id)
+
+    def test_self_order_meal_do_not_change_tracking_number_on_sync(self):
+        self.pos_config.write({
+            'self_ordering_mode': 'mobile',
+            'self_ordering_pay_after': 'meal',
+            'self_ordering_service_mode': 'table',
+            'use_presets': False,
+        })
+
+        self.pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config.current_session_id.set_opening_control(0, "")
+        self.start_tour(self.pos_config._get_self_order_route(), 'test_self_order_meal_do_not_change_tracking_number_on_sync')
+=======
+        orders = self.pos_config.current_session_id.order_ids
+        self.assertEqual(len(orders), 2, "Expected exactly 2 orders: the transferred self-order and an empty placeholder")
+        orders_with_lines = orders.filtered(lambda o: o.lines)
+        empty_orders = orders.filtered(lambda o: not o.lines)
+        self.assertEqual(len(orders_with_lines), 1, "Expected exactly one order with lines")
+        self.assertEqual(len(empty_orders), 1, "Expected exactly one empty order")
+        self_order = orders_with_lines[0]
+        self.assertEqual(self_order.self_ordering_table_id, self_order.table_id)
+        empty_order = empty_orders[0]
+        self.assertFalse(empty_order.lines, "Empty order should have no lines")
+
+    def test_self_order_meal_do_not_change_tracking_number_on_sync(self):
+        self.pos_config.write({
+            'self_ordering_mode': 'mobile',
+            'self_ordering_pay_after': 'meal',
+            'self_ordering_service_mode': 'table',
+            'use_presets': False,
+        })
+
+        self.pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config.current_session_id.set_opening_control(0, "")
+        self.start_tour(self.pos_config._get_self_order_route(), 'test_self_order_meal_do_not_change_tracking_number_on_sync')
+>>>>>>> b5739049d283b648e987f3186a423f89bdc9cd68
