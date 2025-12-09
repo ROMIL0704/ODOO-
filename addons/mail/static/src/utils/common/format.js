@@ -29,6 +29,12 @@ import { setAttributes } from "@web/core/utils/xml";
 const urlRegexp =
     /\b(?:https?:\/\/\d{1,3}(?:\.\d{1,3}){3}|(?:https?:\/\/|(?:www\.))[-a-z0-9@:%._+~#=\u00C0-\u024F\u1E00-\u1EFF]{1,256}\.[a-z]{2,13})\b(?:[-a-z0-9@:%_+~#?&[\]^|{}`\\'$//=\u00C0-\u024F\u1E00-\u1EFF]|[.]*[-a-z0-9@:%_+~#?&[\]^|{}`\\'$//=\u00C0-\u024F\u1E00-\u1EFF]|,(?!$| )|\.(?!$| |\.)|;(?!$| ))*/gi;
 const messageUrlRegExp = new RegExp(`^${escapeRegExp(getOrigin())}/mail/message/(\\d+)$`);
+const HTML_INLINE_ALLOWED_ATTRIBUTES = new Set(["href", "target", "data-oe-id", "data-oe-model"]);
+const HTML_INLINE_ALLOWED_CLASSES = new Set([
+    "btn", "btn-primary", "btn-secondary", "btn-link",
+    "o_mail_redirect", "o_channel_redirect", "o-discuss-mention",
+    "o_message_redirect", "o_inline_code"
+]);
 
 /**
  * @param {string|ReturnType<markup>} rawBody
@@ -376,6 +382,60 @@ export function convertBrToLineBreak(str) {
 
 export function convertLineBreakToBr(str) {
     return htmlReplace(str, /(\r|\n)/g, () => markup`<br/>`);
+}
+
+/**
+ * Converts rich HTML into a sanitized inline-only fragment by flattening block
+ * elements into spaced text and preserving only the allowed inline tags and attributes.
+ *
+ * @param {string|ReturnType<markup>} richbody
+ * @returns {ReturnType<markup>}
+ */
+export function htmlToHtmlInline(richbody) {
+    const doc = createDocumentFragmentFromContent(richbody || "");
+    const body = doc.body;
+
+    const isPreviewBlock = (node) => {
+        return node.nodeType === Node.ELEMENT_NODE && ["DIV", "P"].includes(node.tagName);
+    };
+
+    const sanitizeNode = (node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            for (const attr of [...node.attributes]) {
+                if (attr.name === "class") {
+                    const keptClasses = attr.value
+                        .split(/\s+/)
+                        .filter((cls) => HTML_INLINE_ALLOWED_CLASSES.has(cls));
+
+                    if (keptClasses.length) {
+                        node.setAttribute("class", keptClasses.join(" "));
+                    } else {
+                        node.removeAttribute("class");
+                    }
+                } else if (!HTML_INLINE_ALLOWED_ATTRIBUTES.has(attr.name)) {
+                    node.removeAttribute(attr.name);
+                }
+            }
+        }
+
+        for (const child of [...node.childNodes]) {
+            sanitizeNode(child);
+        }
+
+        for (const child of [...node.childNodes]) {
+            if (child.nodeType === Node.ELEMENT_NODE && child.tagName === "BR") {
+                child.replaceWith("\u00A0");
+            }
+        }
+
+        for (let child = node.firstChild; child?.nextSibling; child = child.nextSibling) {
+            if (isPreviewBlock(child) && isPreviewBlock(child.nextSibling)) {
+                node.insertBefore(body.ownerDocument.createTextNode("\u00A0"), child.nextSibling);
+            }
+        }
+    };
+    sanitizeNode(body);
+    return htmlTrim(getInnerHtml(body)) ?? "";
 }
 
 export function cleanTerm(term) {

@@ -1,4 +1,4 @@
-import { addLink, parseAndTransform } from "@mail/utils/common/format";
+import { addLink, htmlToHtmlInline, parseAndTransform } from "@mail/utils/common/format";
 import { useSequential } from "@mail/utils/common/hooks";
 import {
     contains,
@@ -238,4 +238,30 @@ test("isSequential doesn't execute intermediate call.", async () => {
     const result = await Promise.all([sequence(), sequence(), sequence(), sequence(), sequence()]);
     expect(result).toEqual([1, undefined, undefined, undefined, 5]);
     expect.verifySteps(["1", "5"]);
+});
+
+test("htmlToHtmlInline strips inline styles while keeping inline formatting", () => {
+    expect(
+        htmlToHtmlInline(
+            markup`<p><strong style="display:block;margin-bottom:200px;"><em>Formatted Text</em></strong></p>`
+        ).toString()
+    ).toBe("<p><strong><em>Formatted Text</em></strong></p>");
+});
+
+test("htmlToHtmlInline keeps whitelisted link classes and attributes", () => {
+    expect(
+        htmlToHtmlInline(
+            markup`<a href="/odoo" class="btn btn-primary o_mail_redirect px-3" data-oe-id="7" data-oe-model="mail.message" style="display:block">Test</a>`
+        ).toString()
+    ).toBe(
+        '<a href="/odoo" class="btn btn-primary o_mail_redirect" data-oe-id="7" data-oe-model="mail.message">Test</a>'
+    );
+});
+
+test("htmlToHtmlInline drops non-whitelisted classes on non-links", () => {
+    expect(
+        htmlToHtmlInline(
+            markup`<div class="mb-5">Before</div><div class="text-danger" style="font-size: 42px">After</div>`
+        ).toString()
+    ).toBe("<div>Before</div>\u00a0<div>After</div>");
 });
