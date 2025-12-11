@@ -51,6 +51,8 @@ class ProviderGelato(models.Model):
             is_gelato_order = any(source.order_line.product_id.mapped("gelato_product_uid"))
         elif source._name == "stock.picking":
             is_gelato_order = any(source.move_ids.product_id.mapped("gelato_product_uid"))
+        elif source._name == "delivery.note":
+            is_gelato_order = any(source.note_line_ids.product_id.mapped("gelato_product_uid"))
         else:
             raise UserError(_("Invalid source document type"))
         if is_gelato_order:
