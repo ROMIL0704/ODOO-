@@ -15,7 +15,7 @@ import {
 } from "@html_editor/others/embedded_components/embedding_sets";
 import { normalizeHTML } from "@html_editor/utils/html";
 import { Wysiwyg } from "@html_editor/wysiwyg";
-import { Component, markup, status } from "@odoo/owl";
+import { Component, markup, onWillUnmount, status } from "@odoo/owl";
 import { localization } from "@web/core/l10n/localization";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
@@ -120,6 +120,16 @@ export class HtmlField extends Component {
                 this.editor.trigger("on_model_changed_handlers", value);
             }
         });
+        onWillUnmount(() => {
+            // Remove pending attachments on Discard record.
+            if (this.props.record.isNew) {
+                const pendingIds = this.getUnmappedAttachmentsIds(this.editor.editable);
+                if (!pendingIds.length) {
+                    return;
+                }
+                this.env.model.orm.unlink("ir.attachment", pendingIds);
+            }
+        });
     }
 
     get value() {
@@ -161,8 +171,13 @@ export class HtmlField extends Component {
         stripVersion(element);
     }
 
-    async updateValue(value, { changeId } = { changeId: this.lastChangeId }) {
+    async updateValue(value, { changeId, pendingAttachmentIds } = { changeId: this.lastChangeId }) {
         this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
+        if (pendingAttachmentIds?.length) {
+            this.props.record.context["pending_attachment_ids"] = pendingAttachmentIds;
+        } else {
+            delete this.props.record.context["pending_attachment_ids"];
+        }
         await this.props.record.update({ [this.props.name]: value }).then(
             () => {
                 if (this.lastChangeId === changeId) {
@@ -200,12 +215,15 @@ export class HtmlField extends Component {
             return;
         }
         if (this.isDirty) {
+            const pendingAttachmentIds = !this.props.record?.resId
+                ? this.editor.shared.media?.getUnmappedAttachmentsIds?.(this.editor.editable)
+                : [];
             if (this.state.showCodeView) {
-                await this.updateValue(this.codeViewRef.el.value);
+                await this.updateValue(this.codeViewRef.el.value, { pendingAttachmentIds });
                 return;
             }
             if (urgent) {
-                await this.updateValue(this.editor.getContent());
+                await this.updateValue(this.editor.getContent(), { pendingAttachmentIds });
             }
             const changeId = this.lastChangeId;
             const el = await this.getEditorContent();
@@ -213,7 +231,7 @@ export class HtmlField extends Component {
             this.clearElementToCompare(el);
             const comparisonValue = el.innerHTML;
             if (!urgent || (urgent && this.lastValue !== comparisonValue)) {
-                await this.updateValue(content, { changeId });
+                await this.updateValue(content, { changeId, pendingAttachmentIds });
             }
         }
     }
