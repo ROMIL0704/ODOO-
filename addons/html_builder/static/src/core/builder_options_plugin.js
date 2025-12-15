@@ -128,7 +128,7 @@ import { omit } from "@web/core/utils/objects";
 
 export class BuilderOptionsPlugin extends Plugin {
     static id = "builderOptions";
-    static dependencies = ["operation", "history"];
+    static dependencies = ["operation", "domMutation", "history"];
     static shared = [
         "checkElement",
         "closestWithOption",
@@ -147,10 +147,13 @@ export class BuilderOptionsPlugin extends Plugin {
     ];
     /** @type {import("plugins").BuilderResources} */
     resources = {
-        on_will_add_step_handlers: this.onWillAddStep.bind(this),
-        on_step_added_handlers: this.onStepAdded.bind(this),
-        on_undone_handlers: (revertedStep) => this.restoreContainers(revertedStep, "undo"),
-        on_redone_handlers: (revertedStep) => this.restoreContainers(revertedStep, "redo"),
+        history_data_keys: ["currentTarget", "nextTarget"],
+        on_current_history_data_reset_handlers: () => {
+            this.targetState = {};
+        },
+        on_history_committed_handlers: this.onHistoryCommitted.bind(this),
+        on_undone_handlers: (revertedCommit) => this.restoreContainers(revertedCommit, "undo"),
+        on_redone_handlers: (revertedCommit) => this.restoreContainers(revertedCommit, "redo"),
         clean_for_save_processors: this.cleanForSave.bind(this),
         reload_context_processors: (context, el) => {
             if (el) {
@@ -179,9 +182,22 @@ export class BuilderOptionsPlugin extends Plugin {
             }
             return buttons;
         },
+        pending_commit_data_processors: this.processCommitData.bind(this),
+        save_point_data_processors: (data) => ({
+            ...data,
+            targetState: { ...this.targetState },
+        }),
+        on_savepoint_restored_handlers: (savePoint) => {
+            // Note AGE: this is the `extraStepInfos` stuff.
+            if ("targetState" in savePoint.data) {
+                this.targetState = { ...savePoint.data.targetState };
+            }
+        },
     };
 
     setup() {
+        /** @type { current?: Node, next?: Node } */
+        this.targetState = {};
         this.builderOptions = this.computeBuilderOptionsFromTemplate();
         this.builderOptionsContext = new Map();
         this.builderOptionsDependencies = new Map();
@@ -279,9 +295,9 @@ export class BuilderOptionsPlugin extends Plugin {
     }
 
     updateContainers(target, { forceUpdate = false } = {}) {
-        if (this.dependencies.history.getIsCurrentStepModified()) {
+        if (this.dependencies.domMutation.hasStagedMutations()) {
             console.warn(
-                "Should not have any mutations in the current step when you update the container selection"
+                "Should not have any mutations in the current commit when you update the container selection"
             );
         }
         if (this.dependencies.history.getIsPreviewing()) {
@@ -331,6 +347,19 @@ export class BuilderOptionsPlugin extends Plugin {
 
     getTarget() {
         return this.target;
+    }
+
+    processCommitData(data) {
+        const origin = data.origin;
+        if (!origin) {
+            // Store the current target in the current commit.
+            this.targetState.current = this.target;
+        }
+        return {
+            ...data,
+            currentTarget: origin ? origin.data.currentTarget : this.targetState.current,
+            nextTarget: origin ? origin.data.nextTarget : this.targetState.next,
+        };
     }
 
     deactivateContainers() {
@@ -478,7 +507,7 @@ export class BuilderOptionsPlugin extends Plugin {
                 button.handler = (...args) => {
                     this.dependencies.operation.next(async () => {
                         await handler(...args);
-                        this.dependencies.history.addStep();
+                        this.dependencies.history.commit();
                     });
                 };
             }
@@ -500,8 +529,8 @@ export class BuilderOptionsPlugin extends Plugin {
 
     /**
      * Activates the containers of the given element or deactivate them if false
-     * is given. They will be (de)activated once the current step is added (see
-     * `onStepAdded`).
+     * is given. They will be (de)activated once the current commit is added (see
+     * `onCommitted`).
      *
      * @param {HTMLElement|Boolean} targetEl the element to activate or `false`
      */
@@ -522,18 +551,21 @@ export class BuilderOptionsPlugin extends Plugin {
             }
         }
         // Store the next target to activate in the current step.
-        this.dependencies.history.setStepExtra("nextTarget", targetEl);
+        this.targetState.next = targetEl;
     }
 
-    onWillAddStep() {
-        // Store the current target in the current step.
-        this.dependencies.history.setStepExtra("currentTarget", this.target);
-    }
-
-    onStepAdded({ step }) {
+    onHistoryCommitted(commit) {
+        if (commit.type === "undo") {
+            if ("currentTarget" in commit.data) {
+                this.targetState.current = commit.data.currentTarget;
+            }
+            if ("nextTarget" in commit.data) {
+                this.targetState.next = commit.data.nextTarget;
+            }
+        }
         // If a target is specified, activate its containers, otherwise simply
         // update them.
-        const nextTargetEl = step.extraStepInfos.nextTarget;
+        const nextTargetEl = commit.data.nextTarget;
         if (nextTargetEl) {
             this.updateContainers(nextTargetEl, { forceUpdate: true });
         } else if (nextTargetEl === false) {
@@ -544,17 +576,17 @@ export class BuilderOptionsPlugin extends Plugin {
     }
 
     /**
-     * Restores the containers of the target stored in the reverted step.
+     * Restores the containers of the target stored in the reverted commit.
      *
-     * @param {Object} revertedStep the step
+     * @param {Object} revertedCommit the commit
      * @param {String} mode "undo" or "redo"
      */
-    restoreContainers(revertedStep, mode) {
-        if (revertedStep && revertedStep.extraStepInfos.currentTarget) {
-            let targetEl = revertedStep.extraStepInfos.currentTarget;
-            // If the step was supposed to activate another target, activate
+    restoreContainers(revertedCommit, mode) {
+        if (revertedCommit && revertedCommit.data.currentTarget) {
+            let targetEl = revertedCommit.data.currentTarget;
+            // If the commit was supposed to activate another target, activate
             // this one instead.
-            const nextTarget = revertedStep.extraStepInfos.nextTarget;
+            const nextTarget = revertedCommit.data.nextTarget;
             if (mode === "redo" && (nextTarget || nextTarget === false)) {
                 targetEl = nextTarget;
             }

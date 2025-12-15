@@ -14,10 +14,10 @@ export class PositionPlugin extends Plugin {
     static id = "position";
     /** @type {import("plugins").EditorResources} */
     resources = {
-        // todo: it is strange that the position plugin is aware of on_external_history_step_added_handlers and on_history_reset_from_steps_handlers.
-        on_external_history_step_added_handlers: this.layoutGeometryChange.bind(this),
-        on_history_reset_from_steps_handlers: this.layoutGeometryChange.bind(this),
-        on_step_added_handlers: this.layoutGeometryChange.bind(this),
+        // todo: it is strange that the position plugin is aware of on_external_history_commit_added_handlers and on_history_reset_from_commits_handlers.
+        on_external_history_commit_added_handlers: this.layoutGeometryChange.bind(this),
+        on_history_reset_from_commits_handlers: this.layoutGeometryChange.bind(this),
+        on_history_committed_handlers: this.layoutGeometryChange.bind(this),
         on_will_filter_mutation_record_handlers:
             this.handlePotentialLayoutGeometryChange.bind(this),
     };
@@ -49,14 +49,35 @@ export class PositionPlugin extends Plugin {
         }
     }
 
+    /**
+     * @param {import("@html_editor/core/dom_mutation_plugin").NativeMutation[]} records
+     */
     handlePotentialLayoutGeometryChange(records) {
         for (const record of records) {
-            if (
-                record.type === "classList" ||
-                (record.type === "attributes" && record.attributeName === "style")
-            ) {
-                this.debouncedLayoutGeometryChange();
-                return;
+            if (record.type === "attributes") {
+                let hasChange = false;
+                if (record.attributeName === "class") {
+                    // Check if there's a significant class change.
+                    // TODO AGE: should this be done via a shared function?
+                    const systemClasses = this.getResource("system_classes");
+                    const removeSystemClasses = (cls) =>
+                        new Set(cls && [...cls].filter((cl) => !systemClasses.includes(cl)));
+                    const classesBefore = removeSystemClasses(record.oldValue?.split(" "));
+                    const classesAfter = removeSystemClasses(record.target.classList);
+                    const classChange = new Set([
+                        ...classesAfter.difference(classesBefore),
+                        ...classesBefore.difference(classesAfter),
+                    ]);
+                    if (classChange.size) {
+                        hasChange = true;
+                    }
+                } else if (record.attributeName === "style") {
+                    hasChange = true;
+                }
+                if (hasChange) {
+                    this.debouncedLayoutGeometryChange();
+                    return;
+                }
             }
         }
     }

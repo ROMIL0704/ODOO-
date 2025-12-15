@@ -2,7 +2,7 @@ import { registry } from "@web/core/registry";
 import { Colibri } from "@web/public/colibri";
 import { Interaction } from "@web/public/interaction";
 import { patch } from "@web/core/utils/patch";
-import { setupIgnoreDOMMutations } from "@website/js/content/auto_hide_menu";
+import { setupWithIgnore } from "@website/js/content/auto_hide_menu";
 import { omit } from "@web/core/utils/objects";
 import { Cache } from "@web/core/utils/cache";
 import { rpc } from "@web/core/network/rpc";
@@ -53,7 +53,7 @@ export const websiteEditService = {
         let editableInteractions = null;
         let previewInteractions = null;
         const patches = [];
-        const historyCallbacks = {};
+        const domMutationCallbacks = {};
         const shared = {};
         // A cached rpc to be used for edit/preview mode interactions
         // (e.g., when dynamic snippets are loading content with the
@@ -127,19 +127,19 @@ export const websiteEditService = {
             patches.push(
                 patch(Colibri.prototype, {
                     setupInteraction() {
-                        historyCallbacks.ignoreDOMMutations(() => {
+                        domMutationCallbacks.ignore(() => {
                             super.setupInteraction();
                         });
                         this.interaction.setupConfigurationSnapshot();
                     },
                     destroyInteraction() {
-                        historyCallbacks.ignoreDOMMutations(() => {
+                        domMutationCallbacks.ignore(() => {
                             super.destroyInteraction();
                         });
                     },
                     protectSyncAfterAsync(interaction, name, fn) {
                         fn = super.protectSyncAfterAsync(interaction, name, fn);
-                        return (...args) => historyCallbacks.ignoreDOMMutations(() => fn(...args));
+                        return (...args) => domMutationCallbacks.ignore(() => fn(...args));
                     },
                     addListener(target, event, fn, options) {
                         const boundFn = fn.bind(this.interaction);
@@ -162,20 +162,20 @@ export const websiteEditService = {
                             delete options?.keepInHistory;
                         }
                         let stealthFn = fn;
-                        if (historyCallbacks.ignoreDOMMutations && !fn.isHandler && stealth) {
+                        if (domMutationCallbacks.ignore && !fn.isHandler && stealth) {
                             stealthFn = (...args) =>
-                                historyCallbacks.ignoreDOMMutations(() => fn(...args));
+                                domMutationCallbacks.ignore(() => fn(...args));
                         }
                         return super.addListener(target, event, stealthFn, options);
                     },
                     applyAttr(...args) {
-                        historyCallbacks.ignoreDOMMutations(() => super.applyAttr(...args));
+                        domMutationCallbacks.ignore(() => super.applyAttr(...args));
                     },
                     applyTOut(...args) {
-                        historyCallbacks.ignoreDOMMutations(() => super.applyTOut(...args));
+                        domMutationCallbacks.ignore(() => super.applyTOut(...args));
                     },
                     startInteraction(...args) {
-                        historyCallbacks.ignoreDOMMutations(() => super.startInteraction(...args));
+                        domMutationCallbacks.ignore(() => super.startInteraction(...args));
                     },
                 }),
                 patch(Interaction.prototype, {
@@ -269,7 +269,7 @@ export const websiteEditService = {
                 removePatch();
             }
             patches.length = 0;
-            setupIgnoreDOMMutations(null);
+            setupWithIgnore(null);
         };
         const applyAction = (actionId, spec) => {
             shared.builderActions.applyAction(actionId, spec);
@@ -317,8 +317,8 @@ export const websiteEditService = {
                 })
             );
             Object.assign(shared, ev.shared);
-            historyCallbacks.ignoreDOMMutations = shared.history.ignoreDOMMutations;
-            setupIgnoreDOMMutations(shared.history.ignoreDOMMutations);
+            domMutationCallbacks.ignore = shared.domMutation.ignore;
+            setupWithIgnore(shared.domMutation.ignore);
         };
 
         window.parent.document.addEventListener("edit_page", handleEditPage);
