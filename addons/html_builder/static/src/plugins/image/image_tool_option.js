@@ -20,6 +20,16 @@ export class ImageToolOption extends BaseOptionComponent {
         ImageTransformOption,
         MediaSizeOption,
     };
+<<<<<<< 6fdb9a1a1215426a78a8824594db0c3c470b2d89
+||||||| 705fd82b6f69fcb6f3a3858febd3883dbf16f879
+    static selector = "img";
+    static exclude = "[data-oe-type='image'] > img";
+    static name = "imageToolOption";
+=======
+    static selector = "img";
+    static exclude = "[data-oe-type='image'] > img:not([data-attachment-id])";
+    static name = "imageToolOption";
+>>>>>>> f839263ec353ce59f22f495dfaacc0525b546fd1
     setup() {
         super.setup();
         this.state = useDomState(async (editingElement) => {
@@ -30,6 +40,7 @@ export class ImageToolOption extends BaseOptionComponent {
                 isGridMode: editingElement.closest(".o_grid_mode, .o_grid"),
                 isSocialMediaImg: editingElement.classList.contains("social_media_img"),
                 isDynamicSVG: editingElement.matches(dynamicSVGSelector),
+                isImageBinaryField: editingElement.parentElement.matches("[data-oe-type=image]"),
                 showCropTool,
             };
         });

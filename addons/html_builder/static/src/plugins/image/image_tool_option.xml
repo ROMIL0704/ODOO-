@@ -2,7 +2,13 @@
 <templates xml:space="preserve">
 
 <t t-name="html_builder.ImageToolOption">
+<<<<<<< 6fdb9a1a1215426a78a8824594db0c3c470b2d89
     <t t-if="!this.state.isGridMode and !this.state.isSocialMediaImg">
+||||||| 705fd82b6f69fcb6f3a3858febd3883dbf16f879
+    <t t-if="!state.isGridMode and !state.isSocialMediaImg">
+=======
+    <t t-if="!state.isGridMode and !state.isSocialMediaImg and !state.isImageBinaryField">
+>>>>>>> f839263ec353ce59f22f495dfaacc0525b546fd1
         <MediaSizeOption level="1"/>
     </t>
     <BuilderRow label.translate="Transform" level="1" preview="false">
@@ -10,7 +16,13 @@
             <BuilderButton t-if="this.state.showCropTool" title.translate="Crop image" action="'cropImage'" icon="'fa-crop'" id="'cropImage'" />
             <BuilderButton title.translate="Reset crop" action="'resetCrop'" t-if="this.state.showCropTool and this.isActiveItem('cropImage')" icon="'oi-close'" className="'btn-danger-color-hover border-start-0 rounded-start-0 m-0 py-0 flex-grow-0'" />
         </div>
+<<<<<<< 6fdb9a1a1215426a78a8824594db0c3c470b2d89
         <ImageTransformOption t-if="!this.state.isImageAnimated and !this.state.isSocialMediaImg" />
+||||||| 705fd82b6f69fcb6f3a3858febd3883dbf16f879
+        <ImageTransformOption t-if="!state.isImageAnimated and !state.isSocialMediaImg" />
+=======
+        <ImageTransformOption t-if="!state.isImageAnimated and !state.isSocialMediaImg and !state.isImageBinaryField" />
+>>>>>>> f839263ec353ce59f22f495dfaacc0525b546fd1
     </BuilderRow>
     <ImageFilterOption level="1"/>
     <ImageFormatOption level="1"/>
@@ -18,14 +30,14 @@
         <t t-if="!this.state.isDynamicSVG">
             <ImageShapeOption />
         </t>
-        <BuilderRow label.translate="Description"
+        <BuilderRow label.translate="Description" t-if="!state.isImageBinaryField"
             tooltip.translate="'Alt tag' specifies an alternate text for an image, if the image cannot be displayed (slow connection, missing image, screen reader ...).">
             <BuilderTextInput
                 action="'alt'"
                 placeholder.translate="Alt tag"
                 />
         </BuilderRow>
-        <BuilderRow label.translate="Tooltip"
+        <BuilderRow label.translate="Tooltip" t-if="!state.isImageBinaryField"
             tooltip.translate="'Title tag' is shown as a tooltip when you hover the picture.">
             <BuilderTextInput
                 attributeAction="'title'"
