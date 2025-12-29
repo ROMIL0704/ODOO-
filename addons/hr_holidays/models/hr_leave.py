@@ -609,6 +609,40 @@ Versions:
                         days = 1 if not leave.request_unit_half or leave.request_date_from_period != leave.request_date_to_period else 0.5
                     else:
                         days = hours / 24
+                elif calendar.duration_based and leave.request_unit_hours:
+                    employee_tz = pytz.timezone(leave.employee_id.tz or calendar.tz or 'UTC')
+                    start_local = pytz.utc.localize(leave.date_from).astimezone(employee_tz)
+                    end_local = pytz.utc.localize(leave.date_to).astimezone(employee_tz)
+
+                    schedule = defaultdict(lambda: [0.0, 0.0])
+                    for att in calendar.attendance_ids:
+                        if not att.display_type and att.day_period != 'lunch':
+                            wd = int(att.dayofweek)
+                            schedule[wd][0] += att.duration_hours
+                            schedule[wd][1] += att.duration_days
+
+                    total_hours = total_days = 0.0
+
+                    for i in range((end_local.date() - start_local.date()).days + 1):
+                        current_date = start_local.date() + timedelta(days=i)
+                        s_hrs, s_days = schedule[current_date.weekday()]
+                        if not s_hrs:
+                            continue
+
+                        day_start = employee_tz.localize(datetime.combine(current_date, time.min))
+                        day_end = employee_tz.localize(datetime.combine(current_date, time.max))
+                        consumed = min(
+                            (min(end_local, day_end) - max(start_local, day_start)).total_seconds() / 3600,
+                            s_hrs)
+
+                        if consumed <= 0:
+                            continue
+
+                        total_hours += consumed
+                        total_days += s_days * (consumed / s_hrs)
+
+                    result[leave.id] = (total_days, total_hours)
+                    continue
                 elif leave.leave_type_request_unit == 'day' and check_leave_type:
                     # list of tuples (day, hours)
                     work_time_per_day_list = work_time_per_day_mapped[leave.date_from, leave.date_to, leave.holiday_status_id.include_public_holidays_in_duration, calendar][leave.employee_id.id]
