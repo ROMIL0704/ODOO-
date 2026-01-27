@@ -221,8 +221,8 @@ class LivechatController(http.Controller):
         channel = request.env["discuss.channel"].search([("id", "=", channel_id)])
         if not channel:
             raise NotFound()
-        user, guest = request.env["res.users"]._get_current_persona()
-        tz = ZoneInfo(user.tz or guest.timezone or "UTC")
+        customer_tz = channel._get_livechat_customer_timezone()
+        tz = ZoneInfo(customer_tz)
         pdf, _type = (
             request.env["ir.actions.report"]
             .sudo()
@@ -243,8 +243,9 @@ class LivechatController(http.Controller):
                 },
             )
         )
+        timestamp = channel.create_date.astimezone(tz).strftime("%b %d, %I:%M %p")
         headers = [
-            ("Content-Disposition", content_disposition(f"transcript_{channel.id}.pdf", "inline")),
+            ("Content-Disposition", content_disposition(f"Live Chat - {request.env.company.name} - {timestamp}.pdf", "inline")),
             ("Content-Length", len(pdf)),
             ("Content-Type", "application/pdf"),
         ]
