@@ -297,6 +297,8 @@ export class FormatPlugin extends Plugin {
                     ((isTextNode(n) &&
                         (isVisibleTextNode(n) ||
                             isZWS(n) ||
+                            // keep FEFF for stable reselection
+                            isZwnbsp(n) ||
                             (/^\n+$/.test(n.nodeValue) && !applyStyle))) ||
                         (n.nodeName === "BR" &&
                             (isFakeLineBreak(n) ||
@@ -309,6 +311,10 @@ export class FormatPlugin extends Plugin {
             )
         );
         const unformattedTextNodes = selectedNodes.filter((n) => {
+            // Don't apply formatting to FEFF.
+            if (isZwnbsp(n)) {
+                return false;
+            }
             if (!(this.checkPredicates("is_formattable_node_predicates", n) ?? true)) {
                 return false;
             }
