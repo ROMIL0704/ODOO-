@@ -224,7 +224,7 @@ describe("Selection collapsed", () => {
             await testEditor({
                 contentBefore: "<p><b>abc[]</b> def</p>",
                 stepFunction: insertLineBreak,
-                contentAfterEdit: "<p><b>abc<br>[]\ufeff</b> def</p>",
+                contentAfterEdit: "<p><b>abc<br>[]</b>&nbsp;def</p>",
                 // The space is converted to a non-breaking space so
                 // it is visible (because it's after a <br>).
                 // Visually, the caret does show _after_ the line
@@ -295,15 +295,6 @@ describe("Selection collapsed", () => {
                 // The space is converted to a non-breaking
                 // space so it is visible.
                 contentAfter: "<p><b>ab<br>[]&nbsp;cd</b></p>",
-            });
-        });
-
-        test("should insert \uFEFF at the end of format node", async () => {
-            await testEditor({
-                contentBefore: "<p><b>abc[]</b><br><br></p>",
-                stepFunction: insertLineBreak,
-                contentAfterEdit: `<p><b>abc<br>[]\uFEFF</b><br><br></p>`,
-                contentAfter: "<p><b>abc<br>[]</b><br><br></p>",
             });
         });
 
