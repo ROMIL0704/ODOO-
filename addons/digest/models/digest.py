@@ -461,7 +461,15 @@ class DigestDigest(models.Model):
         """
         start, end, companies = self._get_kpi_compute_parameters()
 
+        company_field = self._get_company_field(model)
+
         base_domain = Domain([
+<<<<<<< 1fad22f5ccddda54988469e438ca5fce4caa9521
+||||||| 643cc6e079ece7ebeda252b1a04c367779b051af
+            ('company_id', 'in', companies.ids),
+=======
+            (company_field, 'in', companies.ids),
+>>>>>>> c1d919a12596ae9cbfc41670e2ff99e9e5fe5800
             (date_field, '>=', start),
             (date_field, '<', end),
         ])
@@ -472,7 +480,13 @@ class DigestDigest(models.Model):
 
         values = self.env[model]._read_group(
             domain=base_domain,
+<<<<<<< 1fad22f5ccddda54988469e438ca5fce4caa9521
             groupby=[] if is_cross_company else ['company_id'],
+||||||| 643cc6e079ece7ebeda252b1a04c367779b051af
+            groupby=['company_id'],
+=======
+            groupby=[company_field],
+>>>>>>> c1d919a12596ae9cbfc41670e2ff99e9e5fe5800
             aggregates=[f'{sum_field}:sum'] if sum_field else ['__count'],
         )
 
@@ -486,8 +500,17 @@ class DigestDigest(models.Model):
                 company = digest.company_id or self.env.company
                 digest[digest_kpi_field] = values_per_company.get(company.id, 0)
 
+<<<<<<< 1fad22f5ccddda54988469e438ca5fce4caa9521
     @api.model
     def _get_all_kpi_fields(self):
+||||||| 643cc6e079ece7ebeda252b1a04c367779b051af
+    def _get_kpi_fields(self):
+=======
+    def _get_company_field(self, model):
+        return 'company_ids' if model in ['res.users'] else 'company_id'
+
+    def _get_kpi_fields(self):
+>>>>>>> c1d919a12596ae9cbfc41670e2ff99e9e5fe5800
         return [field_name for field_name, field in self._fields.items()
                 if field.type == 'boolean' and field_name.startswith(('kpi_', 'x_kpi_', 'x_studio_kpi_'))]
 
