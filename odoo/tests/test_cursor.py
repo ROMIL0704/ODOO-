@@ -82,11 +82,9 @@ class TestCursor(Cursor):
         self._cnx._check_savepoint()
         return super().execute(*args, **kwargs)
 
-    def close(self):
-        if self._closed:
-            return
+    def _close(self):
         try:
-            super().close()
+            super()._close()
         finally:
             tos = self._cursors_stack.pop()
             if tos is not self:
