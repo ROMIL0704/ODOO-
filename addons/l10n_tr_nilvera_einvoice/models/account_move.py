@@ -1,11 +1,17 @@
 import base64
+import logging
 import uuid
-from markupsafe import Markup
+from json import JSONDecodeError
 from urllib.parse import quote, urlencode, urlparse
 
-from odoo import Command, _, api, fields, models
-from odoo.exceptions import UserError
+from markupsafe import Markup
+
+from odoo import _, Command, api, fields, models
+from odoo.exceptions import UserError, ValidationError
+
 from odoo.addons.l10n_tr_nilvera.lib.nilvera_client import _get_nilvera_client
+
+_logger = logging.getLogger(__name__)
 
 MOVE_TYPE_CATEGORY_MAP = {
     "out_invoice": {
@@ -22,6 +28,19 @@ CATEGORY_MOVE_TYPE_MAP = {
     "sale": "out_invoice",
     "purchase": "in_invoice",
 }
+
+TICARIFATURA_ANSWER_TO_FIELD_VALUE_MAP = {
+    "approved": "commercial_approved",
+    "rejected": "commercial_rejected",
+    "documentAnsweredAutomatically": "commercial_answered_automatically",
+}
+
+UNSYNCED_COMMERCIAL_MOVE_DOMAIN = [
+    ("move_type", "in", ["out_invoice", "in_invoice"]),
+    ("l10n_tr_gib_invoice_scenario", "=", "TICARIFATURA"),
+    ("l10n_tr_nilvera_send_status", "=", "succeed"),
+    ("partner_id", "!=", False),  # Partner's status is needed to determine endpoint when fetching response
+]
 
 
 class AccountMove(models.Model):
@@ -44,6 +63,9 @@ class AccountMove(models.Model):
             ('succeed', "Successful"),
             ('waiting', "Waiting"),
             ('unknown', "Unknown"),
+            ('commercial_approved', "Approved (Commercial)"),
+            ('commercial_answered_automatically', "Approved Automatically (Commercial)"),
+            ('commercial_rejected', "Rejected (Commercial)"),
         ],
         string="Nilvera Status",
         readonly=True,
@@ -62,6 +84,7 @@ class AccountMove(models.Model):
         selection=[
             ('TEMELFATURA', "Basic"),
             ('KAMU', "Public Sector"),
+            ('TICARIFATURA', "Commercial"),
         ],
         default='TEMELFATURA',
         string="Invoice Scenario",
@@ -134,6 +157,10 @@ class AccountMove(models.Model):
         string="Partner Nilvera Status",
         related='partner_id.l10n_tr_nilvera_customer_status',
         help="Shows the Nilvera status of the customer. ",
+    )
+    l10n_tr_ticarifatura_status_check_priority = fields.Integer(
+        string="Commercial Status Check Priority",
+        copy=False,
     )
     l10n_tr_nilvera_pdf_file = fields.Binary(
         attachment=True,
@@ -210,11 +237,11 @@ class AccountMove(models.Model):
 
     def button_draft(self):
         # EXTENDS account
-        for move in self.filtered(lambda move: move.l10n_tr_nilvera_uuid and move.move_type == 'out_invoice'):
+        for move in self.filtered(lambda move: move.l10n_tr_nilvera_uuid and move.move_type in {'out_invoice', 'in_invoice'}):
             if move.l10n_tr_nilvera_send_status == 'error':
                 move.message_post(body=_("To preserve accounting integrity and comply with legal requirements, invoices cannot be reused once an error occurs. Please create a new invoice to continue."))
-            elif move.l10n_tr_nilvera_send_status != 'not_sent':
-                raise UserError(_("You cannot reset to draft an entry that has been sent to Nilvera."))
+            elif move.l10n_tr_nilvera_send_status not in {"not_sent", "commercial_rejected"}:
+                raise UserError(_("You cannot reset to draft an entry that has been sent/received from Nilvera."))
         super().button_draft()
 
     def _l10n_tr_nilvera_einvoice_check_invalid_invoice_reference(self):
@@ -339,7 +366,6 @@ class AccountMove(models.Model):
 
                     nilvera_status = response.get('InvoiceStatus', {}).get('Code') or response.get('StatusCode')
                     if nilvera_status in dict(invoice._fields['l10n_tr_nilvera_send_status'].selection):
-                        invoice.l10n_tr_nilvera_send_status = nilvera_status
                         if nilvera_status == 'error':
                             invoice.message_post(
                                 body=Markup(
@@ -350,6 +376,13 @@ class AccountMove(models.Model):
                                     response.get('InvoiceStatus', {}).get('DetailDescription') or response.get('ReportStatus'),
                                 )
                             )
+                        elif invoice.l10n_tr_gib_invoice_scenario == "TICARIFATURA" and invoice.move_type in {'out_invoice', 'in_invoice'} and nilvera_status == 'succeed':
+                            if response['Answer'] and response['Answer'].get('AnswerCode') in {'approved', 'rejected', 'documentAnsweredAutomatically'}:
+                                invoice.l10n_tr_nilvera_send_status = TICARIFATURA_ANSWER_TO_FIELD_VALUE_MAP[response['Answer']['AnswerCode']]
+                                if response['Answer']['AnswerCode'] == 'rejected':
+                                    invoice._l10n_tr_action_process_rejected_ticarifatura(response['Answer'].get('Description', ''), client)
+                        else:
+                            invoice.l10n_tr_nilvera_send_status = nilvera_status
                     else:
                         invoice.message_post(body=_("The invoice status couldn't be retrieved from Nilvera."))
 
@@ -622,3 +655,187 @@ class AccountMove(models.Model):
             )
 
         return super()._reverse_moves(default_values_list, cancel=cancel)
+
+    def _l10n_tr_handle_409_error_for_send_answer(self, response):
+        self.ensure_one()
+        error_codes_to_handle = {1003, 1007, 1008, 1011}
+        for error in response["Errors"]:
+            # These error means, the move was responded to already
+            # Thus we sync now
+            if error.get("Code") in error_codes_to_handle:
+                self.l10n_tr_action_fetch_ticarifatura_response()
+                return {
+                    "type": "ir.actions.client",
+                    "tag": "display_notification",
+                    "params": {
+                        "message": self.env._(
+                            "Nilvera has already received a response for this invoice."
+                            "\nThe latest response has been fetched and updated on the invoice.",
+                        ),
+                        "type": "warning",
+                        "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+                    },
+                }
+        errors = [f"{error.get('Code')}: {error.get('Description')}" for error in response["Errors"]]
+        raise ValidationError(self.env._("Error sending request:\n%s", "\n".join(errors)))
+
+    def _l10n_tr_action_send_ticarifatura_response(self, answer_code="approved", rejection_note=""):
+        self.ensure_one()
+        if (self.move_type != "in_invoice" or self.l10n_tr_gib_invoice_scenario != "TICARIFATURA"):
+            raise UserError(self.env._("This action is only available for commercial bills."))
+        if self.l10n_tr_nilvera_send_status != "succeed":
+            raise UserError(self.env._("The bill must be in 'Successful' status before sending a response."))
+
+        with _get_nilvera_client(self.env._, self.env.company) as client:
+            response = client.request(
+                method="POST",
+                endpoint="/einvoice/Purchase/SendAnswer",
+                json={
+                    "UUID": self.l10n_tr_nilvera_uuid,
+                    "AnswerCode": answer_code,
+                    "RejectNote": rejection_note,
+                },
+                handle_response=False,
+            )
+
+            if response.status_code == 200:
+                self.l10n_tr_nilvera_send_status = TICARIFATURA_ANSWER_TO_FIELD_VALUE_MAP[answer_code]
+                if answer_code == "rejected":
+                    self._l10n_tr_action_process_rejected_ticarifatura(rejection_note, client)
+            elif response.status_code in {401, 403}:
+                raise UserError(self.env._("Oops, seems like you're unauthorised to do this. Try another API key with more rights or contact Nilvera."))
+            elif 403 < response.status_code < 600 and response.status_code != 409:
+                raise UserError(
+                    self.env._(
+                        "Odoo could not perform this action at the moment, try again later.\n"
+                        "%(reason)s - %(status)s",
+                        reason=response.reason,
+                        status=response.status_code,
+                    ),
+                )
+            elif response.status_code == 409:
+                try:
+                    decoded_response = response.json()
+                except JSONDecodeError:
+                    _logger.exception("Invalid JSON response: %s", response.text)
+                    raise UserError(self.env._("An error occurred. Try again later."))
+                return self._l10n_tr_handle_409_error_for_send_answer(decoded_response)
+            return True
+
+    def _l10n_tr_action_process_rejected_ticarifatura(self, rejection_note, client):
+        self.ensure_one()
+        responder = self.partner_id if self.move_type == "out_invoice" else self.company_id
+        self.message_post(
+            body=Markup("""
+                <div class="border-start border-danger border-3 ps-3 py-2 bg-opacity-10 rounded">
+                    <strong class="text-danger">❌ Rejected</strong>
+                    <p class="mb-0 mt-1">
+                        <strong>Responder:</strong> %s <br/>
+                        <strong>Reason:</strong> %s
+                    </p>
+                </div>
+            """)
+            % (
+                responder.name,
+                rejection_note,
+            ),
+            message_type="notification",
+            subtype_xmlid="mail.mt_note",
+        )
+        if self.move_type == 'out_invoice':
+            self._l10n_tr_nilvera_add_pdf_to_invoice(
+                client,
+                self,
+                self.l10n_tr_nilvera_uuid,
+                document_category="Sale",
+                invoice_channel=self.l10n_tr_nilvera_customer_status,
+            )
+        self.filtered(lambda m: m.state == "posted").button_draft()
+        self.button_cancel()
+
+    def l10n_tr_action_fetch_ticarifatura_response(self):
+        self.ensure_one()
+
+        if self.move_type not in {"out_invoice", "in_invoice"} or self.l10n_tr_gib_invoice_scenario != "TICARIFATURA":
+            raise UserError(self.env._("This action is only available for Commercial Invoices/Bills."))
+        if self.l10n_tr_nilvera_send_status in {"commercial_approved", "commercial_answered_automatically", "commercial_rejected"}:
+            raise UserError(self.env._("The response has already been received for this invoice."))
+        if self.l10n_tr_nilvera_send_status != "succeed":
+            raise UserError(self.env._("The invoice is not approved by Nilvera yet."))
+
+        return self._l10n_tr_nilvera_get_submitted_document_status()
+
+    def l10n_tr_action_approve_ticarifatura(self):
+        self.ensure_one()
+        return self.env['l10n_tr.ticarifatura.response.wizard']._get_records_action(
+            name=self.env._('Accept Bill'),
+            target='new',
+            context={
+                **self.env.context,
+                'default_move_id': self.id,
+                'default_response_code': 'approved',
+            },
+        )
+
+    def l10n_tr_action_reject_ticarifatura(self):
+        self.ensure_one()
+        return self.env['l10n_tr.ticarifatura.response.wizard']._get_records_action(
+            name=self.env._('Reject Bill'),
+            target='new',
+            context={
+                **self.env.context,
+                'default_move_id': self.id,
+                'default_response_code': 'rejected',
+            },
+        )
+
+    def _l10n_tr_nilvera_company_sync_ticarifatura_response(self, batch_size=20):
+        for company in self.env.companies:
+            if company.country_code != "TR" or not company.l10n_tr_nilvera_api_key:
+                continue
+            self.with_company(company)._cron_l10n_tr_nilvera_sync_ticarifatura_response(batch_size)
+
+    def _cron_l10n_tr_nilvera_sync_ticarifatura_response(self, batch_size=20):
+        """
+        Commercial invoices require a response from the counterpart within 7 days.
+        After that window, Nilvera automatically accepts the invoice.
+
+        To ensure no invoice is starved across the 7-day window, records are
+        processed in ascending order of check count, least recently checked first,
+        so that every pending invoice gets polled evenly over time.
+
+        :param int batch_size: Number of invoices to process per run. Default: 20.
+        """
+        _logger.info("Nilvera commercial move response sync started.")
+
+        # Fetch IDs only upfront to avoid re-fetching updated records mid-run.
+        # Full record data is loaded lazily per batch via browse().
+        pending_move_ids = self.env["account.move"].search(
+            UNSYNCED_COMMERCIAL_MOVE_DOMAIN,
+            order="l10n_tr_ticarifatura_status_check_priority asc NULLS FIRST",
+        ).ids
+
+        if not pending_move_ids:
+            _logger.info("No commercial moves found for response sync.")
+            return
+
+        total = len(pending_move_ids)
+        total_batches = -(-total // batch_size)  # ceiling division
+        _logger.info("Found %d commercial move(s) to process in %d batch(es).", total, total_batches)
+
+        for offset in range(0, total, batch_size):
+            batch_ids = pending_move_ids[offset : offset + batch_size]
+            batch_num = offset // batch_size + 1
+            _logger.info("Processing batch %d/%d — move ids: %s", batch_num, total_batches, batch_ids)
+
+            for move in self.env["account.move"].browse(batch_ids):
+                try:
+                    # UNSYNCED_COMMERCIAL_MOVE_DOMAIN ensures the moves passed are valid
+                    move._l10n_tr_nilvera_get_submitted_document_status()
+                except UserError as e:
+                    _logger.warning("Failed to fetch commercial move response for move %s: %s", move.id, e)
+
+                # Always increment priority, even on failure, to avoid retrying the same failing invoices indefinitely.
+                move.write({"l10n_tr_ticarifatura_status_check_priority": move.l10n_tr_ticarifatura_status_check_priority + 1})
+
+        _logger.info("Nilvera commercial move response sync completed.")
