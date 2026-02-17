@@ -2,7 +2,7 @@
 .s_social_media {
     user-select: none;
     $-size: map-get($spacers, 5);
-    > * {
+    > *, > span[data-oe-translation-state] > * {
         display: inline-block;
         vertical-align: middle;
     }
