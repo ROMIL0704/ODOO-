@@ -874,7 +874,7 @@ class _RelationalMulti(_Relational):
                 # ('id', 'any!', Query), so we can just use the query
                 query = domain.value
             else:
-                comodel = comodel.with_context(**self.context)
+                comodel = comodel.with_context(**dict(self.context, search_from_field=self))
                 query = comodel._search(domain, bypass_access=bypass_access)
             assert isinstance(query, Query)
             return query
