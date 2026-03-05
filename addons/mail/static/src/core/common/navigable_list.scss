@@ -1,5 +1,8 @@
 .o-mail-NavigableList {
     z-index: $o-mail-NavigableList-zIndex;
+    hr {
+        opacity: 0.125;
+    }
 }
 
 .o-mail-NavigableList-active {
