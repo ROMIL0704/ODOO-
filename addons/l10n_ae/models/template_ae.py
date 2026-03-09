@@ -26,9 +26,9 @@ class AccountChartTemplate(models.AbstractModel):
         return {
             self.env.company.id: {
                 'account_fiscal_country_id': 'base.ae',
-                'bank_account_code_prefix': '101',
+                'bank_account_code_prefix': '1601',
                 'cash_account_code_prefix': '105',
-                'transfer_account_code_prefix': '100',
+                'transfer_account_code_prefix': '1701',
                 'account_default_pos_receivable_account_id': 'uae_account_102012',
                 'income_currency_exchange_account_id': 'uae_account_500011',
                 'expense_currency_exchange_account_id': 'uae_account_400053',
@@ -62,7 +62,10 @@ class AccountChartTemplate(models.AbstractModel):
                 "type": "general",
                 "show_on_dashboard": True,
                 "sequence": 11,
-            }
+            },
+            "bank": {
+                "default_account_id": "uae_account_160100",
+            },
         }
 
     @template('ae', 'account.fiscal.position')
