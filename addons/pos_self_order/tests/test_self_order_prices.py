@@ -69,25 +69,25 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
             'name': 'Random Product 1',
             'type': 'consu',
             'lst_price': 15.0,
+            'available_in_pos': True,
             'taxes_id': [(6, 0, [self.tax_21.id])],
             'pos_categ_ids': [(6, 0, [self.combo_category.id])],
-            'available_in_pos': True,
         })
         self.env['product.product'].create({
             'name': 'Random Product 2',
             'type': 'consu',
             'lst_price': 25.0,
+            'available_in_pos': True,
             'taxes_id': [(6, 0, [self.tax_12.id])],
             'pos_categ_ids': [(6, 0, [self.combo_category.id])],
-            'available_in_pos': True,
         })
         self.env['product.product'].create({
             'name': 'Random Product 3',
             'type': 'consu',
             'lst_price': 35.0,
+            'available_in_pos': True,
             'taxes_id': [(6, 0, [self.tax_6.id])],
             'pos_categ_ids': [(6, 0, [self.combo_category.id])],
-            'available_in_pos': True,
         })
 
         self.price_extra_product = self.env['product.product'].create({
