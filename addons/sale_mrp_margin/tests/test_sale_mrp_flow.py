@@ -51,6 +51,7 @@ class TestSaleMrpFlow(test_sale_mrp_flow.TestSaleMrpFlowCommon):
         self.assertEqual(so.order_line.purchase_price, 60)
         so.action_confirm()
         self.assertEqual(so.order_line.purchase_price, 60)
+<<<<<<< 7e17c788babc2715e85456467db9172bb0b8e42d
 
     def test_kit_cost_calculation_2(self):
         """ Check that the average cost price is computed correctly after receipt validation:
@@ -184,3 +185,44 @@ class TestSaleMrpFlow(test_sale_mrp_flow.TestSaleMrpFlowCommon):
             {'debit': 0.0, 'credit': 1.0},
             {'debit': 1.0, 'credit': 0.0}
         ])
+||||||| a6400dffebae1ce9b90bd3d5bbc65b86b752b136
+=======
+
+    def test_kit_cost_calculation_multi_qty_bom(self):
+        """ Check that the average cost price is correctly normalized by bom.product_qty.
+
+            BOM: 12 units of "Kit X" = 12 x Comp A + 12 x Comp B
+            Comp A cost = $10, Comp B cost = $20
+            Per-unit cost of Kit X = (12*10 + 12*20) / 12 = $30
+
+            Without normalization the cost would incorrectly be 12*10 + 12*20 = $360.
+        """
+        kit_x = self._cls_create_product('Kit X', self.uom_unit)
+        (kit_x + self.component_a + self.component_b).categ_id.property_cost_method = 'average'
+        self.env['mrp.bom'].create({
+            'product_tmpl_id': kit_x.product_tmpl_id.id,
+            'product_qty': 12.0,
+            'type': 'phantom',
+            'bom_line_ids': [
+                (0, 0, {'product_id': self.component_a.id, 'product_qty': 12.0}),
+                (0, 0, {'product_id': self.component_b.id, 'product_qty': 12.0}),
+            ],
+        })
+        self.component_a.standard_price = 10
+        self.component_b.standard_price = 20
+        kit_x.button_bom_cost()
+
+        stock_location = self.env['stock.warehouse'].search(
+            [('company_id', '=', self.env.company.id)], limit=1,
+        ).lot_stock_id
+        self.env['stock.quant']._update_available_quantity(self.component_a, stock_location, 100)
+        self.env['stock.quant']._update_available_quantity(self.component_b, stock_location, 100)
+
+        so_form = Form(self.env['sale.order'])
+        so_form.partner_id = self.partner_a
+        with so_form.order_line.new() as line:
+            line.product_id = kit_x
+        so = so_form.save()
+        so.action_confirm()
+        self.assertEqual(so.order_line.purchase_price, 30)
+>>>>>>> d939f349136936cbe3f28073c490ea38327b3abf
