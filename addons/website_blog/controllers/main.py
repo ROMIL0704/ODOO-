@@ -291,6 +291,11 @@ class WebsiteBlog(http.Controller):
             tag = request.env['blog.tag'].browse(int(tag_id))
         blog_url = QueryURL('', ['blog', 'tag'], blog=blog_post.blog_id, tag=tag, date_begin=date_begin, date_end=date_end)
 
+        visitor = request.env['website.visitor']._get_visitor_from_request()
+        if visitor:
+            """Add a website_track with a page marked as viewed"""
+            visitor._add_visitor_tracking(model_name='blog.post', res_id=blog_post.id)
+
         if not blog_post.blog_id.id == blog.id:
             return request.redirect("/blog/%s/%s" % (request.env['ir.http']._slug(blog_post.blog_id), request.env['ir.http']._slug(blog_post)), code=301)
 

@@ -2078,7 +2078,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
     def products_recently_viewed_update(self, product_id, **_kwargs):
         res = {}
         visitor_sudo = request.env["website.visitor"]._get_visitor_from_request(force_create=True)
-        visitor_sudo._add_viewed_product(product_id)
+        visitor_sudo._add_visitor_tracking(model_name='product.product', res_id=product_id)
         return res
 
     @route("/shop/products/recently_viewed_delete", type="jsonrpc", auth="public", website=True)
@@ -2089,9 +2089,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if visitor_sudo:
             domain = [("visitor_id", "=", visitor_sudo.id)]
             if product_id:
-                domain += [("product_id", "=", int(product_id))]
+                domain += [("res_model", "=", "product.product"), ("res_id", "=", int(product_id))]
             else:
-                domain += [("product_id.product_tmpl_id", "=", int(product_template_id))]
+                domain += [("res_model", "=", "product.product"), ("res_id", "=", int(product_template_id))]
             request.env["website.track"].sudo().search(domain).unlink()
         return {}
 

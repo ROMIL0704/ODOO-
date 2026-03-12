@@ -253,9 +253,14 @@ class WebsiteEventController(http.Controller):
             target_url += '?enable_editor=1'
         return request.redirect(target_url)
 
-    @http.route(['''/event/<model("event.event"):event>/register'''], type='http', auth="public", website=True, sitemap=False, readonly=True)
+    @http.route(['''/event/<model("event.event"):event>/register'''], type='http', auth="public", website=True, sitemap=False)
     def event_register(self, event, **post):
         values = self._prepare_event_register_values(event, **post)
+        visitor = request.env['website.visitor']._get_visitor_from_request()
+        if visitor:
+            """Add a website_track with a page marked as viewed"""
+            visitor._add_visitor_tracking(model_name='event.event', res_id=event.id)
+
         return request.render("website_event.event_description_full", values)
 
     def _prepare_event_register_values(self, event, **post):

@@ -64,7 +64,7 @@ class TestSnippets(HttpCase):
             "description_sale": "Pedal-based opening system",
         })
         before_tour_product_ids = website_visitor.product_ids.ids
-        website_visitor._add_viewed_product(self.product.id)
+        website_visitor._add_visitor_tracking(model_name='product.product', res_id=self.product.id)
 
         self.start_tour(
             self.env["website"].get_client_action_url("/", True),
