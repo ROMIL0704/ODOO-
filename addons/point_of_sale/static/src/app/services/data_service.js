@@ -149,9 +149,57 @@ export class PosData extends Reactive {
             return [key, model];
         });
 
+<<<<<<< 80324293091a64033b1a95ba8f478c9411b6bd12
         return new Promise((resolve) => {
             this.indexedDB = new IndexedDB(this.databaseName, false, models, resolve);
         });
+||||||| c87847f1363c28dbd075c6b6b79391f4f4106f13
+        const result = await new Promise(
+            (resolve) => new IndexedDB(this.databaseName, false, models, resolve)
+        );
+        this.indexedDB = result.instance;
+
+        if (!result.success && result.timeout) {
+            //TODO display a dialog for other IndexedDB init errors?
+            this.dialog.add(AlertDialog, {
+                title: _t("IndexedDB Initialization error"),
+                body: _t(
+                    "The IndexedDB database is taking too long to initialize. This may be due to a corrupted IndexedDB database. " +
+                        "We recommend you to clear your browser's IndexedDB for this site and reload the Point of Sale."
+                ),
+                confirmLabel: _t("Clear cache"),
+                cancelLabel: _t("Continue"),
+                cancel: () => {},
+                confirm: async () => {
+                    await this.resetIndexedDB();
+                    window.location.reload();
+                },
+            });
+        }
+=======
+        const result = await new Promise(
+            (resolve) => new IndexedDB(this.databaseName, false, models, resolve, this.dialog)
+        );
+        this.indexedDB = result.instance;
+
+        if (!result.success && result.timeout) {
+            //TODO display a dialog for other IndexedDB init errors?
+            this.dialog.add(AlertDialog, {
+                title: _t("IndexedDB Initialization error"),
+                body: _t(
+                    "The IndexedDB database is taking too long to initialize. This may be due to a corrupted IndexedDB database. " +
+                        "We recommend you to clear your browser's IndexedDB for this site and reload the Point of Sale."
+                ),
+                confirmLabel: _t("Clear cache"),
+                cancelLabel: _t("Continue"),
+                cancel: () => {},
+                confirm: async () => {
+                    await this.resetIndexedDB();
+                    window.location.reload();
+                },
+            });
+        }
+>>>>>>> 56ba82fcc68d9a2a11af0506182a07554c1e36d3
     }
 
     async synchronizeLocalDataInIndexedDB() {
