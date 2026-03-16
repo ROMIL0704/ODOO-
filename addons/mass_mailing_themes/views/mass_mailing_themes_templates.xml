@@ -15,7 +15,7 @@
             <div data-name="coupon" title="Coupon Code" data-img="/mass_mailing_themes/static/src/img/theme_imgs/coupon_thumb" data-images-info='{"logo": {"format": "png"}, "all": {"module": "mass_mailing_themes"}}'>
                 <t t-call="mass_mailing_themes.theme_coupon_template"/>
             </div>
-            <div data-name="coffeebreak" title="Coffee break" data-layout-styles="background-color: rgb(238, 233, 226) !important;" data-img="/mass_mailing_themes/static/src/img/theme_imgs/coffee_break_thumb" data-images-info='{"logo": {"format": "png"}, "all": {"module": "mass_mailing_themes"}}'>
+            <div data-name="coffeebreak" title="Coffee break" data-layout-styles="background-color: rgb(8, 82, 148); !important;" data-img="/mass_mailing_themes/static/src/img/theme_imgs/coffee_break_thumb" data-images-info='{"logo": {"format": "png"}, "all": {"module": "mass_mailing_themes"}}'>
                 <t t-call="mass_mailing_themes.theme_coffeebreak_template"/>
             </div>
             <div data-name="blogging" title="Blogging" data-img="/mass_mailing_themes/static/src/img/theme_imgs/blogging_thumb" data-images-info='{"logo": {"format": "png"}, "all": {"module": "mass_mailing_themes"}}'>
@@ -872,22 +872,22 @@
             .o_layout .o_mail_wrapper .o_mail_wrapper_td {
                 --h1-font-size: 42px;
                 --h1-font-weight: bolder;
-                --h1-color: #543427;
+                --h1-color: #0d283e;
                 --h1-font-family: Georgia, Times, "Times New Roman", serif;
 
                 --h2-font-size: 14px;
-                --h2-color: #937853;
+                --h2-color: #0d283e;
 
                 --h3-font-size: 14px;
                 --h3-font-weight: bolder;
-                --h3-color: #543427;
+                --h3-color: #0d283e;
 
                 --link-text-decoration-line: underline;
                 --link-color: #397B21;
 
-                --btn-primary-color: #543427;
-                --btn-primary-background-color: #D3C5B1;
-                --btn-primary-border-color: #D3C5B1;
+                --btn-primary-color: #ffffff;
+                --btn-primary-background-color: #0d283e;
+                --btn-primary-border-color: #0d283e;
 
                 --btn-secondary-color: #FFFFFF;
                 --btn-secondary-background-color: #543427;
@@ -897,117 +897,75 @@
                 }
             }
         </style>
-        <section class="s_header_social o_mail_block_header_social o_mail_snippet_general" style="background-color: rgb(238, 233, 226) !important;" data-vxml="001" data-snippet="s_mail_block_header_social" data-name="Left Logo">
+        <section class="s_header_logo o_mail_block_header_logo o_mail_snippet_general" style="background-color: rgb(220, 234, 255);" data-name="Centered Logo" data-vxml="001">
             <div class="container">
                 <div class="row">
-                    <div class="col-md-6 pt16 pb16">
-                        <a style="text-decoration:none;float:none;" href="http://www.example.com">
-                             <img src="/mass_mailing_themes/static/src/img/theme_coffeebreak/s_default_image_logo.png" style="height:auto;max-width:400px; width:100px;" alt="Your Logo" class="img-fluid" />
-                        </a>
+                    <div class="col-md-3"/>
+                    <div class="col-md-6" style="text-align: center;">
+                        <div class="o_not_editable">
+                            <a t-att-href="(company_id.website) or '#'" style="text-decoration:none;" target="_blank">
+                                <img src="/mass_mailing_themes/static/src/img/theme_coffeebreak/s_default_image_logo.png" style="height: auto; max-width: 100%; padding-bottom: 48px !important; width: 50% !important; padding-top: 32px !important;" alt="Your Logo" class="img img-fluid o_editable_media py-4"/>
+                            </a>
+                        </div>
                     </div>
-                    <div class="col-md-6 o_mail_header_social px-0" style="text-align: right">
-                        <t t-call="mass_mailing.s_social_media_template" optionalTextPosition.f="text-end"
-                            optionalIconLayout.f="rounded-circle shadow-sm"
-                            optionalTextStyle.f="background-color: #D4C5B3; color: #543427"
-                            optionalSnippetClass.f="no_icon_color"/>
-                    </div>
+                    <div class="col-md-3" style="text-align: right;"/>
                 </div>
             </div>
         </section>
-        <section class="s_title o_mail_snippet_general pt16 pb16" data-vxml="001" data-snippet="s_title" data-name="Title">
+        <section class="s_picture o_mail_snippet_general pt0 pb0" style="padding-left: 16px; padding-right: 16px; background-color: rgb(220, 234, 255);" data-vxml="001">
             <div class="container s_allow_columns">
-                <h1 class="text-center">Company News</h1>
-                <h2 class="text-center">28 Jan 2022</h2>
-            </div>
-        </section>
-        <div class="s_hr o_mail_snippet_general pt16 pb0" style="background-color: rgb(238, 233, 226) !important;" data-vxml="001" data-snippet="s_hr" data-name="Separator">
-            <hr class="s_hr_1px s_hr_solid" style="border-color: rgba(0,0,0,0)"/>
-        </div>
-        <section class="s_cover o_mail_snippet_general" data-vxml="001" data-snippet="s_cover" data-name="Cover">
-            <img src="/mass_mailing_themes/static/src/img/theme_coffeebreak/s_default_image_block_banner.jpg" alt="Cover image" class="img-fluid w-100 mx-auto"/>
-        </section>
-        <div class="s_hr o_mail_snippet_general pt16 pb0" style="background-color: rgb(238, 233, 226) !important;" data-vxml="001" data-snippet="s_hr" data-name="Separator">
-            <hr class="s_hr_1px s_hr_solid" style="border-color: rgba(0,0,0,0)"/>
-        </div>
-        <section class="s_text_block o_mail_snippet_general pt40 pb40 px-3" data-vxml="001" data-snippet="s_text_block" data-name="Text">
-            <div class="container s_allow_columns">
+                <h1 style="text-align: center;">
+                    <span style="font-weight: normal; font-size: 48px;">Our biggest</span>
+                    <br/>
+                    <span style="font-weight: normal; font-size: 48px;">release to date!</span>
+                </h1>
+                <p style="text-align: center;">
+                    <a href="#" class="btn btn-primary">Read more</a>
+                </p>
                 <div class="row">
-                    <div class="col-md-5 offset-md-1">
-                        <p>If you didn't gather round the coffee machine or water-tank with your colleagues this week,
-                        you've probably missed some key information.</p>
-                        <p>We're here to make sure you miss none of the gossip.</p>
-                    </div>
-                    <div class="col-md-4 offset-md-1 pt24">
-                        <blockquote>
-                            <p>Communication is the key to success in any business.</p>
-                            <p style="text-align: right;">
-                                <span style="font-size: 12px; font-style: normal; font-weight: bolder;">- Lee Brown</span>
-                            </p>
-                        </blockquote>
+                    <div class="pt32 col-12" style="text-align: center;">
+                        <div class="o_not_editable"><img style="width: 50% !important;" class="img-fluid o_we_custom_image o_editable_media" src="/html_editor/image_shape/mass_mailing_themes.s_picture_default_image_2/html_builder/devices/galaxy_front_portrait_half.svg" data-shape="html_builder/devices/galaxy_front_portrait_half" data-file-name="s_picture_default_image_2.svg" data-shape-colors=";;;;" data-format-mimetype="image/jpeg"/></div>
                     </div>
                 </div>
             </div>
         </section>
-        <div class="s_hr o_mail_snippet_general pt16 pb0" style="background-color: rgb(238, 233, 226) !important;" data-vxml="001" data-snippet="s_hr" data-name="Separator">
-            <hr class="s_hr_1px s_hr_solid" style="border-color: rgba(0,0,0,0)"/>
-        </div>
-        <section class="s_text_image o_mail_snippet_general pt32 pb32" data-vxml="001" data-snippet="s_image_text" data-name="Image - Text">
+        <section class="s_title o_mail_snippet_general pt32" data-vxml="001" data-snippet="s_title" data-name="Title" style="background-color: rgb(255, 255, 255) !important;">
+            <div class="container s_allow_columns">
+                <h2 style="text-align:center"><span style="font-weight: normal; font-size: 40px;">What's new?</span></h2>
+                <p style="text-align: center;">Brand new features and improvements to help you get<br/>more done, fresh from the oven.</p>
+            </div>
+        </section>
+        <section class="s_text_image o_mail_snippet_general pt32 pb48" data-vxml="001" data-snippet="s_text_image" data-name="Text - Image">
             <div class="container">
-                <div class="row align-items-center">
-                    <div class="col-md-10 offset-md-1 px-0">
-                        <h3>NEW PEOPLE</h3>
-                        <p class="md-0">
-                            <img src="/mass_mailing_themes/static/src/img/theme_coffeebreak/s_default_image_block_image_text.jpg" class="img w-100"/>
-                        </p>
+                <div class="row align-items-start">
+                    <div class="col-md-6 col-12 pt16 pb0" style="padding-left: 32px;">
+                        <div class="o_not_editable">
+                            <img src="/web/image/mass_mailing.s_text_image_default_image" class="img o_editable_media img-fluid mx-auto rounded" alt="" data-mimetype="image/webp"/>
+                        </div>
                     </div>
-                </div>
-                <div class="row">
-                    <div class="col-md-10 offset-md-1 pt16 pb0">
-                        <p>We're super excited to present our three new members, freshly arrived this week in our offices.</p>
-                        <p><span style="font-weight: bolder;">Mark</span> will be helping our beloved HR team, he'll be taking care of your payroll, so be nice!</p>
-                        <p>You'll be seeing <span style="font-weight: bolder;">Armando</span> around the kitchen since he's our new <span style="font-weight: bolder;">chef's assistant</span>!</p>
-                        <p><span style="font-weight: bolder;">Martin</span> is currently doing his onboarding in our remote office but you'll be seeing him in the R&amp;D department very soon.</p>
-                        <p style="text-align: center; font-size: 14px;"><strong>Give them a warm welcome!</strong></p>
+                    <div class="col-md-6 col-12 pt16 pb0" style="padding-right: 32px;">
+                        <h2><span style="font-size: 24px;">Improved app switcher</span></h2>
+                        <p>Write one or two paragraphs describing your product or services. To be successful your content needs to be useful to your readers.</p>
                     </div>
                 </div>
             </div>
         </section>
-        <div class="s_hr o_mail_snippet_general pt16 pb0" style="background-color: rgb(238, 233, 226) !important;" data-vxml="001" data-snippet="s_hr" data-name="Separator">
-            <hr class="s_hr_1px s_hr_solid" style="border-color: rgba(0,0,0,0)"/>
-        </div>
-        <section class="s_text_block o_mail_snippet_general pt40 pb32" data-vxml="001" data-snippet="s_text_block" data-name="Text">
-            <div class="container s_allow_columns">
-                <div class="row">
-                    <div class="offset-md-1 col-md-10">
-                        <h3>DON'T MISS THIS</h3>
-                        <ul>
-                            <li>
-                                <a href="#" target="_blank" data-original-title="" title="">10 Books To Read in 2022</a>
-                            </li>
-                            <li>
-                                <a href="#" target="_blank" data-original-title="" title="">Find Out Who's Employee Of The Month</a>
-                            </li>
-                            <li>
-                                <a href="#" target="_blank" data-original-title="" title="">Why You Need Two Types of Content Strategists</a>
-                            </li>
-                            <li>
-                                <a href="#" target="_blank" data-original-title="" title="">7 Ways to Nurture Creativity</a>
-                            </li>
-                            <li>
-                                <a href="#" target="_blank" data-original-title="" title="">Infographic: Our Company Throughout The Generations</a>
-                            </li>
-                            <li>
-                                <a href="#" target="_blank" data-original-title="" title="">7 Unexpected Signs You're Good At Your Job</a>
-                            </li>
-                        </ul>
+        <section class="s_text_image o_mail_snippet_general pt0 pb32" data-vxml="001" data-snippet="s_text_image" data-name="Text - Image">
+            <div class="container">
+                <div class="row align-items-start">
+                    <div class="col-md-6 col-12 pt0 pb16" style="padding-left: 32px;">
+                        <h2><span style="font-size: 24px;">Improved app switcher</span></h2>
+                        <p>Write one or two paragraphs describing your product or services. To be successful your content needs to be useful to your readers.</p>
+                    </div>
+                    <div class="col-md-6 col-12 pt0 pb16" style="padding-right: 32px;">
+                        <div class="o_not_editable">
+                            <img src="/web/image/mass_mailing.s_text_image_default_image" class="img o_editable_media img-fluid mx-auto rounded" alt="" data-mimetype="image/webp"/>
+                        </div>
                     </div>
                 </div>
             </div>
         </section>
-        <div class="s_hr o_mail_snippet_general pt16 pb0" style="background-color: rgb(238, 233, 226) !important;" data-vxml="001" data-snippet="s_hr" data-name="Separator">
-            <hr class="s_hr_1px s_hr_solid" style="border-color: rgba(0,0,0,0)"/>
-        </div>
-        <section class="s_footer_social o_mail_block_footer_social o_mail_footer_social_center o_mail_snippet_general o_cc o_cc5 pt24 pb24" style="background-color: rgb(84, 52, 39) !important;" data-vxml="001" data-snippet="s_mail_block_footer_social" data-name="Footer Center">
+        <section class="s_footer_social o_mail_block_footer_social o_mail_footer_social_center o_mail_snippet_general o_cc o_cc5 pt24 pb24 bg-900" data-vxml="001" data-snippet="s_mail_block_footer_social" data-name="Footer Center">
             <div class="container">
                 <div class="row">
                     <div class="col-10 offset-md-1">
