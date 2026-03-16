@@ -134,12 +134,20 @@ class MailMessage(models.Model):
                         "id": message.author_id.id,
                         "name": message.author_id.name,
                         "type": "partner",
+<<<<<<< d6543e5d2a82804ae390eed7e0a0e84c3a44e379
                     },
                     "thread": {
                        "has_mail_thread": isinstance(self.env[values["model"]], self.pool["mail.thread"]),
                        "id": values["res_id"],
                        "model": values["model"],
                    },
+||||||| 754898c58fded0e3c3c30702f15258f1dadcfa6c
+                    },
+                    "thread": {"model": values["model"], "id": values["res_id"]},
+=======
+                    } if message.author_id else False,
+                    "thread": {"model": values["model"], "id": values["res_id"]},
+>>>>>>> f80e22623ee7de356f9b0a10335379ff2e92496a
                 }
             )
         return vals_list

@@ -254,7 +254,19 @@ export class Message extends Component {
     }
 
     get authorName() {
+<<<<<<< d6543e5d2a82804ae390eed7e0a0e84c3a44e379
         return this.message.authorName;
+||||||| 754898c58fded0e3c3c30702f15258f1dadcfa6c
+        if (this.message.author) {
+            return this.message.author.name;
+        }
+        return this.message.email_from;
+=======
+        if (this.message.author) {
+            return this.message.author.name;
+        }
+        return this.message.email_from || _t("Unnamed");
+>>>>>>> f80e22623ee7de356f9b0a10335379ff2e92496a
     }
 
     get authorAvatarUrl() {
