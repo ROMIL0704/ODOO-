@@ -97,7 +97,7 @@ class TestUi(TestGenericSAEdi):
         self.customer_account_payment_method = self.env["pos.payment.method"].create(
             {
                 "name": "Customer Account",
-                "split_transactions": True,
+                'type': 'pay_later',
             },
         )
         self.main_pos_config.write(

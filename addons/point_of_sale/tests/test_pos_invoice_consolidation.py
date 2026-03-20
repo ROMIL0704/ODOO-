@@ -127,7 +127,7 @@ class TestPosInvoiceConsolidation(TestPoSCommon, CommonPosTest):
             'rounding_method': rounding.id,
         })
 
-        non_cash_pm = self.config.payment_method_ids.filtered(lambda pm: not pm.is_cash_count)[:1]
+        non_cash_pm = self.config.payment_method_ids.filtered(lambda pm: pm.type != 'cash')[:1]
         self.assertTrue(non_cash_pm, "Need at least one non-cash payment method on the POS config.")
 
         with self.with_user(self.user1.login):
