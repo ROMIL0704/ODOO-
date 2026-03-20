@@ -61,8 +61,7 @@ patch(PosOrderline.prototype, {
         return (
             (["gift_card", "ewallet"].includes(program.program_type) &&
                 this._e_wallet_program_id?.id !== program.id) ||
-            this.settled_invoice_id ||
-            this.settled_order_id
+            this.settled_invoice_id
         );
     },
     isGiftCardOrEWalletReward() {

@@ -378,18 +378,22 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
         cash_pm1, cash_pm2, bank_pm1, bank_pm2 = self.env['pos.payment.method'].create([
             {
                 'name': 'Cash 1',
+                'type': 'cash',
                 'l10n_jo_edi_pos_is_cash': True,
             },
             {
                 'name': 'Cash 2',
+                'type': 'cash',
                 'l10n_jo_edi_pos_is_cash': True,
             },
             {
                 'name': 'Bank 1',
+                'type': 'bank',
                 'l10n_jo_edi_pos_is_cash': False,
             },
             {
                 'name': 'Bank 2',
+                'type': 'bank',
                 'l10n_jo_edi_pos_is_cash': False,
             },
         ])
@@ -433,10 +437,12 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
         cash_pm, bank_pm = self.env['pos.payment.method'].create([
             {
                 'name': 'Cash',
+                'type': 'cash',
                 'l10n_jo_edi_pos_is_cash': True,
             },
             {
                 'name': 'Bank',
+                'type': 'bank',
                 'l10n_jo_edi_pos_is_cash': False,
             },
         ])

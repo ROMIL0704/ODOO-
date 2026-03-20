@@ -61,7 +61,6 @@ export class PosSession extends models.ServerModel {
             "payment_method_ids",
             "state",
             "update_stock_at_closing",
-            "cash_register_balance_start",
             "access_token",
         ];
     }
@@ -171,7 +170,6 @@ export class PosSession extends models.ServerModel {
             payment_method_ids: [2, 1],
             state: "opening_control",
             update_stock_at_closing: false,
-            cash_register_balance_start: 0.0,
             access_token: "e09c4843-c913-463a-959d-b9e235881201",
         },
     ];

@@ -34,6 +34,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         })
         cash_payment = cls.env['pos.payment.method'].create({
             'name': 'Cash Payment',
+            'type': 'cash',
             'journal_id': cash_journal.id,
             'receivable_account_id': cls.pos_receivable_cash.id,
             'company_id': cls.env.company.id,
@@ -98,6 +99,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         })
         cash_payment_usd = cls.env['pos.payment.method'].create({
             'name': 'Cash Payment',
+            'type': 'cash',
             'journal_id': cash_journal_usd.id,
             'receivable_account_id': cls.pos_receivable_cash.id,
             'company_id': cls.env.company.id,
@@ -986,8 +988,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     def with_pos_session(self):
         session = self.open_new_session(0.0)
         yield session
-        session.post_closing_cash_details(0.0)
-        session.close_session_from_ui()
+        session.close_session_from_ui(0)
 
     def _create_order(self, ui_data):
         return next(iter(self._create_orders([ui_data]).values()))

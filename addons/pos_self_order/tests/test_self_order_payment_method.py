@@ -12,6 +12,7 @@ class TestSelfOrderPaymentMethod(SelfOrderCommonTest):
         self.terminal_payment_method = self.env['pos.payment.method'].create({
             'name': 'Terminal',
             'journal_id': self.bank_journal.id,
+            'type': 'bank',
             'payment_provider': 'stripe',
         })
 

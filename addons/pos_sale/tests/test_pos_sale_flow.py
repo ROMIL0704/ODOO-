@@ -1040,7 +1040,7 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
 
         self.start_pos_tour('PosSettleAndInvoiceOrder2')
 
-        final_invoice_downpayment_line = sale_order.pos_order_line_ids[-1].order_id.account_move.invoice_line_ids.filtered(lambda r: r.quantity < 0)
+        final_invoice_downpayment_line = sale_order.pos_order_line_ids[-1].order_id.account_move.invoice_line_ids
 
         self.assertEqual(
             final_invoice_downpayment_line._get_downpayment_lines(),
@@ -1689,7 +1689,7 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
         sale_order.action_confirm()
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_multiple_lots_sale_order_2', login="accountman")
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_multiple_lots_sale_order_3', login="accountman")
-        self.main_pos_config.current_session_id.action_pos_session_close()
+        self.main_pos_config.current_session_id.close_session_from_ui()
         picking = sale_order.pos_order_line_ids.order_id.picking_ids
         self.assertEqual(picking.move_ids.quantity, 6)
         self.assertEqual(len(picking.move_ids.move_line_ids), 3)

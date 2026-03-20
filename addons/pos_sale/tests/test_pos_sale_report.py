@@ -29,6 +29,7 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
         self.product0.uom_id = self.uom_dozen
 
     def test_weight_and_volume(self):
+        self.product0.lst_price = 10
         self.product0.product_tmpl_id.weight = 3
         self.product0.product_tmpl_id.volume = 4
 
@@ -43,7 +44,7 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
         # Duplicate the first line of the first order
         session.order_ids[0].lines.copy()
 
-        session.action_pos_session_closing_control()
+        session.close_session_from_ui()
 
         # PoS Orders have negative IDs to avoid conflict, so reports[0] will correspond to the newest order
         reports = self.env['sale.report'].sudo().search([('product_id', '=', self.product0.id)], order='id', limit=2)
@@ -67,8 +68,7 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
         total_cash_payment = sum(current_session.mapped('order_ids.payment_ids').filtered(
             lambda payment: payment.payment_method_id.type == 'cash').mapped('amount')
         )
-        current_session.post_closing_cash_details(total_cash_payment)
-        current_session.close_session_from_ui()
+        current_session.close_session_from_ui(total_cash_payment)
         self.assertEqual(current_session.state, 'closed')
 
         report = self.env['sale.report'].sudo().search([('product_id', '=', test_product.id), ('name', 'ilike', '% REFUND')], order='id', limit=1)
@@ -109,7 +109,7 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
         order = self.create_ui_order_data([(product_1, 3), (product_2, 3)])
         self.env['pos.order'].sync_from_ui([order])
 
-        session.action_pos_session_closing_control()
+        session.close_session_from_ui()
 
         report = self.env['sale.report'].sudo().search([('product_id', '=', product_1.id)], order='id', limit=1)
         self.assertEqual(report.weight, 3)
@@ -119,17 +119,17 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
         self.assertEqual(report.weight, 6)
 
     def test_different_shipping_address(self):
-        product_0 = self.create_product('Product 0', self.categ_basic, 0.0, 0.0)
+        product = self.create_product('Product', self.categ_basic, 1, 1)
         sale_order = self.env['sale.order'].sudo().create({
             'partner_id': self.customer.id,
             'partner_shipping_id': self.other_customer.id,
             'order_line': [(0, 0, {
-                'product_id': product_0.id,
+                'product_id': product.id,
             })],
         })
         self.open_new_session()
 
-        data = self.create_ui_order_data([(product_0, 1)], {}, self.customer, True)
+        data = self.create_ui_order_data([(product, 1)], {}, self.customer, True)
         data['lines'][0][2]['sale_order_origin_id'] = sale_order.id
         data['lines'][0][2]['sale_order_line_id'] = sale_order.order_line[0].id
         order_ids = self.env['pos.order'].sync_from_ui([data])
@@ -142,13 +142,14 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
 
         self.open_new_session()
         session = self.pos_session
+        self.product0.lst_price = 10
         orders = []
 
         # Process two orders
         orders.append(self.create_ui_order_data([(self.product0, 3)]))
         self.env['pos.order'].sync_from_ui(orders)
 
-        session.action_pos_session_closing_control()
+        session.close_session_from_ui()
 
         reports = self.env['sale.report'].sudo().search([('product_id', '=', self.product0.id)], order='id', limit=2)
         self.assertEqual(reports[0].warehouse_id.id, self.config.picking_type_id.warehouse_id.id)
@@ -160,6 +161,7 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
             is validated. Once validated and marked as done, the quantity will shift to qty_delivered.
         """
         self.config.ship_later = True
+        self.product0.lst_price = 10
         self.open_new_session()
         session = self.pos_session
 
@@ -171,7 +173,8 @@ class TestPoSSaleReport(TestPoSCommon, TestPointOfSaleHttpCommon):
         order = self.env['pos.order'].sync_from_ui(orders)
         order = self.env['pos.order'].browse(order['pos.order'][0]['id'])
 
-        session.action_pos_session_closing_control()
+        session.close_session_from_ui()
+        self.assertEqual(session.state, 'closed')
 
         report = self.env['sale.report'].sudo().search([('product_id', '=', self.product0.id)], order='id')
 
