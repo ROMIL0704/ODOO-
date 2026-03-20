@@ -17,7 +17,7 @@ export class FloatField extends Component {
         inputType: { type: String, optional: true },
         step: { type: Number, optional: true },
         digits: { type: Array, optional: true },
-        minDigits: {type: Number, optional: true },
+        minDigits: { type: Number, optional: true },
         humanReadable: { type: Boolean, optional: true },
         decimals: { type: Number, optional: true },
         trailingZeros: { type: Boolean, optional: true },

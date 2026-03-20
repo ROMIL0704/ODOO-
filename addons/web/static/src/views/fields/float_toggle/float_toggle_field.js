@@ -9,6 +9,7 @@ export class FloatToggleField extends Component {
     static template = "web.FloatToggleField";
     static props = {
         ...standardFieldProps,
+        minDigits: { type: Number, optional: true },
         digits: { type: Array, optional: true },
         range: { type: Array, optional: true },
         factor: { type: Number, optional: true },
@@ -42,6 +43,7 @@ export class FloatToggleField extends Component {
 
     get formattedValue() {
         return formatFloatFactor(this.props.record.data[this.props.name], {
+            minDigits: this.props.minDigits,
             digits: this.props.digits,
             factor: this.factor,
             field: this.props.record.fields[this.props.name],
