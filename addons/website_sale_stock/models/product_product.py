@@ -17,14 +17,13 @@ class ProductProduct(models.Model):
         return partner in self.stock_notification_partner_ids
 
     def _get_max_quantity(self, website, sale_order, **kwargs):
-        """Return The max quantity of a product.
-        It is the difference between the quantity that's free to use and the quantity that's already
-        been added to the cart.
+        """Return the max quantity of a product.
 
-        Note: self.ensure_one()
+        It is the difference between the free quantity and the quantity already in the cart.
 
-        :param website website: The website for which to compute the max quantity.
-        :return: The max quantity of the product.
+        :param website.website website: the website for which to compute the max quantity.
+        :param sale.order sale_order: the current cart.
+        :return: the max orderable quantity, or None if there is no limit.
         :rtype: float | None
         """
         self.ensure_one()
@@ -48,6 +47,31 @@ class ProductProduct(models.Model):
             return False
         free_qty = self.env["website"].get_current_website()._get_product_available_qty(self.sudo())
         return free_qty <= 0
+
+    def _is_out_of_stock_for_website(self, website, warehouse):
+        """Return whether this variant is out of stock for the given website/warehouse.
+
+        Products with "Continue Selling" enabled (allow_out_of_stock_order) are never
+        considered out of stock for auto-publish purposes — they can always be ordered.
+
+        When the website has a warehouse configured, the warehouse-specific quantity
+        is used; otherwise the global qty_available is used.
+
+        :param website.website website: the website to check availability for
+        :param stock.warehouse warehouse: warehouse linked to the website (may be empty)
+        :return: True if the variant is out of stock
+        :rtype: bool
+        """
+        self.ensure_one()
+        if self.allow_out_of_stock_order:
+            return False
+        variant_sudo = self.sudo()
+        qty = (
+            website._get_product_available_qty(variant_sudo)
+            if warehouse
+            else variant_sudo.qty_available
+        )
+        return qty <= 0
 
     def _website_show_quick_add(self):
         return not self._is_sold_out() and super()._website_show_quick_add()

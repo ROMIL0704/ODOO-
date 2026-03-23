@@ -10,7 +10,7 @@ from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import float_is_zero, is_html_empty
 from odoo.tools.sql import SQL, column_exists, create_column
-from odoo.tools.translate import adapt_translated_field_value, html_translate
+from odoo.tools.translate import html_translate
 
 from odoo.addons.website.models import ir_http
 from odoo.addons.website.tools import text_from_html
@@ -136,6 +136,7 @@ class ProductTemplate(models.Model):
         help="Add a strikethrough price to your /shop and product pages for comparison purposes."
         "It will not be displayed if pricelists apply.",
     )
+
     variants_default_code = fields.Char(
         compute="_compute_variants_default_code",
         store=True,
@@ -213,22 +214,37 @@ class ProductTemplate(models.Model):
 
     # === CRUD METHODS ===#
 
+    @api.model
+    def create(self, vals_list):
+        """Prevent creation from being treated as a manual publish toggle."""
+        records = super(
+            ProductTemplate, self.with_context(website_sale_creating_product=True)
+        ).create(vals_list)
+        # Strip the creation context so callers get a clean recordset without
+        # website_sale_creating_product lingering in their environment.
+        return records.with_env(self.env)
+
     def write(self, vals):
         # Clear empty ecommerce description content to avoid side-effects on product pages
         # when there is no content to display anyway.
-        if vals.get("description_ecommerce"):
-            vals["description_ecommerce"] = adapt_translated_field_value(
-                self.env,
-                vals["description_ecommerce"],
-                lambda lang, v: (  # noqa: ARG005
-                    ""
-                    if is_html_empty(v) and not ("media_iframe_video" in v or "data-embedded" in v)
-                    else v
-                ),
-            )
+        if (
+            (description_ecommerce := vals.get("description_ecommerce"))
+            and is_html_empty(description_ecommerce)
+            and not (
+                "media_iframe_video" in description_ecommerce
+                or "data-embedded" in description_ecommerce
+            )  # don't remove "empty" video div
+        ):
+            vals["description_ecommerce"] = ""
+
         return super().write(vals)
 
     # === BUSINESS METHODS ===#
+
+    def _prepare_variant_values(self, combination):
+        variant_dict = super()._prepare_variant_values(combination)
+        variant_dict["base_unit_count"] = self.base_unit_count
+        return variant_dict
 
     def _get_website_accessory_product(self):
         domain = Domain(self.env["website"].sale_product_domain())
@@ -918,12 +934,31 @@ class ProductTemplate(models.Model):
         mapping = {
             "name": {"name": "name", "type": "text", "match": True},
             "website_url": {"name": "website_url", "type": "text", "truncate": False},
-            "search_item_metadata": {"name": "price", "type": "html", "display_currency": options["display_currency"]},
+            "search_item_metadata": {
+                "name": "price",
+                "type": "html",
+                "display_currency": options["display_currency"],
+            },
             "image_url": {"name": "image_url", "type": "html"},
-            "description": {"name": "description_ecommerce", "type": "text", "html": True, "match": True},
+            "description": {
+                "name": "description_ecommerce",
+                "type": "text",
+                "html": True,
+                "match": True,
+            },
             "tags": {"name": "product_tag_ids", "type": "tags", "match": True},
-            "attribute_value_ids": {"name": "attribute_value_ids", "type": "tags", "match": True, "force_show": True},
-            "description_sale": {"name": "description_sale", "type": "text", "html": True, "match": True},
+            "attribute_value_ids": {
+                "name": "attribute_value_ids",
+                "type": "tags",
+                "match": True,
+                "force_show": True,
+            },
+            "description_sale": {
+                "name": "description_sale",
+                "type": "text",
+                "html": True,
+                "match": True,
+            },
         }
         return {
             "model": "product.template",
@@ -934,6 +969,7 @@ class ProductTemplate(models.Model):
             "icon": "fa-shopping-cart",
             "group_name": self.env._("Products"),
             "sequence": 20,
+            "order": order,
         }
 
     def _search_render_results(self, fetch_fields, mapping, icon, limit):
@@ -943,9 +979,7 @@ class ProductTemplate(models.Model):
             values = product.mapped("attribute_line_ids.value_ids")
             data["attribute_value_ids"] = values.read(["id", "name"])
             data["product_tag_ids"] = product.product_tag_ids.read(["name"])
-            price = self._search_render_results_prices(
-                mapping, combination_info
-            )
+            price = self._search_render_results_prices(mapping, combination_info)
             if price:
                 data["price"] = price
             data["image_url"] = "/web/image/product.template/%s/image_128" % data["id"]
@@ -956,10 +990,9 @@ class ProductTemplate(models.Model):
             return None
 
         monetary_options = {"display_currency": mapping["search_item_metadata"]["display_currency"]}
-        price = self.env["ir.qweb.field.monetary"].value_to_html(
+        return self.env["ir.qweb.field.monetary"].value_to_html(
             combination_info["price"], monetary_options
         )
-        return price
 
     def _get_google_analytics_data(self, product, combination_info):
         self.ensure_one()
