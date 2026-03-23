@@ -251,6 +251,12 @@ class ProductProduct(models.Model):
             routes |= buy_routes
         return routes
 
+    def get_routes_actions(self):
+        actions = super().get_routes_actions()
+        if self.seller_ids:
+            actions += ['buy']
+        return actions
+
 
 class ProductSupplierinfo(models.Model):
     _inherit = 'product.supplierinfo'

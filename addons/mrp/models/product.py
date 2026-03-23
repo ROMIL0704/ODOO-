@@ -234,6 +234,12 @@ class ProductProduct(models.Model):
             routes |= manufacture_routes
         return routes
 
+    def get_routes_actions(self):
+        actions = super().get_routes_actions()
+        if self.bom_ids:
+            actions += ['manufacture']
+        return actions
+
     def get_components(self):
         """ Return the components list ids in case of kit product.
         Return the product itself otherwise"""
