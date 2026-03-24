@@ -3,6 +3,7 @@
 import logging
 
 from odoo import http
+from odoo.exceptions import LockError
 from odoo.http import request
 from odoo.tools.translate import LazyTranslate
 
@@ -15,7 +16,7 @@ _logger = logging.getLogger(__name__)
 class PaymentPostProcessing(http.Controller):
     """
     This controller is responsible for the monitoring and finalization of the post-processing of
-    transactions.
+    transactions. TODO ANV update.
 
     It exposes the route `/payment/status`: All payment flows must go through this route at some
     point to allow the user checking on the transactions' status, and to trigger the finalization of
@@ -54,6 +55,23 @@ class PaymentPostProcessing(http.Controller):
 
     def get_payment_status_template_xmlid(self, tx):  # noqa: ARG002
         return "payment.payment_status"
+
+    @http.route("/payment/process", type="jsonrpc", auth="public")
+    def payment_process(self):
+        """Perform the processing of the current transaction.
+
+        :rtype: None
+        """
+        monitored_tx_sudo = self._get_monitored_transaction()
+        if not monitored_tx_sudo.payment_data_ids:  # The transaction has already been processed
+            return
+
+        processing_cron = self.env.ref("payment.process_payment_data_cron")
+        try:
+            processing_cron.lock_for_update(allow_referencing=True)  # Lock first to avoid UserError
+        except LockError:  # The cron is already running
+            return  # Nothing to do; wait for processing done notification
+        processing_cron.sudo().method_direct_trigger()  # In sudo mode to run as superuser
 
     @http.route("/payment/post_process", type="jsonrpc", auth="public")
     def payment_post_process(self, **_kwargs):

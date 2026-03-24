@@ -14,6 +14,9 @@ export class PaymentPostProcessing extends Interaction {
         this.triggerPostProcessingBind = this.triggerPostProcessing.bind(this);
         this.busService.subscribe(this.notificationType, this.triggerPostProcessingBind);
 
+        // TODO ANV: temp location for this initial processing call
+        rpc("/payment/process");
+
         // Call the postprocessing rpc in case the notification was received before creating the
         // channel.
         rpc("/payment/post_process", { csrf_token: odoo.csrf_token })

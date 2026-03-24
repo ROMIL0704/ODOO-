@@ -14,16 +14,16 @@ class PaymentTransaction(models.Model):
         confirmed_orders.filtered("website_id")._archive_partner_if_no_user()
         return confirmed_orders
 
-    def _process(self, provider_code, payment_data):
+    def _process(self, payment_data):
         """Override of `payment` to allow retrying if transaction is canceled or has an error, by
         redirecting to payment page."""
-        tx = super()._process(provider_code, payment_data)
-        if tx.sale_order_ids.website_id and tx.state in ["cancel", "error"]:
+        super()._process(payment_data)
+        if self.sale_order_ids.website_id and self.state in ["cancel", "error"]:
             default_error_message = self.env._("Payment was not successful, please try again.")
-            tx.landing_route = (
-                f"/shop/payment?payment_error={tx.state_message or default_error_message}"
+
+            self.landing_route = (
+                f"/shop/payment?payment_error={self.state_message or default_error_message}"
             )
-        return tx
 
     def _get_transaction_status_message(self, **kwargs):
         """Override of `payment` to add a custom message when cart amount is different after payment
