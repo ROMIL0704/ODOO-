@@ -108,6 +108,13 @@ export class ComboConfiguratorPopup extends Component {
         const itemsIncluded = [];
         const itemsExtra = [];
         const comboFreeQtyTracker = {};
+        let sequenceCounter = 0;
+        const mapSequence = this.props.productTemplate.combo_ids.reduce((acc, combo) => {
+            combo.combo_item_ids.forEach((item) => {
+                acc[item.id] = sequenceCounter++;
+            });
+            return acc;
+        }, {});
         Object.values(this.state.qty).forEach((comboItems) => {
             Object.entries(comboItems)
                 .filter(([, qty]) => qty > 0)
@@ -115,6 +122,7 @@ export class ComboConfiguratorPopup extends Component {
                     const comboItemId = this.pos.models["product.combo.item"].get(itemId);
                     const comboId = comboItemId.combo_id.id;
                     const comboFreeQty = comboItemId.combo_id.qty_free;
+                    const sequence = mapSequence[comboItemId.id];
 
                     if (!comboFreeQtyTracker[comboId]) {
                         comboFreeQtyTracker[comboId] = 0;
@@ -127,6 +135,7 @@ export class ComboConfiguratorPopup extends Component {
                             combo_item_id: comboItemId,
                             configuration: this.state.configuration[comboItemId.id],
                             qty: includedQty,
+                            sequence: sequence,
                         });
                         comboFreeQtyTracker[comboId] += includedQty;
                         qty -= includedQty;
@@ -137,6 +146,7 @@ export class ComboConfiguratorPopup extends Component {
                             combo_item_id: comboItemId,
                             configuration: this.state.configuration[comboItemId.id],
                             qty: qty,
+                            sequence: sequence,
                         });
                     }
                 });
