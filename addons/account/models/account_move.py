@@ -3056,6 +3056,14 @@ class AccountMove(models.Model):
                     and any(line[field] for line in changed_lines for field in ('amount_currency', 'balance'))
                 ):
                     continue
+            elif (
+                any_field_has_changed(move_tax_lines_values_before, tax_lines, fields=['amount_currency', 'balance'])
+                and not any_field_has_changed(move_base_lines_values_before, base_lines, fields=['amount_currency', 'balance'])
+            ):
+                if True in base_lines.tax_ids.mapped('price_include'):
+                    round_from_tax_lines = True
+                else:
+                    continue
             else:
                 continue
 
