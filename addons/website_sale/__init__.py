@@ -16,6 +16,20 @@ def _post_init_hook(env):  # noqa: RUF067
     for website in existing_websites:
         website._create_checkout_steps()
 
+    env.cr.execute("""
+        UPDATE product_product AS pp
+        SET website_sequence = sub.seq
+        FROM (
+            SELECT pp2.id,
+                   (ROW_NUMBER() OVER (
+                       ORDER BY pt.website_sequence ASC, pt.id ASC, pp2.id ASC
+                   )) * 5 + 10000 AS seq
+            FROM product_product pp2
+            JOIN product_template pt ON pt.id = pp2.product_tmpl_id
+        ) AS sub
+        WHERE pp.id = sub.id
+    """)
+
 
 def uninstall_hook(env):  # noqa: RUF067
     """Need to reenable the `product` pricelist multi-company rule that were
