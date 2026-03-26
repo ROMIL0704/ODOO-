@@ -83,10 +83,24 @@ export class BlockTab extends Component {
                                 // and make them invisible.
                                 const selectors = this.shared.dropzone.getSelectors(snippetEl);
                                 let dropzoneEls = this.shared.dropzone.activateDropzones(selectors);
+<<<<<<< bebcf918795cf37e907f02ce81ac123ae66da313
                                 dropzoneEls = dropzoneEls.filter(
+||||||| 09a18dd0bfb6b2fe5bc84c41ed1ce5d29d3cf717
+
+                                dropzoneEls = dropzoneEls.filter(
+=======
+
+                                // If no dropzone is left after the filter, then
+                                // allow the drop by click inside [data-snippet]
+                                // elements
+                                const filteredDropzoneEls = dropzoneEls.filter(
+>>>>>>> 0d8624dc9c1f86126e083eadab36ba0ff3abbb7d
                                     (dropzoneEl) =>
                                         !dropzoneEl.closest("[data-snippet]:not(:has(> .modal))")
                                 );
+                                dropzoneEls = filteredDropzoneEls.length
+                                    ? filteredDropzoneEls
+                                    : dropzoneEls;
 
                                 this.editable
                                     .querySelectorAll(".oe_drop_zone")
