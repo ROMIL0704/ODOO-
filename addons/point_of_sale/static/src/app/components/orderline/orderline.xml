@@ -41,6 +41,10 @@
                             <BadgeTag color="note.colorIndex" text="note.text"/>
                         </t>
                     </div>
+                    <li t-if="vals.serviceChargePct" class="price-per-unit">
+                        <em><t t-out="vals.serviceChargePct" />%</em>
+                        <t t-if="vals.serviceChargeBasedOn"> <t t-out="vals.serviceChargeBasedOn" /></t>
+                    </li>
                     <li t-if="vals.lotLines" class="row flex-wrap w-100 m-0">
                         <div class="col-auto px-1">
                             <t t-slot="pack-lot-icon" />
