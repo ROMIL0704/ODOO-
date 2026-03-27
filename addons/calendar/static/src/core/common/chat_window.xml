@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="mail.ChatWindow" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('ms-1', 'flex-grow-1')]" position="inside">
+            <t t-set="user" t-value="this.channel?.correspondent?.persona?.main_user_id"/>
+            <div t-if="user and user.meetingStatus"
+                class="o-calendar-ChatWindow-meetingStatus d-flex align-items-center text-muted smaller ms-1 h-100">
+                <span class="text-truncate">
+                    <i class="fa fa-calendar me-1"/>
+                    In a meeting until <t t-out="user.meetingStatus.until"/>
+                </span>
+            </div>
+        </xpath>
+    </t>
+</templates>
