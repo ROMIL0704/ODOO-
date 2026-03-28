@@ -64,6 +64,19 @@ def eval_name(context, name):
         raise NameError(name) from None
 
 
+def eval_attr(obj, name):
+    # ast.Attribute accessor
+    from odoo.models import BaseModel  # noqa: PLC0415
+    if isinstance(obj, BaseModel):
+        if field := obj._fields.get(name):
+            return field.__get__(obj)
+        if name == 'ids':
+            return obj.ids
+        if name == '_name':
+            return obj._name
+    raise AttributeError("Can access attributes of only Odoo models", name=name)
+
+
 class _ExprMakeLambda(ast.NodeTransformer):
     """ Transform an expression into a lambda function. """
     def __init__(self):
@@ -140,6 +153,18 @@ class _ExprMakeLambda(ast.NodeTransformer):
         call = ast.fix_missing_locations(call)
         return call
 
+    def visit_Attribute(self, node):
+        """ a.b => _ATTR(a, 'b') """
+        load = self.visit(node.ctx)
+        func = ast.Name('_ATTR', load)
+        value = self.visit(node.value)
+        attr = ast.Constant(node.attr)
+        call = ast.Call(func, [value, attr], [])
+        ast.copy_location(func, node)
+        ast.copy_location(attr, node)
+        ast.copy_location(call, node)
+        return call
+
     def generic_visit(self, node):
         name = node.__class__.__name__
         if name in _AST_OK:
@@ -179,6 +204,7 @@ def expr_eval(expr: str, context: dict[str, Any] | None = None) -> Any:
         compiled_func = unsafe_eval(compiled, dict(
             _ALLOWED_CALLS,
             __builtins__={},
+            _ATTR=eval_attr,
             _NAME=eval_name,
             _pow=_safe_pow,
         ))
