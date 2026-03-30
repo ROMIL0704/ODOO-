@@ -17,7 +17,7 @@ import requests
 import werkzeug.urls
 import werkzeug.wrappers
 from lxml import etree, html
-from markupsafe import escape as markup_escape
+from markupsafe import Markup, escape as markup_escape
 from werkzeug.exceptions import NotFound
 
 from odoo import _, fields, http, models, release, tools
@@ -445,6 +445,38 @@ class Website(Home):
         single_record_filter = kwargs.get('limit') == 1 and kwargs.get('res_model') and kwargs.get('res_id')
         dynamic_filter_found = single_record_filter or dynamic_filter_sudo
         return dynamic_filter_sudo._render(**kwargs) if dynamic_filter_found else []
+
+    @http.route('/website/snippet/filter_snippet', type='http', auth='user', website=True, readonly=True)
+    def render_dynamic_filter_snippet(self, params):
+        parsed_args = json.loads(params)
+        content_template_key = parsed_args.get('content_template_key')
+        content_extra_data = parsed_args.get('content_extra_data')
+        wrapper_template_key = parsed_args.get('wrapper_template_key')
+        wrapper_extra_data = parsed_args.get('wrapper_extra_data', {})
+        filter_xmlid = parsed_args.get('filter_xmlid')
+        filter_id = parsed_args.get('filter_id')
+        res_model = parsed_args.get('res_model')
+        res_id = parsed_args.get('res_id')
+        search_domain = parsed_args.get('search_domain')
+        limit = parsed_args.get('limit')
+
+        if filter_xmlid:
+            filter_id = self.env.ref(filter_xmlid).id
+
+        dynamic_filter_sudo = self.env['website.snippet.filter'].sudo().browse(filter_id)
+        single_record_filter = limit == 1 and res_model and res_id
+        dynamic_filter_found = single_record_filter or dynamic_filter_sudo
+        data = [Markup(item) for item in dynamic_filter_sudo._render(
+            template_key=content_template_key,
+            limit=limit,
+            search_domain=search_domain,
+            with_sample=True,
+            res_model=res_model,
+            res_id=res_id,
+            custom_template_data=content_extra_data,
+        )] if dynamic_filter_found else []
+
+        return request.render(wrapper_template_key, dict(wrapper_extra_data, data=data))
 
     @http.route('/website/snippet/options_filters', type='jsonrpc', auth='user', website=True, readonly=True)
     def get_dynamic_snippet_filters(self, model_name=None, search_domain=None):

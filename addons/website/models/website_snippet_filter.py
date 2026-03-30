@@ -67,10 +67,10 @@ class WebsiteSnippetFilter(models.Model):
             search_domain = []
 
         if self.website_id and self.env['website'].get_current_website() != self.website_id:
-            return ''
+            return []
 
         if self.model_name and self.model_name.replace('.', '_') not in template_key:
-            return ''
+            return []
 
         records = self._prepare_values(limit=limit, search_domain=search_domain, res_model=res_model, res_id=res_id)
         is_sample = with_sample and not records
