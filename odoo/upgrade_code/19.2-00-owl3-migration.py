@@ -465,7 +465,7 @@ class MigrationCollector:
         self.file_manager = file_manager
         self.reports = []
 
-    def run_sub(self, name: str, func) -> None:
+    def run_sub(self, name: str, func, **kwargs) -> None:
         modified_before = sum(1 for f in self.file_manager if f.dirty)
         errors = []
         infos = []
@@ -476,7 +476,7 @@ class MigrationCollector:
         def log_error(path, err):
             errors.append(f"  ❌ {path}: {err}")
 
-        func(self.file_manager, log_info, log_error)
+        func(self.file_manager, log_info, log_error, **kwargs)
 
         modified_after = sum(1 for f in self.file_manager if f.dirty)
         count = modified_after - modified_before
@@ -796,7 +796,7 @@ def upgrade_t_model(file_manager, log_info, log_error):
 
 WEB_WHITELIST = {
     "web.Breadcrumb.Name": {'breadcrumb'},  # Var above t-call
-    "web.CalendarFilterSection.filter": {'filter'},  # dynamic t-call
+    "web.CalendarFilterSection.filter": {'filter', 'filterId'},  # dynamic t-call
     "web.CalendarYearPopover.record": {'record'},  # t-for-each above dynamic t-call
     "web.FieldTooltip": {'field', 'debug', 'resModel'},  # JSON stringify context
     "web.ListRenderer.RecordRow": {'record', 'group', 'groupId', '_canSelectRecord'},  # dynamic t-call I guess,
@@ -804,7 +804,7 @@ WEB_WHITELIST = {
     "web.ListHeaderTooltip": {'field'},  # JSON stringify context
     "web.Many2ManyBinaryField.attachment_preview": {'file'},  # t-for-each above t-call
     "web.Many2ManyTagsAvatarField.option": {'autoCompleteItemScope'},  # t-slot-scope above dynamic t-call
-    "web.NavBar.AppsMenu.Sidebar": {'apps, subMenu_index'},  # nested t-calls
+    "web.NavBar.AppsMenu.Sidebar": {'apps', 'subMenu_index'},  # nested t-calls
     "web.PivotMeasure": {'cell'},  # for each + t-call
     "web.SearchPanelContent": {'section'},  # dynamic t-call
     "web.SearchPanel.Small": {'section'},  # dynamic t-call
@@ -863,6 +863,19 @@ MAIL_WHITELIST = {
 MISC_WHITELIST = {
     "account_disallowed_expenses.warning_multi_rate": {'warningParams'},  # dynamic t-call
     "account_fiscal_categories_fleet.warning_missing_fiscal_category": {'warningParams'},  # dynamic t-call
+    "account_fiscal_categories.warning_multi_rate": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_expired_trans": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_premature_trans": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_missing_trans": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_expired_goods": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_premature_goods": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_missing_goods": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_expired_services": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_premature_services": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_missing_services": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_missing_weight": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_missing_unit": {'warningParams'},  # dynamic t-call
+    "account_intrastat.intrastat_warning_missing_product": {'warningParams'},  # dynamic t-call
     "account_reports.has_bank_miscellaneous_move_lines": {'warningParams'},  # dynamic t-call
     "account_reports.journal_balance": {'warningParams'},  # dynamic t-call
     "account_reports.inconsistent_statement_warning": {'warningParams'},  # dynamic t-call
@@ -875,10 +888,27 @@ MISC_WHITELIST = {
     "event.mailTemplateReferenceField": {'relation'},  # Nested t-inherits
     "helpdesk_timesheet.TimesheetTimerInlineForm": {'data'},  # Nested t-call/inherits
     "html_builder.invisibleSnippetEntry": {'entry', 'toggleElementVisibility'},  # t- call-context
+    "html_editor.ExternalImage": {'record'},  # nested t-inherit / t-call
     "hr_calendar.CalendarCommonRenderer.buttonWorklocation": {'multiCalendar'},  # Nested t-inherits with a xpath t-call
     "hr_calendar.AttendeeCalendarCommonPopover.body": {'slot'},  # dynamic t-call
     "hr_skills.SkillsListRenderer.Rows": {'list'},  # dynamic t-call I guess
     "lunch.LunchDashboardOrder": {'currency'},  # Var above t-call
+    "l10n_ae_faf.company_data_warning": {'warningParams'},  # dynamic t-call
+    "l10n_be_reports.partner_vat_listing_missing_partners_warning": {'warningParams'},  # dynamic t-call
+    "l10n_be_reports.duplicate_partner_vat": {'warningParams'},  # dynamic t-call
+    "l10n_be_reports.tax_report_warning_checks": {'warningParams'},  # dynamic t-call
+    "l10n_ee_reports.kmd_inf_listing_missing_partners_warning": {'warningParams'},  # dynamic t-call
+    "l10n_fr_reports.tax_report_warning_checks": {'warningParams'},  # dynamic t-call
+    "l10n_in_reports.invalid_intra_state_warning": {'warningParams'},  # dynamic t-call
+    "l10n_in_reports.invalid_inter_state_warning": {'warningParams'},  # dynamic t-call
+    "l10n_in_reports.missing_hsn_warning": {'warningParams'},  # dynamic t-call
+    "l10n_in_reports.invalid_uqc_code_warning": {'warningParams'},  # dynamic t-call
+    "l10n_in_reports.unlinked_reversed_moves_warning": {'warningParams'},  # dynamic t-call
+    "l10n_in_reports.missing_pan_tds_tcs_warning": {'warningParams'},  # dynamic t-call
+    "l10n_lu_reports.annual_tax_report_warning_checks": {'warningParams'},  # dynamic t-call
+    "l10n_ng_reports.tax_report_period_check": {'warningParams'},  # dynamic t-call
+    "l10n_tr_reports.waiting_nilvera_status_warning": {'warningParams'},  # dynamic t-call
+    "l10n_uk_reports_cis.warning_cis_unregistered_partner": {'warningParams'},  # dynamic t-call
     "mrp_workorder.ProductCatalogKanbanRenderer": {'groupOrRecord'},  # Nested t-call or inherit
     "planning.PlanningCalendarCommonPopover.body": {'slot'},  # dynamic t-calls from loops
     "pos_event.QuestionInputs": {'questions', 'stateObject'},  # Var above t-call
@@ -890,13 +920,14 @@ MISC_WHITELIST = {
     "project_enterprise.TaskGanttRenderer.ColoredCellBorder": {'column'},  # Nested t-call or inherit
     "sale.ListRenderer.RecordRow": {'record', 'column', 'hasDeleteButton'},  # Nested t-inherits
     "sale_management.ListRenderer.RecordRow": {'record'},  # Nested t-inherits
+    "composition_button": {'record'},  # Weird case where we use a tname to xpath
     "sale_timesheet_enterprise.TimesheetTimerInlineForm": {'data'},  # Nested t-call or inherit
     "social.MentionsTemplate": {'option'},  # Nested t-call or inherit
     "views.ViewButtonTooltip": {'debug', 'button', 'model'},  # JSON stringify context
     "website.dialog.addFont.singlePreview": {'previewFontName'},  # Nested t-call
     "website.form_radio": {'record_index'},  # dynamic t-calls from loops
     "website.form_checkbox": {'record_index'},  # dynamic t-calls from loops
-    "website_sale.DynamicSnippetProductsOption": {'filteredTemplates'},  # dynamic t-calls from loops
+    "website_sale.DynamicSnippetProductsOption": {'filteredTemplates', 'isSingleMode'},  # dynamic t-calls from loops
 }
 
 
