@@ -747,6 +747,7 @@ class configmanager:
     @classmethod
     def _check_addons_path(cls, option, opt, value):
         ad_paths = []
+<<<<<<< d9e898f2147532deb9eb101f10570f3cdcd14489
         for path in map(cls._normalize, cls._check_comma(option, opt, value)):
             if not os.path.isdir(path):
                 cls._log(logging.WARNING, "option %s, no such directory %r, skipped", opt, path)
@@ -755,6 +756,23 @@ class configmanager:
                 cls._log(logging.WARNING, "option %s, invalid addons directory %r, skipped", opt, path)
                 continue
             ad_paths.append(path)
+||||||| 06c22e5a2f1b87302bf18e69d56b244240f0caf4
+        for path in value.split(','):
+            path = path.strip()
+            res = os.path.abspath(os.path.expanduser(path))
+            if not os.path.isdir(res):
+                raise optparse.OptionValueError("option %s: no such directory: %r" % (opt, res))
+            if not self._is_addons_path(res):
+                raise optparse.OptionValueError("option %s: the path %r is not a valid addons directory" % (opt, path))
+            ad_paths.append(res)
+=======
+        for path in value.split(','):
+            path = path.strip()
+            res = os.path.abspath(os.path.expanduser(path))
+            if not os.path.isdir(res):
+                raise optparse.OptionValueError("option %s: no such directory: %r" % (opt, res))
+            ad_paths.append(res)
+>>>>>>> b36d371bc8d243c47beb28993648275b103c641a
 
         return ad_paths
 
