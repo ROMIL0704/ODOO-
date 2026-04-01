@@ -452,7 +452,7 @@ class HrAttendanceOvertimeRule(models.Model):
 
     def _get_all_overtime_intervals_for_timing_rule(self, min_check_in, max_check_out, attendances, schedules_intervals_by_employee):
 
-        def _fill_overtime(employees, rules, intervals, attendances_intervals):
+        def _fill_overtime(employees, rules, intervals, attendances_intervals, trim_tolerance=True):
             if not intervals:
                 return
             for employee in employees:
@@ -461,7 +461,29 @@ class HrAttendanceOvertimeRule(models.Model):
                 for (start, stop, attendance) in intersetion_interval_for_attendance:
                     overtime_interval_list[attendance].append((start, stop, rules))
                 for attendance, attendance_intervals_list in overtime_interval_list.items():
-                    overtime_by_employee_by_attendance[employee][attendance] |= Intervals(attendance_intervals_list)
+                    total_hours = sum(
+                        _time_delta_hours(stop - start)
+                        for start, stop, _ in attendance_intervals_list
+                    )
+                    if float_compare(total_hours, rules.employer_tolerance, precision_digits=5) != 1:
+                        continue
+                    if trim_tolerance and rules.employer_tolerance:
+                        hours_to_trim = rules.employer_tolerance
+                        trimmed = []
+                        for (ivl_start, ivl_stop, rule) in attendance_intervals_list:
+                            ivl_duration = _time_delta_hours(ivl_stop - ivl_start)
+                            if hours_to_trim >= ivl_duration:
+                                hours_to_trim -= ivl_duration
+                                continue
+                            if hours_to_trim > 0:
+                                ivl_start = ivl_start + timedelta(hours=hours_to_trim)
+                                hours_to_trim = 0
+                            trimmed.append((ivl_start, ivl_stop, rule))
+                        if not trimmed:
+                            continue
+                        overtime_by_employee_by_attendance[employee][attendance] |= Intervals(trimmed)
+                    else:
+                        overtime_by_employee_by_attendance[employee][attendance] |= Intervals(attendance_intervals_list)
 
         def _build_day_rule_intervals(employees, rule, intervals):
             timing_intervals_by_employee = defaultdict(Intervals)
@@ -504,7 +526,7 @@ class HrAttendanceOvertimeRule(models.Model):
             elif timing_type == 'schedule':
                 for calendar, rules in rules.grouped('resource_calendar_id').items():
                     outside_calendar_intervals = intervals_by_timing_type['schedule'][calendar.id]
-                    _fill_overtime(employees, rules, outside_calendar_intervals, attendances_intervals_by_employee)
+                    _fill_overtime(employees, rules, outside_calendar_intervals, attendances_intervals_by_employee, trim_tolerance=False)
             else:
                 for rule in rules:
                     timing_intervals_by_employee = _build_day_rule_intervals(employees, rule, intervals_by_timing_type[timing_type])
