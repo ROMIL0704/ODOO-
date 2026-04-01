@@ -713,7 +713,14 @@ export class FloorScreen extends Component {
                     [
                         {
                             name: newName,
+<<<<<<< 443e6e9ac078378fe1f58da8c266c1e6d5cb6b45
                             background_color: "white",
+||||||| ab4ccaf005237ba38f9629197e85f955bf17067d
+                            background_color: backgroundColor,
+=======
+                            active: true,
+                            background_color: backgroundColor,
+>>>>>>> 6468d6c767440044637cc3cc19086e3ae6e2e51a
                             pos_config_ids: [this.pos.config.id],
                         },
                     ],
@@ -770,6 +777,7 @@ export class FloorScreen extends Component {
         const copyFloor = await this.pos.data.create("restaurant.floor", [
             {
                 name: newFloorName,
+                active: true,
                 background_color: "#ACADAD",
                 pos_config_ids: [this.pos.config.id],
             },
@@ -959,8 +967,9 @@ export class FloorScreen extends Component {
         this.pos.models["restaurant.table"].deleteMany(activeFloor.table_ids);
         activeFloor.delete();
 
-        if (this.pos.models["restaurant.floor"].length > 0) {
-            this.selectFloor(this.pos.models["restaurant.floor"].getAll()[0]);
+        const remainingFloors = this.pos.config.floor_ids.filter((f) => f.active);
+        if (remainingFloors.length > 0) {
+            this.selectFloor(remainingFloors[0]);
         } else {
             this.pos.isEditMode = false;
             this.pos.floorPlanStyle = "default";
