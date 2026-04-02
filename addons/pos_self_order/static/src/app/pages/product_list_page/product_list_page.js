@@ -211,7 +211,7 @@ export class ProductListPage extends Component {
                     }))
                 );
             }
-        } else if (product.isConfigurable()) {
+        } else if (product.isConfigurable(this.selfOrder.config.self_ordering_mode)) {
             this.router.navigate("product", { id: product.id });
         } else {
             if (!this.selfOrder.ordering) {
