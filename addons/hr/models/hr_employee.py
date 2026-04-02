@@ -1669,6 +1669,7 @@ We can redirect you to the public employee list."""
                     max(start, version_start),
                     min(stop, version_end),
                     resources=self.resource_id,
+                    tz=timezone(calendar.tz) if calendar.tz else None,
                     lunch=True)[self.resource_id.id]
                 duration_data = duration_data | lunch_intervals
             return duration_data

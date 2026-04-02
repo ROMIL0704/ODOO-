@@ -95,6 +95,17 @@ class TestHrAttendanceOvertime(HttpCase):
         })
         set_calendar_and_tz(cls.europe_employee, 'Europe/Brussels')
 
+        cls.samara_employee = cls.env['hr.employee'].with_company(cls.company_1).create({
+            'name': 'Schmitt',
+            'company_id': cls.company_1.id,
+            'tz': 'Europe/Samara',
+            'date_version': date(2020, 1, 1),
+            'contract_date_start': date(2020, 1, 1),
+            'resource_calendar_id': cls.company_1.resource_calendar_id.id,
+            'ruleset_id': cls.ruleset.id
+        })
+        set_calendar_and_tz(cls.samara_employee, 'Europe/Brussels')
+
         cls.no_contract_employee = cls.env['hr.employee'].create({
             'name': 'No Contract',
             'company_id': cls.company.id,
@@ -543,6 +554,31 @@ class TestHrAttendanceOvertime(HttpCase):
         self.env['hr.attendance']._cron_auto_check_out()
         self.assertEqual(attendances_jpn[2].check_out, datetime(2024, 2, 2, 3, 0), "Check-out after 4 hours (4 hours expected from calendar + 1 hours tolerance - 1 hour previous attendance)")
 
+    def test_lunch_time_hours_tz(self):
+        """Test that attendance during the lunch break are not counted as worked or overtime hours for employees with a different timezone than the company."""
+        Attendance = self.env['hr.attendance']
+        # saving hours as utc -> attendance 8-12 13-17 in company calendar time (brussels utc+1)
+        morning = Attendance.create({
+            'employee_id': self.samara_employee.id,
+            'check_in': datetime(2024, 1, 1, 7, 0),
+            'check_out': datetime(2024, 1, 1, 11, 0),
+        })
+        lunch = Attendance.create({
+            'employee_id': self.samara_employee.id,
+            'check_in': datetime(2024, 1, 1, 11, 0),
+            'check_out': datetime(2024, 1, 1, 12, 0),
+        })
+        afternoon = Attendance.create({
+            'employee_id': self.samara_employee.id,
+            'check_in': datetime(2024, 1, 1, 12, 0),
+            'check_out': datetime(2024, 1, 1, 16, 0),
+        })
+
+        self.assertEqual(morning.worked_hours, 4)
+        self.assertEqual(lunch.worked_hours, 0)
+        self.assertEqual(afternoon.worked_hours, 4)
+        self.assertEqual(self.samara_employee.total_overtime, 0)
+
     def test_auto_check_out_lunch_period(self):
         Attendance = self.env['hr.attendance']
         self.company.write({
@@ -551,18 +587,19 @@ class TestHrAttendanceOvertime(HttpCase):
         })
         morning, afternoon = Attendance.create([{
             'employee_id': self.employee.id,
-            'check_in': datetime(2024, 1, 1, 8, 0),
-            'check_out': datetime(2024, 1, 1, 12, 0)
+            'check_in': datetime(2024, 1, 1, 7, 0),
+            'check_out': datetime(2024, 1, 1, 11, 0),
         },
         {
             'employee_id': self.employee.id,
-            'check_in': datetime(2024, 1, 1, 13, 0)
+            'check_in': datetime(2024, 1, 1, 12, 0),
         }])
 
         with freeze_time("2024-01-01 22:00:00"):
             Attendance._cron_auto_check_out()
-            self.assertEqual(morning.worked_hours + afternoon.worked_hours, 9)  # 8 hours from calendar's attendances + 1 hour of tolerance
-            self.assertEqual(afternoon.check_out, datetime(2024, 1, 1, 18, 0))
+            self.assertEqual(morning.worked_hours, 4)
+            self.assertEqual(afternoon.worked_hours, 5)  # 4 hours from calendar's attendances + 1 hour of tolerance
+            self.assertEqual(afternoon.check_out, datetime(2024, 1, 1, 17, 0))
 
     def test_auto_check_out_two_weeks_calendar(self):
         """Test case: two weeks calendar with different attendances depending on the week. No morning attendance on
