@@ -10,9 +10,9 @@ from odoo import api, fields, models
 from odoo.addons.account_peppol.tools.demo_utils import handle_demo
 from odoo.addons.account.models.company import PEPPOL_LIST
 
+INVOICE_RESPONSE_CUSTOMISATION_ID = "busdox-docid-qns::urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2::ApplicationResponse##urn:fdc:peppol.eu:poacc:trns:invoice_response:3::2.1"
 TIMEOUT = 10
 _logger = logging.getLogger(__name__)
-
 
 
 class ResPartner(models.Model):
@@ -34,6 +34,8 @@ class ResPartner(models.Model):
         string='Peppol status',
         company_dependent=True,
     )
+    peppol_supported_documents = fields.Json('Supported Peppol Documents')
+    peppol_response_support = fields.Boolean('Peppol Response Service', compute='_compute_response_support')
 
     @api.onchange('invoice_edi_format', 'peppol_endpoint', 'peppol_eas')
     def _onchange_verify_peppol_status(self):
@@ -70,6 +72,15 @@ class ResPartner(models.Model):
         if self.env.company._get_peppol_edi_mode() != 'demo' and 'odemo' in eas_codes:
             eas_codes.remove('odemo')
             self.available_peppol_eas = list(eas_codes)
+
+    @api.depends('peppol_supported_documents', 'peppol_verification_state')
+    def _compute_response_support(self):
+        for partner in self:
+            partner.peppol_response_support = (
+                partner.peppol_verification_state == 'valid'
+                and partner.peppol_supported_documents
+                and INVOICE_RESPONSE_CUSTOMISATION_ID in partner.peppol_supported_documents
+            )
 
     # -------------------------------------------------------------------------
     # HELPERS
@@ -146,11 +157,14 @@ class ResPartner(models.Model):
 
         return decoded_response.get('result')
 
-    def _check_document_type_support(self, participant_info, ubl_cii_format, process_type='billing'):
+    def _check_document_type_support(self, participant_info, ubl_cii_format, process_type='billing', partner=None):
         edi_builder = self._get_edi_builder(ubl_cii_format)
         expected_customization_id = edi_builder._get_customization_id(process_type=process_type)
         if isinstance(participant_info, dict):
-            return any(expected_customization_id in (service.get('document_id') or '') for service in participant_info.get('services', []))
+            service_document_ids = [service['document_id'] for service in participant_info.get('services', []) if service.get('document_id')]
+            if partner:
+                partner.peppol_supported_documents = service_document_ids
+            return any(expected_customization_id in document for document in service_document_ids)
 
         # DEPRECATED: participant_info as XML fetched directly from SMP
         service_references = participant_info.findall(
@@ -233,6 +247,7 @@ class ResPartner(models.Model):
             self_partner.peppol_endpoint,
             self_partner.peppol_eas,
             self_partner._get_peppol_edi_format(),
+            partner=self_partner,
         )
 
         if (
@@ -242,7 +257,7 @@ class ResPartner(models.Model):
             # checks the inverse `eas:endpoint` if the belgian user was not found on Peppol in the first try
             inverse_eas = '9925' if self_partner.peppol_eas == '0208' else '0208'
             inverse_endpoint = f'BE{self_partner.peppol_endpoint}' if self_partner.peppol_eas == '0208' else self_partner.peppol_endpoint[2:]
-            if (peppol_state := self._get_peppol_verification_state(inverse_endpoint, inverse_eas, self_partner._get_peppol_edi_format())) == 'valid':
+            if (peppol_state := self._get_peppol_verification_state(inverse_endpoint, inverse_eas, self_partner._get_peppol_edi_format(), partner=self_partner)) == 'valid':
                 self_partner.write({
                     'peppol_eas': inverse_eas,
                     'peppol_endpoint': inverse_endpoint,
@@ -260,7 +275,10 @@ class ResPartner(models.Model):
 
     @api.model
     @handle_demo
-    def _get_peppol_verification_state(self, peppol_endpoint, peppol_eas, invoice_edi_format, process_type='billing'):
+    def _get_peppol_verification_state(self, peppol_endpoint, peppol_eas, invoice_edi_format, process_type='billing', partner=None):
+        ''' Check the state of the peppol participant (defined by its endpoint and eas) for a specific edi format and process.
+            A partner record parameter can be added in order to attach its available services (if its participant is valid).
+        '''
         if not (peppol_eas and peppol_endpoint) or invoice_edi_format not in self._get_peppol_formats():
             return 'not_verified'
 
@@ -271,7 +289,7 @@ class ResPartner(models.Model):
         else:
             is_participant_on_network = self._check_peppol_participant_exists(participant_info, edi_identification)
             if is_participant_on_network:
-                is_valid_format = self._check_document_type_support(participant_info, invoice_edi_format, process_type=process_type)
+                is_valid_format = self._check_document_type_support(participant_info, invoice_edi_format, process_type=process_type, partner=partner)
                 if is_valid_format:
                     return 'valid'
                 else:
