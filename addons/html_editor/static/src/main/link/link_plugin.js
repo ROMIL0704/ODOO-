@@ -956,11 +956,23 @@ export class LinkPlugin extends Plugin {
             // In case of multiple matches, only the last one will be converted.
             const match = [...potentialUrl.matchAll(new RegExp(URL_REGEX, "g"))].pop();
 
-            if (match && !EMAIL_REGEX.test(match[0])) {
+            if (match) {
                 const nodeForSelectionRestore = selection.anchorNode.splitText(
                     selection.anchorOffset
                 );
+<<<<<<< 4ec94ee9e632906b32fc8411d8641670dc539083
                 const url = match[2] ? match[0] : "https://" + match[0];
+||||||| d22e0b4e181de0940810b0f0a760bcfe288042a7
+                const url = match[2] ? match[0] : "http://" + match[0];
+=======
+                let url;
+                if (!EMAIL_REGEX.test(match[0])) {
+                    url = match[2] ? match[0] : "http://" + match[0];
+                } else {
+                    url = "mailto:" + match[0];
+                }
+
+>>>>>>> 3832f3f8ff8f430f39a3054eaced578091b9153d
                 const startOffset = selection.anchorOffset - potentialUrl.length + match.index;
                 const text = selection.anchorNode.textContent.slice(
                     startOffset,
