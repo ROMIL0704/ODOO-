@@ -14,18 +14,106 @@ BTREE_INDEX_PY_DEFS = (True, '1', 'btree', 'btree_not_null')
 # or there is a custom index that covers this btree index
 # A separate ignore list for models is provided to simplify maintenance.
 BTREE_INDEX_IGNORE_MODELS = {  # model._name
+    'account.account',
+    'account.asset',
+    'account.batch.payment',
+    'account.report',
+    'account.report.external.value',
+    'account.return',
+    'account.return.check',
+    'account.tax',
+    'account.tax.group',
+    'account.transfer.model',
+    'appointment.type',
+    'base.automation',
+    'card.campaign',
+    'certificate.certificate',
+    'clearing.label',
+    'crm.team',
+    'crm.lead.scoring.frequency.field',
+    'data_cleaning.model',
+    'data_cleaning.rule',
+    'data_merge.group',
+    'data_merge.model',
+    'data_recycle.model',
+    'delivery.carrier',
+    'digest.digest',
+    'documents.account.folder.setting',
+    'esg.emission.factor',
+    'esg.metric',
+    'event.booth.category',
     'res.company',
     'stock.warehouse',
     'event.type',
     'event.type.mail',
     'event.type.ticket',
+    'helpdesk.sla',
+    'helpdesk.sla.status',
+    'helpdesk.team',
+    'hr.appraisal.skill',
+    'hr.contract.salary.benefit',
+    'hr.departure.reason',
+    'hr.payroll.structure.type',
+    'hr.payroll.warning',
+    'hr.referral.reward',
+    'hr.rule.parameter',
+    'hr.work.entry.type',
+    'iap.account',
+    'ir.actions.server',
     'ir.sequence',
     'ir.sequence.date_range',
     'ir.module.module',
     'ir.module.module.dependency',
     'ir.module.module.exclusion',
+    'l10n.be.hr.payroll.export.partena',
+    'l10n_be.273s',
+    'l10n_be.274_xx',
+    'l10n_be.281_10',
+    'l10n_be.281_45',
+    'l10n_be.form.325',
+    'lunch.product.category',
+    'lunch.supplier',
+    'lunch.topping',
+    'mail.alias',
+    'mail.template',
+    'mailing.filter',
+    'mailing.mailing',
+    'mrp.eco',
+    'mrp.eco.approval',
+    'mrp.eco.routing.change',
+    'mrp.unbuild',
+    'mrp.workcenter.productivity.loss',
+    'mrp.workcenter.productivity',
+    'payment.provider',
+    'planning.slot.template',
+    'platform.order.entity',
+    'platform.order.provider',
+    'pos.payment.method',
+    'pos.preset',
+    'pos.printer',
+    'product.pricelist',
+    'res.partner.grade',
+    'sale.order.template.line',
+    'sign.item.type',
+    'sms.template',
+    'sms.twilio.number',
+    'soda.analytic.mapping',
+    'stock.package.type',
+    'stock.picking.type',
+    'studio.approval.rule',
+    'studio.export.model',
+    'uom.uom',
+    'website',
+    'website.sale.extra.field',
+    'whatsapp.template',
 }
 BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
+    'account.bank.statement.journal_id',                # covered by first key of _first_line_index_idx
+    'account.edi.document.edi_format_id',               # covered by first key of _unique_edi_document_by_move_by_format
+    'account.move.journal_id',                          # covered by first key of _journal_id_company_id_idx
+    'account.move.line.account_id',                     # covered by first key of _account_id_date_idx
+    'account.move.line.partner_id',                     # covered by first key of _partner_id_ref_idx
+    'account.payment.journal_id',                       # covered by first key of _journal_id_company_id_idx
     'mail.message.res_id',                              # covered by _model_res_id_idx, should always be accessed via a domain adding the model
     'ir.attachment.res_id',                             # covered by _res_idx, should always be accessed via a domain adding the model
     'spreadsheet.revision.res_id',                      # covered by _res_model_res_id_idx, should be accessed via a domain adding the model
@@ -41,6 +129,8 @@ BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
     'mail.presence.guest_id',                           # covered by _guest_unique
     'res.users.settings.user_id',                       # covered by _unique_user_id
     'project.collaborator.project_id',                  # covered by first key of _unique_collaborator
+    'hr.employee.location.employee_id',                 # covered by first key of _uniq_exceptional_per_day
+    'hr.payslip.line.slip_id',                          # covered by first key of _slip_id_code
 }
 
 
