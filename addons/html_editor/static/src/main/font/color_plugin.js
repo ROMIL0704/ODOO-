@@ -440,6 +440,11 @@ export class ColorPlugin extends Plugin {
             }
         }
 
+        // Remove data-original-color when user explicitly sets a color
+        if (mode === "color" && element.hasAttribute("data-original-color")) {
+            element.removeAttribute("data-original-color");
+        }
+
         // It was decided that applying a color combination removes any "color"
         // value (custom color, color classes, gradients, ...). Changing any
         // "color", including color combinations, should still not remove the

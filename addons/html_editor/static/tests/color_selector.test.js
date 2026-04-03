@@ -159,7 +159,7 @@ test("custom text-colors used in the editor are shown in the colorpicker", async
     await setupEditor(
         `<p>
             <font style="color: rgb(255, 0, 0);">test</font>
-            <font style="color: rgb(0, 255, 0);">[test]</font>
+            <font style="color: rgb(0, 0, 255);">[test]</font>
         </p>`
     );
     await expandToolbar();
@@ -168,11 +168,11 @@ test("custom text-colors used in the editor are shown in the colorpicker", async
     await animationFrame();
     await click(".btn:contains('Custom')");
     await animationFrame();
-    expect(".o_hex_input").toHaveValue("#00FF00");
+    expect(".o_hex_input").toHaveValue("#0000FF");
     expect("button[data-color='#ff0000']").toHaveCount(1);
     expect("button[data-color='#ff0000']").toHaveStyle({ backgroundColor: "rgb(255, 0, 0)" });
-    expect("button[data-color='#00ff00']").toHaveCount(1);
-    expect("button[data-color='#00ff00']").toHaveStyle({ backgroundColor: "rgb(0, 255, 0)" });
+    expect("button[data-color='#0000ff']").toHaveCount(1);
+    expect("button[data-color='#0000ff']").toHaveStyle({ backgroundColor: "rgb(0, 0, 255)" });
 });
 
 test("custom background colors used in the editor are shown in the colorpicker", async () => {
@@ -452,20 +452,20 @@ test("selected text color is not shown in the toolbar after removeFormat", async
 
 test("selected color is shown and updates when selection change", async () => {
     const { el } = await setupEditor(
-        `<p><font style="color: rgb(255, 156, 0);">test1</font> <font style="color: rgb(150, 255, 0);">[test2]</font></p>`
+        `<p><font style="color: rgb(255, 0, 0);">test1</font> <font style="color: rgb(0, 0, 255);">[test2]</font></p>`
     );
     await expandToolbar();
     expect(".o_font_color_selector").toHaveCount(0);
     await animationFrame();
-    expect("i.fa-font").toHaveStyle({ borderBottomColor: "rgb(150, 255, 0)" });
+    expect("i.fa-font").toHaveStyle({ borderBottomColor: "rgb(0, 0, 255)" });
     setSelection({
         anchorNode: el.firstChild,
         anchorOffset: 0,
         focusNode: el.firstChild,
         focusOffset: 1,
     });
-    await waitUntil(() => queryOne("i.fa-font").style.borderBottomColor === "rgb(255, 156, 0)");
-    expect("i.fa-font").toHaveStyle({ borderBottomColor: "rgb(255, 156, 0)" });
+    await waitUntil(() => queryOne("i.fa-font").style.borderBottomColor === "rgb(255, 0, 0)");
+    expect("i.fa-font").toHaveStyle({ borderBottomColor: "rgb(255, 0, 0)" });
 });
 
 test("selected background color is shown in the toolbar and update when clicking", async () => {
@@ -763,7 +763,7 @@ describe("keyboard navigation", () => {
     test("update hue slider with keys", async () => {
         await setupEditor(
             `<p>
-                <font style="color: rgb(0, 255, 0);">[test]</font>
+                <font style="color: rgb(255, 0, 0);">[test]</font>
             </p>`
         );
         await expandToolbar();
@@ -778,19 +778,19 @@ describe("keyboard navigation", () => {
         await press("Tab", { shiftKey: true });
         await press("Tab", { shiftKey: true });
         expect(".o_font_color_selector .o_slider_pointer").toBeFocused();
-        expect(".o_hex_input").toHaveValue("#00FF00");
+        expect(".o_hex_input").toHaveValue("#FF0000");
         await press("ArrowUp");
-        expect(".o_hex_input").toHaveValue("#00FF2A");
+        expect(".o_hex_input").toHaveValue("#FF2A00");
         await press("ArrowDown");
-        expect(".o_hex_input").toHaveValue("#00FF00");
+        expect(".o_hex_input").toHaveValue("#FF0000");
         await press("ArrowRight");
-        expect(".o_hex_input").toHaveValue("#00FF2A");
+        expect(".o_hex_input").toHaveValue("#FF2A00");
         await press("ArrowLeft");
-        expect(".o_hex_input").toHaveValue("#00FF00");
+        expect(".o_hex_input").toHaveValue("#FF0000");
         await press("PageUp");
-        expect(".o_hex_input").toHaveValue("#00FF80");
+        expect(".o_hex_input").toHaveValue("#FF8000");
         await press("PageDown");
-        expect(".o_hex_input").toHaveValue("#00FF00");
+        expect(".o_hex_input").toHaveValue("#FF0000");
         await press("Home");
         expect(".o_hex_input").toHaveValue("#FF0000");
         await press("ArrowUp");
@@ -852,7 +852,7 @@ describe("keyboard navigation", () => {
     test("click on hue slider sets implicit focus on it", async () => {
         await setupEditor(
             `<p>
-                <font style="color: rgb(0, 255, 0);">[test]</font>
+                <font style="color: rgb(0, 0, 255);">[test]</font>
             </p>`
         );
         await expandToolbar();
@@ -863,7 +863,7 @@ describe("keyboard navigation", () => {
         await press("Tab");
         expect(".o_font_color_selector .o_opacity_pointer").toBeFocused();
         await contains(".o_font_color_selector .o_color_slider").click();
-        expect(".o_hex_input").not.toHaveValue("#00FF00");
+        expect(".o_hex_input").not.toHaveValue("#0000FF");
         await press("Home");
         expect(".o_hex_input").toHaveValue("#FF0000");
     });

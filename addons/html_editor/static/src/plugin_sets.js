@@ -77,6 +77,7 @@ import { DoubleClickImagePreviewPlugin } from "./main/media/dblclick_image_previ
 import { StylePlugin } from "./core/style_plugin";
 import { ContentEditablePlugin } from "./core/content_editable_plugin";
 import { SelectionPlaceholderPlugin } from "./main/selection_placeholder_plugin";
+import { ContrastPlugin } from "./main/font/contrast_plugin";
 
 export const CORE_PLUGINS = [
     BaseContainerPlugin,
@@ -104,6 +105,7 @@ export const MAIN_PLUGINS = [
     ...CORE_PLUGINS,
     BannerPlugin,
     ColorPlugin,
+    ContrastPlugin,
     ColorUIPlugin,
     SeparatorPlugin,
     ColumnPlugin,
