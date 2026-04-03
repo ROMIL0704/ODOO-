@@ -6,6 +6,7 @@ import urllib.parse
 from odoo import api, fields, models, _
 from odoo.fields import Domain
 from odoo.addons.website.tools import text_from_html
+from odoo.addons.website.helpers.jsonld_builder import JsonLd
 from odoo.http import request
 from odoo.exceptions import AccessError, UserError
 from odoo.models import Query
@@ -871,3 +872,40 @@ class WebsiteSearchableMixin(models.AbstractModel):
             return False, value, 'html'
 
         return True, value, 'tags'
+
+
+class WebsiteStructuredDataMixin(models.AbstractModel):
+    _name = 'website.structured_data.mixin'
+    _description = 'Website Structured Data Mixin'
+
+    def _to_structured_data(self, **_kwargs):
+        """Return a list of JsonLd builders for this record.
+
+        Default implementation returns the Organization schema of the
+        current website.  Override in sub-models to append page-specific
+        schemas (BlogPosting, Product, BreadcrumbList, ...).
+
+        :param _kwargs: Optional data for overriding models.
+        :return: string containing the JSON-LD structured data
+        :rtype: str (JSON-LD)
+        """
+        website = self.env['website'].get_current_website()
+        return [website.organization_structured_data(with_id=True)]
+
+    def _get_breadcrumb_structured_data(self, items):
+        """Generic breadcrumb builder.
+
+        :param items: List of ``(name, url)`` tuples.
+        :return: BreadcrumbList schema, or ``None`` when no valid items.
+        :rtype: JsonLd | None
+        """
+        valid_items = [item for item in items if item is not None]
+        if not valid_items:
+            return None
+        list_items = []
+        for position, (name, url) in enumerate(valid_items, start=1):
+            item = JsonLd("ListItem", {"position": position, "name": name, "item": url})
+            list_items.append(item)
+        breadcrumbs = JsonLd("BreadcrumbList")
+        breadcrumbs.add_nested({"item_list_element": list_items})
+        return breadcrumbs

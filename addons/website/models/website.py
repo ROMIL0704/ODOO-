@@ -18,6 +18,7 @@ from markupsafe import Markup
 from urllib.parse import urlparse, urlsplit
 from werkzeug import urls
 
+from odoo.addons.website.helpers.jsonld_builder import JsonLd
 from odoo import api, fields, models, tools, release
 from odoo.addons.website.models.ir_http import sitemap_qs2dom
 from odoo.addons.website.tools import similarity_score, text_from_html, get_base_domain
@@ -2447,3 +2448,31 @@ class Website(models.CachedModel):
 
     def _is_tag_classes_watchlisted(self, tagName, atts):
         return self._get_blocked_iframe_containers_classes().intersection((atts.get('class') or '').split(' '))
+
+    def _to_structured_data(self):
+        """Generate structured data for the website."""
+        self.ensure_one()
+        return JsonLd.render_structured_data(self.organization_structured_data(with_id=True))
+
+    def organization_structured_data(self, with_id=False):
+        """Generate Organization structured data using only website context."""
+        self.ensure_one()
+        base_url = self.get_base_url()
+        logo_url = f"{base_url}/logo.png?company={self.company_id.id}"
+        schema = JsonLd(
+            "Organization", {"name": self.name, "url": base_url}
+        ).add_nested({"logo": JsonLd("ImageObject", {"url": logo_url})})
+        if with_id:
+            schema.set({"id": f"{base_url}/#organization"})
+        # Will remove once task-5346732 get's merged
+        social_links = [
+            self[f'social_{media}']
+            for media in [
+                'facebook', 'linkedin', 'twitter',
+                'instagram', 'tiktok', 'youtube',
+                'github', 'discord',
+            ]
+        ]
+        if same_as := list(filter(None, social_links)):
+            schema.set({"same_as": same_as})
+        return schema

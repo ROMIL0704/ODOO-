@@ -5,7 +5,8 @@ from datetime import datetime
 import random
 
 from odoo import api, models, fields, _
-from odoo.addons.website.tools import text_from_html
+from odoo.addons.website.tools import images_from_html, text_from_html
+from odoo.addons.website.helpers.jsonld_builder import JsonLd
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import html_translate
 from odoo.tools import html_escape
@@ -21,6 +22,7 @@ class BlogBlog(models.Model):
         'website.located.mixin',
         'website.cover_properties.mixin',
         'website.searchable.mixin',
+        'website.structured_data.mixin',
     ]
     _order = 'name'
 
@@ -104,6 +106,102 @@ class BlogBlog(models.Model):
 
         return tag_by_blog
 
+    def _get_breadcrumb_items(self):
+        """Return breadcrumb items for a blog page."""
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        return [
+            (website.name, base_url),
+            (self.env._("Blog"), f"{base_url}/blog"),
+            (self.name, f"{base_url}{self.website_url}"),
+        ]
+
+    def _to_structured_data_blog(self, posts=None, blog_details=False):
+        """Return the Blog schema for a single blog.
+
+        :param posts: Optional paginated post records for hasPart.
+        :param blog_details: Whether to include blog details (description, image)
+        :return: Blog structured data.
+        :rtype: JsonLd
+        """
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        slug = self.env["ir.http"]._slug(self)
+        blog_url = f"{base_url}/blog/{slug}"
+        description = None
+        image = None
+        organization = JsonLd("Organization", {"id": f"{base_url}/#organization"})
+        if blog_details:
+            description = (
+                self.subtitle
+                or self.website_meta_description
+                or (text_from_html(self.content, True) if self.content else None)
+            )
+            if image := self._get_image_url():
+                image = f"{base_url}{image}"
+        blog_sd = JsonLd(
+            "Blog",
+            {
+                "id": f"{blog_url}/#blog",
+                "name": self.name,
+                "url": blog_url,
+                "description": description,
+            },
+        ).add_nested({"image": JsonLd("ImageObject", {"url": image}) if image else None, "publisher": organization})
+        if posts:
+            posts_sd = posts._to_structured_data_summary()
+            blog_sd.add_nested({"has_part": posts_sd})
+        return blog_sd
+
+    def _to_structured_data_collectionpage(self, website, posts):
+        """Return the generic /blog CollectionPage schema."""
+        base_url = website.get_base_url()
+        return JsonLd(
+            "CollectionPage", {"name": self.env._("Blog"), "url": f"{base_url}/blog"},
+        ).add_nested({
+            "has_part": posts._to_structured_data_summary(),
+            "is_part_of": JsonLd("Organization", {"id": f"{base_url}/#organization"}),
+        })
+
+    def _to_structured_data(self, **kwargs):
+        """Build Blog JSON-LD.
+
+        If a blog record is provided, return the Blog schema.
+        If no blog record is provided, return the generic /blog CollectionPage
+        schema.
+
+        :param kwargs: Optional for structured data generation.
+        :param kwargs[posts]: Optional post records to include as hasPart in the
+            Blog schema.
+        :return: Ordered list of structured data schemas.
+        :rtype: str (JSON-LD)
+        """
+        posts = kwargs.get('posts')
+        blog = kwargs.get('blog')
+        website = self.env['website'].get_current_website()
+        schemas = super()._to_structured_data(**kwargs)
+
+        if blog:
+            schemas.append(blog._to_structured_data_blog(posts=posts, blog_details=True))
+            items = blog._get_breadcrumb_items()
+        else:
+            # Generic /blog collection schema
+            if posts:
+                for blog_record in posts.mapped('blog_id'):
+                    schemas.append(blog_record._to_structured_data_blog())
+                schemas.append(self._to_structured_data_collectionpage(website, posts))
+            base_url = website.get_base_url()
+            items = [
+                (website.name, base_url),
+                (self.env._("Blog"), f"{base_url}/blog"),
+            ]
+
+        if breadcrumbs := self._get_breadcrumb_structured_data(items):
+            schemas.append(breadcrumbs)
+        return JsonLd.render_structured_data(schemas)
+
 
 class BlogTagCategory(models.Model):
     _name = 'blog.tag.category'
@@ -141,7 +239,8 @@ class BlogPost(models.Model):
     _description = "Blog Post"
     _inherit = ['mail.thread', 'website.seo.metadata', 'website.published.multi.mixin',
         'website.page_visibility_options.mixin',
-        'website.cover_properties.mixin', 'website.searchable.mixin']
+        'website.cover_properties.mixin', 'website.searchable.mixin',
+        'website.structured_data.mixin']
     _order = 'id DESC'
     _mail_post_access = 'read'
 
@@ -179,6 +278,115 @@ class BlogPost(models.Model):
     write_uid = fields.Many2one('res.users', 'Last Contributor', readonly=True)
     visits = fields.Integer('No of Views', copy=False, default=0, readonly=True)
     website_id = fields.Many2one(related='blog_id.website_id', readonly=True, store=True)
+
+    def _to_structured_data_summary_post(self):
+        """Return summary structured data for a single post.
+
+        :return: BlogPosting summary schema.
+        :rtype: JsonLd
+        """
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        post_url = f"{base_url}{self.website_url}"
+        image = None
+        if website.is_view_active('website_blog.opt_posts_loop_show_cover'):
+            image_url = self._get_image_url()
+            image = JsonLd("ImageObject", {"url": base_url + image_url}) if image_url else None
+        teaser = None
+        if website.is_view_active('website_blog.opt_posts_loop_show_teaser'):
+            teaser = self.teaser
+        messages_count = None
+        if website.is_view_active('website_blog.opt_posts_loop_show_stats'):
+            messages_count = len(self.website_message_ids)
+        blog_slug = self.env['ir.http']._slug(self.blog_id)
+        is_part_of = JsonLd("Blog", {"id": f"{base_url}/blog/{blog_slug}/#blog"})
+        if self.author_id.is_company:
+            author = JsonLd("Organization", {"id": f"{base_url}/#organization"})
+        else:
+            # public user don't have access to user profile, avoid including profile url
+            author = JsonLd("Person", {"name": self.author_id.display_name})
+
+        return JsonLd(
+            "BlogPosting",
+            {
+                "headline": self.name,
+                "url": post_url,
+                "date_published": JsonLd.datetime(self.published_date) if self.published_date else None,
+                "keywords": ", ".join(self.tag_ids.mapped("name")) or None,
+                "description": teaser,
+                "comment_count": messages_count,
+            },
+        ).add_nested(
+            {
+                "image": image,
+                "author": author,
+                "publisher": JsonLd("Organization", {"id": f"{base_url}/#organization"}),
+                "is_part_of": is_part_of,
+            },
+        )
+
+    def _to_structured_data_summary(self):
+        """Lightweight structured data for listing pages.
+
+        :return: One BlogPosting schema per post in ``self``.
+        :rtype: list[JsonLd]
+        """
+        return [post._to_structured_data_summary_post() for post in self.sudo()]
+
+    def _get_breadcrumb_items(self):
+        """Return breadcrumb items for a blog post page."""
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        items = self.blog_id._get_breadcrumb_items()
+        items.append((self.name, f"{base_url}{self.website_url}"))
+        return items
+
+    def _to_structured_data_blog_post(self):
+        """Return full BlogPosting schema for a post detail page."""
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        blog_post_sd = self.sudo()._to_structured_data_summary_post()
+        lang_code = self.env.lang
+        in_language = lang_code.replace("_", "-") if lang_code else None
+        content_text = text_from_html(self.content, True) if self.content else None
+        word_count = len(content_text.split()) if content_text else None
+        post_images = list(dict.fromkeys(images_from_html(self.content, website.get_base_url())))
+        image = None
+        if blog_post_sd.get("image") is None:
+            image_url = self._get_image_url()
+            image = JsonLd("ImageObject", {"url": website.get_base_url() + image_url}) if image_url else None
+        images_schema = [
+            image,
+            *(JsonLd("ImageObject", {"url": image_url}) for image_url in post_images),
+        ]
+        if blog_post_sd.get("comment_count") is None and website.is_view_active('website_blog.opt_blog_post_comment'):
+            blog_post_sd.set({"comment_count": len(self.website_message_ids)})
+        return blog_post_sd.set({
+            "date_modified": JsonLd.datetime(self.write_date),
+            "in_language": in_language,
+            "word_count": word_count,
+        }).add_nested({
+            "image": images_schema,
+        })
+
+    def _to_structured_data(self, **kwargs):
+        """Full structured data for individual blog post pages.
+
+        :param kwargs: Optional data for parent implementations.
+        :return: Ordered list of structured data schemas.
+        :rtype: str (JSON-LD)
+        """
+        self.ensure_one()
+        schemas = super()._to_structured_data(**kwargs)
+        schemas.extend([
+            self.blog_id._to_structured_data_blog(),
+            self._to_structured_data_blog_post(),
+        ])
+        if breadcrumbs := self._get_breadcrumb_structured_data(self._get_breadcrumb_items()):
+            schemas.append(breadcrumbs)
+        return JsonLd.render_structured_data(schemas)
 
     @api.depends('content', 'teaser_manual')
     def _compute_teaser(self):
