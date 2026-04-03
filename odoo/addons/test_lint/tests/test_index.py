@@ -1,4 +1,12 @@
-from odoo.tests import common
+from __future__ import annotations
+
+from collections import defaultdict
+from typing import TYPE_CHECKING
+
+from odoo.tests import TransactionCase, tagged
+
+if TYPE_CHECKING:
+    from odoo.fields import Field, Many2one
 
 BTREE_INDEX_PY_DEFS = (True, '1', 'btree', 'btree_not_null')
 # Ignore list of models and fields we don't want to index,
@@ -35,33 +43,46 @@ BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
     'project.collaborator.project_id',                  # covered by first key of _unique_collaborator
 }
 
-@common.tagged('post_install', '-at_install')
-class TestIndex(common.TransactionCase):
+
+@tagged('post_install', '-at_install')
+class TestIndex(TransactionCase):
+
+    def should_ignore(self, field: Many2one) -> bool:
+        model = self.env[field.model_name]
+
+        is_tableless = not model._auto or model._abstract
+        if is_tableless:
+            return True
+
+        if model.is_transient():
+            return True
+
+        has_column = field.store and field.column_type
+        if not has_column:
+            return True
+
+        if field.model_name in BTREE_INDEX_IGNORE_MODELS:
+            return True
+
+        if str(field) in BTREE_INDEX_IGNORE_FIELDS:
+            return True
+
+        if field.index in BTREE_INDEX_PY_DEFS:
+            return True
+
+        ir_model_id = self.env['ir.model']._get_id(field.model_name)
+        modules = self.env['ir.model.data'].search_fetch([
+            ('model', '=', 'ir.model'),
+            ('res_id', '=', ir_model_id),
+        ], ['module']).mapped('module')
+        is_in_test_modules = modules and all('test' in module for module in modules)
+        if is_in_test_modules:  # noqa: SIM103
+            return True
+
+        return False
 
     def test_enforce_index_on_one2many_inverse(self):
         """Ensure btree indexes are enforced on the stored inverse fields of One2many relations."""
-        def ignore(o2m_field, m2o_field):
-            if not comodel._auto or comodel._abstract:
-                return True  # tableless
-            if comodel.is_transient():
-                return True  # transient models shouldn't have a lot of records
-            if not (m2o_field.store and m2o_field.column_type):
-                return True  # the m2o isn't stored in database
-            if o2m_field.comodel_name in BTREE_INDEX_IGNORE_MODELS:
-                return True  # the o2m field's model is in the model ignore list
-            if str(m2o_field) in BTREE_INDEX_IGNORE_FIELDS:
-                return True  # the m2o field is in the field ignore list
-            if m2o_field.index in BTREE_INDEX_PY_DEFS:
-                return True  # the field is already indexed in the definition
-            ir_model_id = self.env['ir.model']._get_id(comodel._name)
-            modules = self.env['ir.model.data'].search_fetch([
-                ('model', '=', 'ir.model'), ('res_id', '=', ir_model_id)
-            ], ['module']).mapped('module')
-            # ruff: noqa: SIM103
-            if modules and all('test' in module for module in modules):
-                return True  # skip model if it's in a test module
-            return False
-
         fields_to_index = set()
         for model_name in self.env.registry:
             model = self.env[model_name]
@@ -69,7 +90,7 @@ class TestIndex(common.TransactionCase):
                 if field.type == 'one2many' and field.inverse_name:
                     comodel = self.env[field.comodel_name]
                     inverse_field = comodel._fields.get(field.inverse_name).base_field
-                    if inverse_field and not ignore(field, inverse_field):
+                    if inverse_field and not self.should_ignore(inverse_field):
                         fields_to_index.add(f"{inverse_field} (inverse of {field})")
         if fields_to_index:
             msg = ("The following fields should be indexed with a btree index,\n"
@@ -77,4 +98,70 @@ class TestIndex(common.TransactionCase):
                    "- if the field is sparse -> 'btree_not_null'\n"
                    "- if the field is Required or low fraction of False/NULL values -> True or 'btree'\n"
                    "- if not sure -> 'btree_not_null': \n%s" % "\n".join(sorted(fields_to_index)))
+            self.fail(msg)
+
+    def test_enforce_index_on_related_field_path(self):
+        """
+        Ensure btree indexes are enforced on the fields
+        that serve as a 'path' for the value of a related field.
+        """
+
+        def collect_path_segments(
+            field: Field,
+            visited: set[Field] | None = None,
+        ) -> list[Field]:
+            assert field.related is not None
+
+            if visited is None:
+                visited: set = set()
+
+            segments = []
+            model_name = field.model_name
+            for segment_name in field.related.split('.')[:-1]:
+                segment_field = self.env[model_name]._fields[segment_name].base_field
+                if segment_field in visited:
+                    break
+
+                visited.add(segment_field)
+                segments.append(segment_field)
+
+                if segment_field.related:
+                    segments.extend(collect_path_segments(segment_field, visited))
+
+                model_name = segment_field.comodel_name
+                if not model_name:
+                    break
+
+            return segments
+
+        fields_to_index: dict[str, set[str]] = defaultdict(set)
+
+        for model_name in self.env.registry:
+            model = self.env[model_name]
+            for field in model._fields.values():
+                if not field.related:
+                    continue
+
+                for segment_field in collect_path_segments(field):
+                    # If the segment_field.type is:
+                    # - 'one2many' -> covered by `test_enforce_index_on_one2many_inverse`
+                    # - 'many2many' -> already indexed with a compositive index by default
+                    if (
+                        segment_field.type == 'many2one'
+                        and not self.should_ignore(segment_field)
+                    ):
+                        fields_to_index[str(segment_field)].add(str(field))
+
+        if fields_to_index:
+            field_lines = [
+                f'{segment} (used by: {", ".join(sorted(sources))})'
+                for segment, sources in sorted(fields_to_index.items())
+            ]
+            msg = (
+                "The following fields should be indexed with a btree index,\n"
+                "as they are used as a path segment for a related field:\n"
+                "- if the field is sparse -> 'btree_not_null'\n"
+                "- if the field is Required or low fraction of False/NULL values -> True or 'btree'\n"
+                "- if not sure -> 'btree_not_null':\n%s" % "\n".join(field_lines)
+            )
             self.fail(msg)
