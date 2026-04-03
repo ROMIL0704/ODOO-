@@ -1,0 +1,4 @@
+.o_bottom_sheet .o-mail-DeviceSelect-menu .dropdown-item {
+    // Leave space for the active checkmark icon
+    padding-right: map-get($spacers, 5);
+}
