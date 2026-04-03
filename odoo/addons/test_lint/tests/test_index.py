@@ -14,18 +14,67 @@ BTREE_INDEX_PY_DEFS = (True, '1', 'btree', 'btree_not_null')
 # or there is a custom index that covers this btree index
 # A separate ignore list for models is provided to simplify maintenance.
 BTREE_INDEX_IGNORE_MODELS = {  # model._name
-    'res.company',
-    'stock.warehouse',
+    'account.account',
+    'account.report',
+    'account.report.external.value',
+    'account.tax',
+    'account.tax.group',
+    'base.automation',
+    'card.campaign',
+    'certificate.certificate',
+    'clearing.label',
+    'crm.lead.scoring.frequency.field',
+    'crm.team',
+    'data_recycle.model',
+    'delivery.carrier',
+    'digest.digest',
+    'event.booth.category',
     'event.type',
     'event.type.mail',
     'event.type.ticket',
-    'ir.sequence',
-    'ir.sequence.date_range',
+    'hr.departure.reason',
+    'hr.payroll.structure.type',
+    'hr.work.entry.type',
+    'iap.account',
+    'ir.actions.server',
     'ir.module.module',
     'ir.module.module.dependency',
     'ir.module.module.exclusion',
+    'ir.sequence',
+    'ir.sequence.date_range',
+    'lunch.product.category',
+    'lunch.supplier',
+    'lunch.topping',
+    'mail.alias',
+    'mail.template',
+    'mailing.filter',
+    'mailing.mailing',
+    'mrp.unbuild',
+    'mrp.workcenter.productivity',
+    'mrp.workcenter.productivity.loss',
+    'payment.provider',
+    'pos.payment.method',
+    'pos.preset',
+    'pos.printer',
+    'product.pricelist',
+    'res.company',
+    'res.partner.grade',
+    'sale.order.template.line',
+    'sms.template',
+    'sms.twilio.number',
+    'stock.package.type',
+    'stock.picking.type',
+    'stock.warehouse',
+    'uom.uom',
+    'website',
+    'website.sale.extra.field',
 }
 BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
+    'account.edi.document.edi_format_id',               # covered by first key of _unique_edi_document_by_move_by_format
+    'account.move.journal_id',                          # covered by first key of _journal_id_company_id_idx
+    'account.move.line.account_id',                     # covered by first key of _account_id_date_idx
+    'account.move.line.partner_id',                     # covered by first key of _partner_id_ref_idx
+    'account.payment.journal_id',                       # covered by first key of _journal_id_company_id_idx
     'mail.message.res_id',                              # covered by _model_res_id_idx, should always be accessed via a domain adding the model
     'ir.attachment.res_id',                             # covered by _res_idx, should always be accessed via a domain adding the model
     'discuss.channel.member.channel_id',                # covered by first key of _seen_message_id_idx
@@ -37,6 +86,7 @@ BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
     'mail.presence.guest_id',                           # covered by _guest_unique
     'res.users.settings.user_id',                       # covered by _unique_user_id
     'project.collaborator.project_id',                  # covered by first key of _unique_collaborator
+    'hr.employee.location.employee_id',                 # covered by first key of _uniq_exceptional_per_day
 }
 
 
