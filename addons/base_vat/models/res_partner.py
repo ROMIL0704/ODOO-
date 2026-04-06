@@ -667,6 +667,12 @@ class ResPartner(models.Model):
         # may have a VATIN starting with "EU" instead of a country code.
         return vat
 
+    def format_vat_al(self, vat):
+        vat_prefix, vat_number = self._split_vat(vat)
+        stdnum_vat_format = stdnum.util.get_cc_module('al', 'nipt').compact
+        vat_number = stdnum_vat_format(vat)
+        return f'{vat_prefix}{vat_number}'
+
     def format_vat_ch(self, vat):
         stdnum_vat_format = stdnum.util.get_cc_module('ch', 'vat').format
         return stdnum_vat_format('CH' + vat)[2:]
@@ -701,6 +707,12 @@ class ResPartner(models.Model):
         if self._check_tin_hu_companies_re.match(vat):
             vat = vat[:8] + '-' + vat[8] + '-' + vat[9] + vat[10]
         return vat
+
+    def format_vat_is(self, vat):
+        vat_prefix, vat_number = self._split_vat(vat)
+        stdnum_vat_format = stdnum.util.get_cc_module('is_', 'vsk').compact
+        vat_number = stdnum_vat_format(vat)
+        return f'{vat_prefix}{vat_number}'
 
     def check_vat_id(self, vat):
         """ Temporary Indonesian VAT validation to support the new format
