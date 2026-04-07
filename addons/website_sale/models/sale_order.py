@@ -1168,6 +1168,20 @@ class SaleOrder(models.Model):
         """Get all the lines of the current order with the given product."""
         return self.order_line.filtered(lambda sol: sol.product_id.id == product_id)
 
+    def _get_cart_and_free_qty(self, product):
+        """Get cart quantity and free quantity for given product.
+
+        Note: self.ensure_one()
+
+        :param product: `product.product` record.
+        :returns: cart quantity and available quantity in the product uom
+        :rtype: tuple
+        """
+        self.ensure_one()
+        product.ensure_one()
+
+        return self._get_cart_qty(product.id), self._get_free_qty(product)
+
     def _get_cart_qty(self, product_id):
         """Return the quantity of the given product in the current cart, if any.
 
@@ -1185,3 +1199,6 @@ class SaleOrder(models.Model):
                 )
             )
         )
+
+    def _get_free_qty(self, product):
+        return product.virtual_available

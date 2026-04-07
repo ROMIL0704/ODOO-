@@ -104,20 +104,6 @@ class SaleOrder(models.Model):
                 return allowed_line_qty, warning
         return super()._verify_updated_quantity(order_line, product_id, new_qty, uom_id, **kwargs)
 
-    def _get_cart_and_free_qty(self, product):
-        """Get cart quantity and free quantity for given product.
-
-        Note: self.ensure_one()
-
-        :param product: `product.product` record.
-        :returns: cart quantity and available quantity in the product uom
-        :rtype: tuple
-        """
-        self.ensure_one()
-        product.ensure_one()
-
-        return self._get_cart_qty(product.id), self._get_free_qty(product)
-
     def _get_free_qty(self, product):
         return product.with_context(warehouse_id=self._get_shop_warehouse_id()).free_qty
 
