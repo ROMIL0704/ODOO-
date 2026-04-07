@@ -354,6 +354,36 @@ export function isMediaElement(node) {
     );
 }
 
+/**
+ * Returns true if the content of mediaContainerEls is only made of "media"
+ * (image, video, icon, document) - or links around "media".
+ *
+ * @param {*} mediaContainerEls elements within which to check
+ * @param {boolean} [requiresSingleMedia=false] if true, limits the positive
+ *     result to situations where only a single media is preset
+ * @returns {boolean}
+ */
+export function hasMediaOnly(mediaContainerEls, requiresSingleMedia = false) {
+    return mediaContainerEls.every((mediaContainerEl) => {
+        const nonEmptyContent = [...mediaContainerEl.childNodes].filter(
+            (node) =>
+                node.tagName !== "BR" &&
+                (node.nodeType !== Node.TEXT_NODE || node.textContent.replaceAll(/\s+/g, ""))
+        );
+        if (requiresSingleMedia && nonEmptyContent.length !== 1) {
+            return false;
+        }
+        return nonEmptyContent.every((el) => {
+            if (isMediaElement(el) || el.tagName === "IMG") {
+                return true;
+            }
+            if (el.tagName === "A") {
+                return hasMediaOnly([el], requiresSingleMedia);
+            }
+        });
+    });
+}
+
 // See https://developer.mozilla.org/en-US/docs/Web/HTML/Content_categories#phrasing_content
 const phrasingTagNames = new Set([
     "ABBR",
