@@ -86,8 +86,8 @@ export class ChatWindow extends Record {
             this.actionsDisabled = false;
             return;
         }
-        await this._onBeforeClose();
-        if (this.exists()) {
+        const canceled = await this._onBeforeClose();
+        if (this.exists() && !canceled) {
             this.close(options);
         }
     }
