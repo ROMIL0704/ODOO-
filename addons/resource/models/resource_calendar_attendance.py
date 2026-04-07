@@ -368,7 +368,7 @@ class ResourceCalendarAttendance(models.Model):
                         (a.recurrency_type == 'weeks' and not (date_obj - a.date).days % 7 and not ((date_obj - a.date).days // 7) % a.recurrency_interval)
                     )
                 )
-        return self.filtered(lambda a: (a.date == date_obj or is_recurrent_attendance_today(a)) if a.calendar_id.calendar_type == 'variable' else (a.dayofweek == str(date_obj.weekday())))
+        return self.filtered(lambda a: (a.date == date_obj or is_recurrent_attendance_today(a)) if a.date else (a.dayofweek == str(date_obj.weekday())))
 
     def _filter_between_dates(self, date_from, date_to):
         def _is_between_dates(att):
@@ -377,7 +377,7 @@ class ResourceCalendarAttendance(models.Model):
                 if att.recurrency:
                     return att.date <= date_to and att.recurrency_until >= date_from
                 return date_from <= att.date <= date_to
-            return att.calendar_id.calendar_type != 'variable'
+            return not att.date
 
         return self.filtered(_is_between_dates)
 
