@@ -23,10 +23,7 @@ class EditableButtonPlugin extends Plugin {
         for (const button of editableButtons) {
             button.removeAttribute("contenteditable");
 
-            if (
-                button.childNodes.length === 1 &&
-                button.querySelector(":scope > .o_inner_button_editable_span")
-            ) {
+            if (button.querySelector(":scope > .o_inner_button_editable_span")) {
                 continue;
             }
 
