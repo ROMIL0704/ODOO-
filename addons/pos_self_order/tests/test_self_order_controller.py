@@ -231,6 +231,7 @@ class TestSelfOrderController(SelfOrderCommonTest):
                 'payment_ids': payments,
             }
         }
+<<<<<<< 9d8d54f3786bd4826f0985eba0bad56e510cc7ff
 
     def test_preparation_categories_are_loaded(self):
         """
@@ -286,3 +287,31 @@ class TestSelfOrderController(SelfOrderCommonTest):
         self.assertIn(stva_categ.id, loaded_category_ids, "The category linked to the printer should be loaded")
         self.assertNotIn(lowe_categ.id, loaded_category_ids, "The category not linked to any printer should not be loaded")
         self.start_tour(self_route, "test_preparation_categories_are_loaded")
+||||||| ab7308ff297ef24c86d1763fcf7930d300748f94
+=======
+
+    def test_config_session_loaded_fields(self):
+        self.pos_config.write({
+            'use_presets': False,
+            'self_ordering_mode': 'mobile',
+            'self_ordering_pay_after': 'each',
+        })
+
+        self.pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config.current_session_id.set_opening_control(0, "")
+        data = self.make_request_to_controller('/pos-self/data/' + str(self.pos_config.id), {})
+
+        self.assertEqual(len(data['pos.config']), 1)
+        config_data = data['pos.config'][0]
+        self.assertEqual(config_data['id'], self.pos_config.id)
+        self.assertEqual(config_data['self_ordering_mode'], 'mobile')
+        self.assertTrue(len(config_data['_self_ordering_image_home_ids']) > 1)
+        self.assertFalse(config_data.get('access_token'))
+        self.assertFalse(config_data.get('self_ordering_url'))
+
+        self.assertEqual(len(data['pos.session']), 1)
+        session_data = data['pos.session'][0]
+        self.assertEqual(session_data['id'], self.pos_config.current_session_id.id)
+        self.assertEqual(session_data['state'], 'opened')
+        self.assertFalse(config_data.get('access_token'))
+>>>>>>> bede5ba70a2752af87abf29e0ba847fe3a97e7b1
