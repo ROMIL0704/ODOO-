@@ -37,5 +37,11 @@ def patch_all():
     patch_werkzeug()
     from .zeep import patch_zeep
     patch_zeep()
+<<<<<<< eb61cc708ade20542a95f33c3792c4dc2ed55905
     from .win32 import patch_win32
     patch_win32()
+||||||| 224c6e8a30401e16c7b214841c7650504b939c2d
+=======
+    from .markupsafe import patch_markup
+    patch_markup()
+>>>>>>> 2bfc01c3b315784dda12d1e9921b1a5a7cc3be84
