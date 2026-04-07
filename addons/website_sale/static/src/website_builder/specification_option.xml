@@ -3,10 +3,15 @@
 
 <t t-name="website_sale.SpecificationsOption">
 
-    <!-- Field selector -->
-    <BuilderRow label.translate="Field">
-        <BuilderSelect dataAttributeAction="'pendingFieldId'" preview="false">
-            <t t-foreach="state.fields" t-as="field" t-key="field.id">
+    <t t-set="availableFields" t-value="state.fields.filter(f => !extraFields.some(ef => ef.field_id[0] === f.id))"/>
+    <t t-set="noFields" t-value="availableFields.length === 0"/>
+
+    <BuilderRow label.translate="Field" disabled="noFields">
+        <BuilderSelect dataAttributeAction="'pendingFieldId'" preview="false" disabled="noFields">
+            <t t-if="noFields">
+                <BuilderSelectItem dataAttributeActionValue="''">— All fields added —</BuilderSelectItem>
+            </t>
+            <t t-foreach="availableFields" t-as="field" t-key="field.id">
                 <BuilderSelectItem dataAttributeActionValue="`${field.id}`">
                     <t t-out="field.field_description"/>
                 </BuilderSelectItem>
@@ -14,12 +19,9 @@
         </BuilderSelect>
     </BuilderRow>
 
-    <!-- Category selector + plus/times toggle -->
     <BuilderRow label.translate="Category">
         <BuilderSelect dataAttributeAction="'pendingCategoryId'" preview="false">
-            <BuilderSelectItem dataAttributeActionValue="''">
-                Others
-            </BuilderSelectItem>
+            <BuilderSelectItem dataAttributeActionValue="''">Others</BuilderSelectItem>
             <t t-foreach="categories" t-as="category" t-key="category.id">
                 <BuilderSelectItem dataAttributeActionValue="`${category.id}`">
                     <t t-out="category.name"/>
@@ -44,7 +46,6 @@
         />
     </BuilderRow>
 
-    <!-- New category name input + Create button -->
     <t t-if="categoryCreateMode.value">
         <BuilderRow label.translate="Name" level="1">
             <BuilderTextInput
@@ -53,27 +54,25 @@
             />
         </BuilderRow>
         <BuilderRow label.translate=" ">
-            <BuilderButton
-                action="'createCategory'"
-                preview="false"
-                type="'success'"
-                className="'w-auto'"
-            >
+            <BuilderButton action="'createCategory'" preview="false" type="'success'" className="'w-auto'">
                 Create Category
             </BuilderButton>
         </BuilderRow>
     </t>
 
-    <!-- Add Field button — hidden while category create is open -->
     <t t-if="!categoryCreateMode.value">
-        <BuilderRow label.translate=" ">
+        <BuilderRow label.translate=" " disabled="noFields">
             <BuilderButton
                 action="'addSpecField'"
                 preview="false"
                 type="'success'"
+                className="noFields ? 'disabled pe-none' : ''"
             >
                 + Add Field
             </BuilderButton>
+        </BuilderRow>
+        <BuilderRow t-if="noFields" label.translate=" ">
+            <small class="text-muted fst-italic">No more fields available to add.</small>
         </BuilderRow>
     </t>
 

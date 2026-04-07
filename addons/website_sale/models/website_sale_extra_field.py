@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class WebsiteSaleExtraField(models.Model):
@@ -12,10 +12,22 @@ class WebsiteSaleExtraField(models.Model):
     sequence = fields.Integer(default=10)
     field_id = fields.Many2one(
         comodel_name="ir.model.fields",
-        domain=[("model_id.model", "=", "product.template"), ("ttype", "in", ["char", "binary"])],
+        domain=lambda self: [
+            ("model_id.model", "in", ["product.template", "product.product"]),
+            ("name", "in", self.get_allowed_field_names()),
+        ],
         required=True,
         ondelete="cascade",
     )
     label = fields.Char(related="field_id.field_description")
     name = fields.Char(related="field_id.name")
+    field_model = fields.Char(related="field_id.model")
     category_id = fields.Many2one(comodel_name="product.attribute.category")
+
+    @api.model
+    def get_allowed_field_names(self):
+        fields = self.env["ir.model.fields"].search([
+            ("model_id.model", "in", ["product.template", "product.product"]),
+            ("ttype", "in", ["char", "binary"]),
+        ])
+        return fields.mapped("name")

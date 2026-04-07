@@ -7,7 +7,7 @@ import { _t } from "@web/core/l10n/translation";
 
 class SpecificationsPlugin extends Plugin {
     static id = "specificationsOption";
-    static dependencies = ["builderOptions"];
+    static dependencies = ["builderOptions", "remove"];
     static shared = [
         "loadSpecs",
         "getExtraFields",
@@ -23,34 +23,68 @@ class SpecificationsPlugin extends Plugin {
             RemoveSpecFieldAction,
             CreateCategoryAction,
         },
+        is_unremovable_selectors: "tr[data-extra-field-id]",
         has_overlay_options: {
             editableOnly: false,
-            hasOption: (el) => el.matches("tr[data-extra-field-id]"),
+            hasOption: (el) =>
+                el.matches("tr[data-extra-field-id]") &&
+                !el.dataset.pendingRemove,
         },
         get_overlay_buttons: withSequence(10, {
             editableOnly: false,
-            getButtons: (el) => {
-                if (!el.matches("tr[data-extra-field-id]")) {
+            getButtons: (target) => {
+                if (
+                    !target.matches("tr[data-extra-field-id]") ||
+                    target.dataset.pendingRemove
+                ) {
                     return [];
                 }
-                return [{
-                    class: "fa fa-trash text-danger",
-                    title: _t("Remove Field"),
-                    handler: async () => {
-                        await this.services.orm.unlink(
-                            "website.sale.extra.field",
-                            [parseInt(el.dataset.extraFieldId)]
-                        );
-                        this.clearLoadedSpecs();
-                        await this.config.reloadEditor({
-                            target: this.dependencies.builderOptions.getReloadSelector(
-                                this.document.querySelector(".o_wsale_specss")
-                            )
-                        });
+                return [
+                    {
+                        class: "oe_snippet_remove text-danger fa fa-trash",
+                        title: _t("Remove"),
+                        handler: () => {
+                            const recordId = parseInt(
+                                target.dataset.extraFieldId
+                            );
+                            if (!recordId) return;
+
+                            target.dataset.pendingRemove = "1";
+                            target.style.display = "none";
+
+                            const extraFields = this._extraFields;
+                            const idx = extraFields.findIndex(
+                                (ef) => ef.id === recordId
+                            );
+                            if (idx !== -1) {
+                                extraFields.splice(idx, 1);
+                            }
+
+                            this.dependencies.builderOptions.deactivateContainers();
+                        },
                     },
-                }];
+                ];
             },
         }),
+
+        on_will_save_handlers: async () => {
+            const pendingRows = [
+                ...this.editable.querySelectorAll(
+                    "tr[data-extra-field-id][data-pending-remove]"
+                ),
+            ];
+            if (!pendingRows.length) return;
+
+            const ids = pendingRows.map((row) =>
+                parseInt(row.dataset.extraFieldId)
+            );
+
+            await this.services.orm.unlink("website.sale.extra.field", ids);
+            this.clearLoadedSpecs();
+            for (const row of pendingRows) {
+                delete row.dataset.pendingRemove;
+            }
+        },
     };
 
     setup() {
@@ -80,14 +114,20 @@ class SpecificationsPlugin extends Plugin {
         if (!this._loadedSpecs) {
             const websiteId = this.services.website.currentWebsite.id;
 
-            const [fields, categories, extraFields] = await Promise.all([
+            const allowedFieldNames = await this.services.orm.call(
+                "website.sale.extra.field",
+                "get_allowed_field_names",
+                []
+            );
+
+            const [rawFields, categories, extraFields] = await Promise.all([
                 this.services.orm.searchRead(
                     "ir.model.fields",
                     [
-                        ["model", "=", "product.template"],
-                        ["ttype", "in", ["char", "binary"]],
+                        ["model", "in", ["product.template", "product.product"]],
+                        ["name", "in", allowedFieldNames],
                     ],
-                    ["id", "name", "field_description"]
+                    ["id", "name", "field_description", "model"]
                 ),
                 this.services.orm.searchRead(
                     "product.attribute.category",
@@ -101,20 +141,18 @@ class SpecificationsPlugin extends Plugin {
                 ),
             ]);
 
+            const fieldsByName = {};
+            for (const field of rawFields) {
+                if (!fieldsByName[field.name] || field.model === "product.product") {
+                    fieldsByName[field.name] = field;
+                }
+            }
+            const fields = Object.values(fieldsByName);
+
             this._categories.splice(0, this._categories.length, ...categories);
             this._extraFields.splice(0, this._extraFields.length, ...extraFields);
 
             this._loadedSpecs = { fields };
-
-            const displayNameField = fields.find((f) => f.name === "display_name");
-            if (displayNameField) {
-                const el = this.document.querySelector(
-                    ".o_wsale_specss"
-                );
-                if (el && !el.dataset.pendingFieldId) {
-                    el.dataset.pendingFieldId = String(displayNameField.id);
-                }
-            }
         }
         return this._loadedSpecs;
     }
@@ -142,12 +180,9 @@ class AddSpecFieldAction extends BuilderAction {
             return;
         }
 
-        // Do not add the same field+category combination twice.
         const extraFields = this.dependencies.specificationsOption.getExtraFields();
         const alreadyExists = extraFields.some(
-            (ef) =>
-                ef.field_id[0] === fieldId &&
-                (ef.category_id ? ef.category_id[0] : false) === categoryId
+            (ef) => ef.field_id[0] === fieldId
         );
         if (alreadyExists) {
             return;
@@ -167,23 +202,16 @@ class AddSpecFieldAction extends BuilderAction {
 
 class RemoveSpecFieldAction extends BuilderAction {
     static id = "removeSpecField";
-    static dependencies = ["specificationsOption", "builderOptions"];
-
+    static dependencies = ["specificationsOption"];
     setup() {
         this.canTimeout = false;
         this.reload = true;
     }
-
     async apply({ editingElement, value }) {
         const recordId = parseInt(value);
-        if (!recordId) {
-            return;
-        }
-
+        if (!recordId) return;
         await this.services.orm.unlink("website.sale.extra.field", [recordId]);
-
         this.dependencies.specificationsOption.clearLoadedSpecs();
-        this.dependencies.builderOptions.setNextTarget(editingElement);
     }
 }
 
