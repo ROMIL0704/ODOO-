@@ -312,7 +312,7 @@ class ResourceCalendarAttendance(models.Model):
 
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_hours(self):
-        for attendance in self.filtered(lambda att: att.hour_from or att.hour_to):
+        for attendance in self:
             attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
 
     @api.depends('recurrency', 'recurrency_end_type', 'recurrency_type', 'recurrency_interval', 'recurrency_count', 'date')

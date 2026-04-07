@@ -2,7 +2,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from odoo.exceptions import ValidationError
+from psycopg2.errors import CheckViolation
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -227,7 +227,7 @@ class Test2WeeksCalendar(TransactionCase):
             },
         ])
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(CheckViolation):
             self.env['resource.calendar.attendance'].create({
                 'calendar_id': calendar.id,
                 'date': datetime(2026, 1, 28),
