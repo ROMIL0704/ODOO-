@@ -10,7 +10,7 @@ class AccountMoveLine(models.Model):
         price_unit = super(AccountMoveLine, self)._stock_account_get_anglo_saxon_price_unit()
 
         so_line = self.sale_line_ids and self.sale_line_ids[-1] or False
-        if so_line:
+        if so_line and so_line.product_id.with_company(so_line.company_id).is_kits:
             # We give preference to the bom in the stock moves for the sale order lines
             # If there are changes in BOMs between the stock moves creation and the
             # invoice validation a wrong price will be taken
