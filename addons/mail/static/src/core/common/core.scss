@@ -96,7 +96,7 @@ $o-discuss-talkingColor: lighten($success, 10%);
     opacity: $hr-opacity / 2;
 }
 
-.o-discuss-text-body {
+.o-discuss-text-body, .o-discuss-text-body:focus {
     color: $gray-700;
 }
 
