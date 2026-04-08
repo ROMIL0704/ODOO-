@@ -628,6 +628,7 @@ export function useOpenMany2XRecord({
     resModel,
     onRecordSaved,
     onRecordDiscarded,
+    onRecordRemoved,
     fieldString,
     activeActions,
     isToMany,
@@ -639,7 +640,7 @@ export function useOpenMany2XRecord({
     const orm = useService("orm");
 
     return async function openDialog(
-        { resId = false, forceModel = null, title, context, nextRecordsContext },
+        { resId = false, forceModel = null, title, removeRecord, context, nextRecordsContext },
         immediate = false
     ) {
         const model = forceModel || resModel;
@@ -672,6 +673,7 @@ export function useOpenMany2XRecord({
                 viewId,
                 onRecordSaved,
                 onRecordDiscarded,
+                removeRecord: removeRecord ?? onRecordRemoved,
                 isToMany,
                 size,
             },
