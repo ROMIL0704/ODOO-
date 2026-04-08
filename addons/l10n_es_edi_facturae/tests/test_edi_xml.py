@@ -722,3 +722,47 @@ class TestEdiFacturaeXmls(AccountTestInvoicingCommon):
             with file_open("l10n_es_edi_facturae/tests/data/expected_out_invoice_round_2.xml", "rt") as f:
                 expected_xml = lxml.etree.fromstring(f.read().encode())
             self.assertXmlTreeEqual(lxml.etree.fromstring(generated_file), expected_xml)
+
+    def test_refund_invoice_corrective_invoice_number_updates_when_original_invoice_credited_changes(self):
+        def get_invoice_numbers(xml_bytes):
+            tree = lxml.etree.fromstring(xml_bytes)
+            return (
+                tree.findtext('.//Invoice/InvoiceHeader/InvoiceNumber'),
+                tree.findtext('.//Invoice/InvoiceHeader/Corrective/InvoiceNumber'),
+            )
+
+        with freeze_time(self.frozen_today), \
+                patch(f"{self.certificate_module}.fields.Datetime.now", lambda x=None: self.frozen_today), \
+                self._mock_sha1():
+            invoice = self._create_invoice_es(
+                partner_id=self.partner_a.id,
+                move_type='out_invoice',
+                invoice_line_ids=[{'price_unit': 100.0, 'tax_ids': [self.tax.id]}],
+            )
+            invoice.action_post()
+
+            reversal_wizard = self.env['account.move.reversal'].create({
+                'move_ids': invoice.ids,
+                'journal_id': invoice.journal_id.id,
+                'date': self.frozen_today,
+                'company_id': self.company_data['company'].id,
+                'l10n_es_edi_facturae_reason_code': '01',
+            })
+            reversal_wizard.modify_moves()
+            refund = invoice.reversal_move_ids
+
+            xml_before, errors = refund._l10n_es_edi_facturae_render_facturae()
+            self.assertFalse(errors)
+            refund_number, corrective_number_before = get_invoice_numbers(xml_before)
+            self.assertEqual(corrective_number_before, invoice.name)
+
+            new_original = 'INV/MANUAL/00099'
+            refund.original_invoice_credited = new_original
+
+            xml_after, errors = refund._l10n_es_edi_facturae_render_facturae()
+            self.assertFalse(errors)
+            refund_number_after, corrective_number_after = get_invoice_numbers(xml_after)
+
+            self.assertEqual(corrective_number_after, new_original)
+            self.assertNotEqual(corrective_number_after, corrective_number_before)
+            self.assertEqual(refund_number_after, refund_number)

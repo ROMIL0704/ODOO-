@@ -151,6 +151,8 @@ class AccountMove(models.Model):
         readonly=False,
     )
 
+    original_invoice_credited = fields.Char(string='Original Invoice Credited', readonly=False, store=True)
+
     def _auto_init(self):
         # Create compute stored field l10n_es_edi_facturae_reason_code and
         # l10n_es_payment_means here to avoid timeout error on large databases.
@@ -256,7 +258,7 @@ class AccountMove(models.Model):
             reason_code = self.l10n_es_edi_facturae_reason_code or '10'
             reason_description = SPANISH_CREDIT_REASON_TYPE[reason_code]
             return {
-                'refunded_invoice_record': refunded_invoice,
+                'refunded_invoice_record': self.original_invoice_credited,
                 'ReasonCode': reason_code,
                 'Reason': reason_description,
                 'TaxPeriod': {
@@ -914,3 +916,9 @@ class AccountMove(models.Model):
                 **self.action_invoice_download_facturae(),
             })
         return print_items
+
+    def create(self, vals_list):
+        moves = super().create(vals_list)
+        for move in moves.filtered(lambda m: m.move_type in ['out_refund', 'in_refund']):
+            move.original_invoice_credited = move.reversed_entry_id.name
+        return moves

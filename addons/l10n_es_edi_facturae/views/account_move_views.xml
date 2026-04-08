@@ -13,6 +13,8 @@
                             <field name="l10n_es_invoicing_period_start_date"/>
                             <field name="l10n_es_invoicing_period_end_date"/>
                             <field name="l10n_es_payment_means"/>
+                            <field name="original_invoice_credited" invisible="move_type not in ['out_refund', 'in_refund']"/>
+                            <field name="l10n_es_edi_facturae_reason_code" string="Reason" invisible="move_type not in ['out_refund', 'in_refund']"/>
                         </group>
                 </xpath>
             </field>
