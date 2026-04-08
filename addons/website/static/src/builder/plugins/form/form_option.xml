@@ -357,7 +357,7 @@
         </BuilderSelect>
         <BuilderButton id="'error_message_opt'"
             t-if="!this.isActiveItem('no_requirement_opt')"
-            title.translate="Add predefined error message"
+            title.translate="Add custom error message"
             className="'fa ' + (this.isActiveItem('error_message_opt') ? 'fa-eye' : 'fa-eye-slash')"
             preview="false"
             action="'setCustomErrorMessage'"/>
@@ -412,7 +412,7 @@
         </div>
     </BuilderRow>
     <BuilderRow label.translate="Error Message" level="1" t-if="this.isActiveItem('error_message_opt')">
-        <BuilderTextInput placeholder.translate="Write custom error message" id="'error_message_input_opt'" dataAttributeAction="'errorMessage'"/>
+        <BuilderTextInput placeholder.translate="Write custom error message" id="'error_message_input_opt'" dataAttributeAction="'customErrorMessage'"/>
     </BuilderRow>
     <BuilderRow label.translate="Visibility Rule">
         <BuilderSelect preview="false" action="'setVisibility'">

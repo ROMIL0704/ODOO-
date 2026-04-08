@@ -840,6 +840,7 @@ export class FormOptionPlugin extends Plugin {
      */
     clearValidationDataset(fieldEl) {
         delete fieldEl.dataset.customError;
+        delete fieldEl.dataset.customErrorMessage;
         delete fieldEl.dataset.errorMessage;
         delete fieldEl.dataset.requirementBetween;
         delete fieldEl.dataset.requirementCondition;
@@ -848,13 +849,17 @@ export class FormOptionPlugin extends Plugin {
     /**
      * Generates an error message for requirement set on field if validation fails.
      *
-     * @param {string} [comparator] The method used to form the error message.
-     * @param {string} [condition] The expected value of the field.
-     * @param {string} [between] The maximum date value if the comparator is
-     *      'between' or '!between'.
+     * @param {HTMLElement} fieldEl - The field element for which to generate the
+     * error message.
      * @returns {string} The default error message.
      */
-    defaultMessage(comparator, condition, between, type) {
+    defaultMessage(fieldEl) {
+        let {
+            requirementComparator: comparator,
+            requirementCondition: condition,
+            requirementBetween: between,
+            type,
+        } = fieldEl.dataset;
         if (["substring", "!substring", "domain"].includes(comparator)) {
             condition = JSON.parse(condition).map(({ requirement_text }) => requirement_text);
         }
@@ -1405,7 +1410,12 @@ export class SetRequirementComparatorAction extends BuilderAction {
     static id = "setRequirementComparator";
     static dependencies = ["websiteFormOption"];
     apply({ editingElement: fieldEl }) {
-        this.dependencies.websiteFormOption.clearValidationDataset(fieldEl);
+        if (!fieldEl.dataset.requirementComparator) {
+            this.dependencies.websiteFormOption.clearValidationDataset(fieldEl);
+        } else if (fieldEl.dataset.requirementCondition) {
+            fieldEl.dataset.errorMessage =
+                this.dependencies.websiteFormOption.defaultMessage(fieldEl);
+        }
     }
 }
 /**
@@ -1436,18 +1446,7 @@ export class SetDefaultErrorMessageAction extends BuilderAction {
     static id = "setDefaultErrorMessage";
     static dependencies = ["websiteFormOption"];
     apply({ editingElement: fieldEl }) {
-        const {
-            requirementComparator: comparator,
-            requirementCondition: condition,
-            requirementBetween: between,
-            type,
-        } = fieldEl.dataset;
-        fieldEl.dataset.errorMessage = this.dependencies.websiteFormOption.defaultMessage(
-            comparator,
-            condition,
-            between,
-            type
-        );
+        fieldEl.dataset.errorMessage = this.dependencies.websiteFormOption.defaultMessage(fieldEl);
     }
 }
 /**

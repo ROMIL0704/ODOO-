@@ -606,7 +606,12 @@ export class Form extends Interaction {
                 } else if (inputEl.type === "file" && !this.isFileInputValid(inputEl)) {
                     return true;
                 } else if (this.requirementFunction(fieldEl) === false) {
-                    this.updateStatusInline(fieldEl.dataset.errorMessage, inputEl);
+                    this.updateStatusInline(
+                        fieldEl.dataset.customError
+                            ? fieldEl.dataset.customErrorMessage
+                            : fieldEl.dataset.errorMessage,
+                        inputEl
+                    );
                     return true;
                 } else if (inputEl.hasAttribute("maxlength") && inputEl.hasAttribute("minlength")) {
                     const maxChars = inputEl.maxLength;
