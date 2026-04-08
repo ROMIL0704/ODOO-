@@ -886,51 +886,56 @@ class ResPartner(models.Model):
     @api.model
     def _retrieve_partner_with_vat(self, vat, extra_domain):
         if not vat:
-            return None
+            return self.env['res.partner']
 
-        # Sometimes, the vat is specified with some whitespaces or dots.
-        normalized_vat = vat.replace(' ', '').replace('.', '')
-        country_prefix = re.match('^[a-zA-Z]{2}|^', vat).group()
+        def strip(v):
+            return re.sub(r'\W+', '', v) if v else v
 
+        normalized_vat = strip(vat)
+        prefix_match = re.match(r'^([a-zA-Z]{2,3})', normalized_vat)
+        country_prefix = prefix_match.group(1).upper() if prefix_match else ''
+        prefix_len = len(country_prefix)
+        vat_numbers = normalized_vat[prefix_len:] if country_prefix else normalized_vat
+        vat_numbers_stripped = vat_numbers.lstrip('0')
         partner = self.env['res.partner'].search(extra_domain + [('vat', 'in', (normalized_vat, vat))], limit=2)
-
-        # Try to remove the country code prefix from the vat.
-        if not partner and country_prefix:
-            partner = self.env['res.partner'].search(extra_domain + [
-                ('vat', 'in', (normalized_vat[2:], vat[2:])),
-                ('country_id.code', '=', country_prefix.upper()),
-            ], limit=2)
-
-            # The country could be not specified on the partner.
-            if not partner:
+        if not partner and vat_numbers_stripped:
+            if country_prefix:
                 partner = self.env['res.partner'].search(extra_domain + [
-                    ('vat', 'in', (normalized_vat[2:], vat[2:])),
-                    ('country_id', '=', False),
+                    '|',
+                    ('vat', '=ilike', f'{country_prefix}%{vat_numbers_stripped}'),
+                    '&', 
+                    ('vat', '=ilike', f'%{vat_numbers_stripped}'), 
+                    ('country_id.code', '=', country_prefix[:2])
+                ], limit=2)
+            else:
+                partner = self.env['res.partner'].search(extra_domain + [
+                    ('vat', '=ilike', f'%{vat_numbers_stripped}'),
                 ], limit=2)
 
-        # The vat could be a string of alphanumeric values without country code but with missing zeros at the
-        # beginning.
-        if not partner:
-            try:
-                vat_only_numeric = str(int(re.sub(r'^\D{2}', '', normalized_vat) or 0))
-            except ValueError:
-                vat_only_numeric = None
+        if len(partner) > 1:
+            if country_prefix:
+                filtered = partner.filtered(lambda p: (p.country_id.code or '') == country_prefix[:2])
+                if filtered:
+                    partner = filtered
+            if len(partner) > 1:
+                partner = partner[0]
 
-            if vat_only_numeric:
-                if country_prefix:
-                    vat_prefix_regex = f'({country_prefix})?'
-                else:
-                    vat_prefix_regex = '([A-z]{2})?'
+        if not partner:
+            vat_only_digits = re.sub(r'\D', '', normalized_vat).lstrip('0')
+            if vat_only_digits:
                 Partner = self.env['res.partner']
+                Partner.flush_model(['vat', 'active', 'company_id'])
                 query = Partner._search(extra_domain + [('active', '=', True)], limit=2)
+                regex_prefix = country_prefix if country_prefix else '[A-Z]{2,3}'
+                regex_pattern = f'^({regex_prefix})?0*{vat_only_digits}.*$'
                 query.add_where(SQL(
-                    "%s ~ %s",
+                    "regexp_replace(upper(%s), '[^A-Z0-9]', '', 'g') ~ %s",
                     Partner._field_to_sql(Partner._table, 'vat'),
-                    f'^{vat_prefix_regex}0*{vat_only_numeric}$',
+                    regex_pattern
                 ))
-                partner_row = list(query)
-                if partner_row and len(partner_row) == 1:
-                    partner = Partner.browse(partner_row[0])
+                partner_ids = list(query)
+                if partner_ids:
+                    partner = Partner.browse(partner_ids[0])
 
         return partner
 
