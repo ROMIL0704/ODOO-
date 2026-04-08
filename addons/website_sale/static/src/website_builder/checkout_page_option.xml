@@ -1,27 +1,63 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-<t t-name="website_sale.checkoutPageOption">
-    <BuilderRow label.translate="Extra Step">
-        <BuilderCheckbox action="'setExtraStep'" actionParam="{views: ['website_sale.extra_info']}"/>
-    </BuilderRow>
-    <BuilderContext action="'websiteConfig'">
-        <BuilderRow label.translate="Suggested Accessories">
-            <BuilderCheckbox actionParam="{views: ['website_sale.suggested_products_list']}"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Promo Code">
-            <BuilderCheckbox actionParam="{views: ['website_sale.reduction_code']}"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Accept Terms">
-            <BuilderCheckbox actionParam="{views: ['website_sale.accept_terms_and_conditions']}"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Show B2B Fields">
-            <BuilderCheckbox actionParam="{views: ['website_sale.address_b2b']}"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Add to Wishlist">
-            <BuilderCheckbox actionParam="{views: ['website_sale.product_cart_lines']}"/>
-        </BuilderRow>
-    </BuilderContext>
-</t>
+    <t t-name="website_sale.BuilderCategoryMany2Many">
+        <BuilderComponent>
+            <div class="d-flex flex-column">
+                <table class="o-hb-m2m-table">
+                    <tr t-foreach="this.domState.selection" t-as="entry" t-key="entry.id">
+                        <td>
+                            <input type="text" class="o-hb-input-base" disabled="" t-att-data-name="entry.name" t-att-value="entry.name"/>
+                        </td>
+                        <td>
+                            <button class="mt-0 border-0 p-0 bg-transparent text-danger fa fa-fw fa-minus" t-on-click="() => this.unselect(entry.id)"/>
+                        </td>
+                    </tr>
+                </table>
+                <SelectMenu
+                    choices="this.choices"
+                    onSelect.bind="this.select"
+                    onInput.bind="this.onInput"
+                    searchPlaceholder.translate="Search for categories..."
+                    class="'o-hb-selectMany2X-wrapper min-w-0'"
+                    menuClass="'o-hb-select-dropdown o-hb-selectMany2X-dropdown'"
+                    togglerClass="'o-hb-selectMany2X-toggle btn-secondary'"
+                >
+                    Choose a category...
+                </SelectMenu>
+            </div>
+        </BuilderComponent>
+    </t>
+
+    <t t-name="website_sale.checkoutPageOption">
+
+        <BuilderContext action="'websiteConfig'">
+            <BuilderRow label.translate="Save for Later">
+                <BuilderCheckbox actionParam="{views: ['website_sale.product_cart_lines']}"/>
+            </BuilderRow>
+            <BuilderRow label.translate="Promo Code">
+                <BuilderCheckbox actionParam="{views: ['website_sale.reduction_code']}"/>
+            </BuilderRow>
+            <BuilderRow label.translate="Company Details">
+                <BuilderCheckbox id="'address_b2b'" actionParam="{views: ['website_sale.address_b2b']}"/>
+            </BuilderRow>
+            <BuilderRow t-if="this.isActiveItem('address_b2b')" label.translate="Required" level="1">
+                <BuilderCheckbox actionParam="{views: ['website_sale.required_attributes']}"/>
+            </BuilderRow>
+            <BuilderRow label.translate="Extra Step">
+                <BuilderCheckbox id="'extra_step'" action="'setExtraStep'" actionParam="{views: ['website_sale.extra_info']}"/>
+            </BuilderRow>
+            <BuilderRow t-if="this.isActiveItem('extra_step')" label.translate="Restrict to" level="1">
+                <BuilderCategoryMany2Many
+                    id="'extra_step_categories'"
+                    categories="this.state.categories"
+                    action="'setExtraStepCategories'"
+                />
+            </BuilderRow>
+            <BuilderRow label.translate="Accept Terms">
+                <BuilderCheckbox actionParam="{views: ['website_sale.accept_terms_and_conditions']}"/>
+            </BuilderRow>
+        </BuilderContext>
+    </t>
 
 </templates>
