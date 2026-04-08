@@ -39,7 +39,7 @@ export class CalendarFormController extends FormController {
         if (rootValues.attendees_count == 1 && rootValues.user_id.id !== rootValues.partner_ids._currentIds[0]) {
             await this._archiveRecord(record.resId, recurrenceUpdate);
         } else {
-            await this.orm.call("calendar.event", "action_unlink_event", [
+            await this.orm.call("calendar.event", "action_unlink", [
                 this.model.root.resId,
                 this.model.root.data.partner_ids.resIds,
                 this.model.root.data.recurrence_update,
