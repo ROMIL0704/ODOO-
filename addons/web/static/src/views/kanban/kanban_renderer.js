@@ -51,6 +51,7 @@ export class KanbanRenderer extends Component {
         ActionHelper,
     };
     static props = [
+        "activeField?",
         "archInfo",
         "Compiler",
         "list",

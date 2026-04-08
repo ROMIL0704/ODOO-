@@ -210,7 +210,10 @@ class OfflineManager extends Reactive {
         if (!this.offline) {
             const key = this._generateKey(actionId, viewType, resId);
             let value;
-            if (["form", "kanban_quick_create", "list_quick_create"].includes(viewType)) {
+            if (
+                ["form", "kanban_quick_create", "list_quick_create"].includes(viewType) ||
+                viewType.startsWith("one2many")
+            ) {
                 value = true;
             } else {
                 value = (await this._idb.read(this._visitedUITable, key)) || {};
@@ -270,7 +273,7 @@ class OfflineManager extends Reactive {
     async _decryptAndFormat(offlineRes) {
         const decrytedRes = [];
         for (const r of offlineRes) {
-            const value = await this._crypto.decrypt(r.value);
+            const value = r.value ? await this._crypto.decrypt(r.value) : undefined;
             decrytedRes.push({ id: Number(r.key), display_name: value });
         }
         return decrytedRes;

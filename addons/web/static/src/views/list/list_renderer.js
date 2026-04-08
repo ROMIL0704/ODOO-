@@ -115,6 +115,7 @@ export class ListRenderer extends Component {
     static defaultProps = { allowSelectors: false, cycleOnTab: true };
 
     static props = [
+        "activeField?",
         "activeActions?",
         "list",
         "archInfo",
@@ -363,7 +364,16 @@ export class ListRenderer extends Component {
 
     add(params) {
         if (this.canCreate) {
-            this.props.onAdd(params);
+            const viewType = [
+                this.activeActions.type, // one2many or many2many
+                this.props.nestedKeyOptionalFieldsData.field, // field Name
+                "list", // subViewType
+            ];
+            const viewConfig = {
+                actionId: this.env.config.actionId,
+                viewType: viewType.filter(Boolean).join(),
+            };
+            this.props.onAdd({ ...params, viewConfig });
         }
     }
 
@@ -906,6 +916,32 @@ export class ListRenderer extends Component {
                 record.resId
             ) ||
             this.isInlineEditable(record)
+        );
+    }
+
+    isControlAvailableOffline() {
+        if (!this.offlineService.offline) {
+            return true;
+        }
+        if (this.props.editable) {
+            return true;
+        }
+
+        if (this.props.activeField.views.form) {
+            return true;
+        }
+
+        // TODO: refactor in a private function !
+        const viewType = [
+            this.activeActions.type, // one2many or many2many
+            this.props.nestedKeyOptionalFieldsData.field, // field Name
+            "list", // subViewType
+        ];
+
+        return this.offlineService.isAvailableOffline(
+            this.env.config.actionId,
+            viewType.filter(Boolean).join(),
+            false
         );
     }
 

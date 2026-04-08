@@ -857,7 +857,7 @@ export class X2ManyFieldDialog extends Component {
     }
 }
 
-async function getFormViewInfo({ list, context, activeField, viewService, env }) {
+async function getFormViewInfo({ list, context, activeField, viewService, env, viewConfig }) {
     let formArchInfo = activeField.views.form;
     let fields = activeField.fields;
     const comodel = list.resModel;
@@ -871,6 +871,11 @@ async function getFormViewInfo({ list, context, activeField, viewService, env })
             resModel: comodel,
             views: [[false, "form"]],
         });
+
+        if (viewConfig && viewConfig.actionId && viewConfig.viewType) {
+            list.model.offline.setAvailableOffline(viewConfig.actionId, viewConfig.viewType, false);
+        }
+
         const xmlDoc = parseXML(views.form.arch);
         formArchInfo = new FormArchParser().parse(xmlDoc, relatedModels, comodel);
         // Fields that need to be defined are the ones in the form view, this is natural,
@@ -894,11 +899,11 @@ async function getFormViewInfo({ list, context, activeField, viewService, env })
 export function useAddInlineRecord({ addNew }) {
     let creatingRecord = false;
 
-    async function addInlineRecord({ context, editable }) {
+    async function addInlineRecord({ context, editable, viewConfig }) {
         if (!creatingRecord) {
             creatingRecord = true;
             try {
-                await addNew({ context, mode: "edit", position: editable });
+                await addNew({ context, mode: "edit", position: editable, viewConfig });
             } finally {
                 creatingRecord = false;
             }
@@ -922,7 +927,7 @@ export function useOpenX2ManyRecord({
     const addDialog = useOwnedDialogs();
     const viewMode = activeField.viewMode;
 
-    async function openRecord({ record, readonly, context, title, controls, onClose }) {
+    async function openRecord({ record, readonly, context, title, controls, onClose }, viewConfig) {
         if (!title) {
             title = record
                 ? _t("Open: %s", activeField.string)
@@ -935,6 +940,7 @@ export function useOpenX2ManyRecord({
             activeField,
             viewService,
             env,
+            viewConfig,
         });
         if (!component.props.record.isInEdition) {
             archInfo.activeActions.edit = false;
@@ -991,7 +997,7 @@ export function useOpenX2ManyRecord({
     }
 
     let recordIsOpen = false;
-    return (params) => {
+    return (params, viewConfig) => {
         if (recordIsOpen) {
             return;
         }
@@ -1009,7 +1015,7 @@ export function useOpenX2ManyRecord({
         };
 
         try {
-            return openRecord(params);
+            return openRecord(params, viewConfig);
         } catch (e) {
             recordIsOpen = false;
             throw e;

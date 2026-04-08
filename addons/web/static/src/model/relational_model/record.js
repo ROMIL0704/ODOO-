@@ -10,6 +10,7 @@ import {
     getBasicEvalContext,
     getFieldContext,
     getFieldsSpec,
+    getOfflineDisplayName,
     getScheduleORMExtras,
     parseServerValue,
 } from "./utils";
@@ -764,6 +765,7 @@ export class Record extends DataPoint {
         for (const [fieldName, value] of Object.entries(values)) {
             const field = this.fields[fieldName];
             switch (field.type) {
+                case "one2many":
                 case "many2many": {
                     if (value) {
                         const currentIds = changes ? value._currentIds : value._initialCurrentIds;
@@ -773,7 +775,7 @@ export class Record extends DataPoint {
                         }
                         result[fieldName].display_name = currentIds
                             .map((id) => value._cache[id])
-                            .map((r) => r.data.display_name)
+                            .map((r) => getOfflineDisplayName(r))
                             .join(", ");
                     } else {
                         result[fieldName] = false;
@@ -1034,6 +1036,7 @@ export class Record extends DataPoint {
         for (const [fieldName, value] of Object.entries(changes)) {
             const field = this.fields[fieldName];
             switch (field.type) {
+                case "one2many":
                 case "many2many":
                     result[fieldName] = value ? value.commands : false;
                     break;

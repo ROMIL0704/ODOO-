@@ -8,6 +8,8 @@ import { fromUnityToServerValues, getBasicEvalContext, getId, patchActiveFields 
 import { markRaw } from "@odoo/owl";
 import { ConnectionLostError } from "@web/core/network/rpc";
 
+const DEFAULT_PREFIX = "default_";
+
 /**
  * @typedef {import("./record").Record} RelationalRecord
  */
@@ -840,6 +842,32 @@ export class StaticList extends DataPoint {
         this._initialCurrentIds = [...this._currentIds];
     }
 
+    async _applyValuesOffline(values, fields) {
+        const result = {};
+        for (const [fieldName, value] of Object.entries(values)) {
+            if (fields[fieldName]?.type === "many2one") {
+                const id = Number.isInteger(value) ? value : value.id;
+                if (id) {
+                    const recordValues = await this.model.offline.readMany2XRecords(
+                        fields[fieldName].relation,
+                        [id]
+                    );
+                    result[fieldName] = recordValues[0];
+                }
+            } else if (fields[fieldName]?.type === "many2many") {
+                //TODO: maybe here also I need to check if it's a array of ids, or an array of object with ids ?
+                const recordValues = await this.model.offline.readMany2XRecords(
+                    fields[fieldName].relation,
+                    value
+                );
+                result[fieldName] = recordValues.map((r) => [4, r.id, r]);
+            } else {
+                result[fieldName] = value;
+            }
+        }
+        return result;
+    }
+
     async _createNewRecordDatapoint(params = {}) {
         const changes = {};
         if (!params.withoutParent && this.config.relationField) {
@@ -848,15 +876,36 @@ export class StaticList extends DataPoint {
                 changes[this.config.relationField].id = this._parent.resId;
             }
         }
-        const values = await this.model._loadNewRecord(
-            {
-                resModel: this.resModel,
-                activeFields: params.activeFields || this.activeFields,
-                fields: this.fields,
-                context: Object.assign({}, this.context, params.context),
-            },
-            { changes, evalContext: this.evalContext }
-        );
+        let values = {};
+        try {
+            values = await this.model._loadNewRecord(
+                {
+                    resModel: this.resModel,
+                    activeFields: params.activeFields || this.activeFields,
+                    fields: this.fields,
+                    context: Object.assign({}, this.context, params.context),
+                },
+                { changes, evalContext: this.evalContext }
+            );
+        } catch (e) {
+            if (e instanceof ConnectionLostError) {
+                const defaults = Object.fromEntries(
+                    Object.entries(params.context)
+                        .filter(([key]) => key.startsWith(DEFAULT_PREFIX))
+                        .map(([key, value]) => [key.slice(DEFAULT_PREFIX.length), value])
+                );
+                values = await this._applyValuesOffline(
+                    {
+                        ...defaults,
+                        ...changes,
+                        active: true, // Avoid having the "Archive" banner ! O.o
+                    },
+                    this.fields
+                );
+            } else {
+                throw e;
+            }
+        }
 
         if (this.canResequence() && this.records.length) {
             const position = params.position || "bottom";
