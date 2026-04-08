@@ -1,4 +1,4 @@
-import { useState } from "@web/owl2/utils";
+import { useRef, useState } from "@web/owl2/utils";
 import { isColorGradient } from "@web/core/utils/colors";
 import { Component } from "@odoo/owl";
 import {
@@ -61,6 +61,7 @@ export class ColorSelector extends Component {
         );
 
         const colorPickerRef = useChildRef();
+        const colorSelectorBtn = useRef("root");
         this.colorPicker = useColorPicker(
             "root",
             {
@@ -79,6 +80,7 @@ export class ColorSelector extends Component {
                 onClose: () => {
                     this.props.applyColorResetPreview();
                     this.props.onClose();
+                    colorSelectorBtn.el?.focus();
                 },
                 ref: colorPickerRef,
             }
