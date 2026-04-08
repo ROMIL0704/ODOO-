@@ -5,6 +5,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from odoo.tests import TransactionCase, tagged
+from odoo.tools import OrderedSet
 
 if TYPE_CHECKING:
     from odoo.fields import Field, Many2one
@@ -14,7 +15,7 @@ BTREE_INDEX_PY_DEFS = (True, '1', 'btree', 'btree_not_null')
 # usually because the table is known to always be small,
 # or there is a custom index that covers this btree index
 # A separate ignore list for models is provided to simplify maintenance.
-BTREE_INDEX_IGNORE_MODELS = {  # model._name
+BTREE_INDEX_IGNORE_MODELS = OrderedSet([  # model._name
     'account.account',
     'account.asset',
     'account.batch.payment',
@@ -30,8 +31,8 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'card.campaign',
     'certificate.certificate',
     'clearing.label',
-    'crm.team',
     'crm.lead.scoring.frequency.field',
+    'crm.team',
     'data_cleaning.model',
     'data_cleaning.rule',
     'data_merge.group',
@@ -43,8 +44,6 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'esg.emission.factor',
     'esg.metric',
     'event.booth.category',
-    'res.company',
-    'stock.warehouse',
     'event.type',
     'event.type.mail',
     'event.type.ticket',
@@ -61,11 +60,11 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'hr.work.entry.type',
     'iap.account',
     'ir.actions.server',
-    'ir.sequence',
-    'ir.sequence.date_range',
     'ir.module.module',
     'ir.module.module.dependency',
     'ir.module.module.exclusion',
+    'ir.sequence',
+    'ir.sequence.date_range',
     'l10n.be.hr.payroll.export.partena',
     'l10n_be.273s',
     'l10n_be.274_xx',
@@ -83,8 +82,8 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'mrp.eco.approval',
     'mrp.eco.routing.change',
     'mrp.unbuild',
-    'mrp.workcenter.productivity.loss',
     'mrp.workcenter.productivity',
+    'mrp.workcenter.productivity.loss',
     'payment.provider',
     'planning.slot.template',
     'platform.order.entity',
@@ -93,6 +92,7 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'pos.preset',
     'pos.printer',
     'product.pricelist',
+    'res.company',
     'res.partner.grade',
     'sale.order.template.line',
     'sign.item.type',
@@ -101,20 +101,38 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'soda.analytic.mapping',
     'stock.package.type',
     'stock.picking.type',
+    'stock.warehouse',
     'studio.approval.rule',
     'studio.export.model',
     'uom.uom',
     'website',
     'website.sale.extra.field',
     'whatsapp.template',
-}
-BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
-    'mail.message.res_id',          # covered by _model_res_id_idx, should always be accessed via a domain adding the model
+])
+BTREE_INDEX_IGNORE_FIELDS = OrderedSet([  # str(field)  (fully-qualified field name)
     'ir.attachment.res_id',         # covered by _res_idx, should always be accessed via a domain adding the model
-    'spreadsheet.revision.res_id',  # covered by _res_model_res_id_idx, should be accessed via a domain adding the model
-    'mail.presence.user_id',        # covered by _user_unique
+    'mail.message.res_id',          # covered by _model_res_id_idx, should always be accessed via a domain adding the model
     'mail.presence.guest_id',       # covered by _guest_unique
-}
+    'mail.presence.user_id',        # covered by _user_unique
+    'spreadsheet.revision.res_id',  # covered by _res_model_res_id_idx, should be accessed via a domain adding the model
+])
+
+
+@tagged('post_install', '-at_install')
+class TestIndexMeta(TransactionCase):
+
+    def test_ensure_ignore_lists_are_sorted(self):
+        """Simplify ongoing maintenance by enforcing the entry in the ignore lists to be sorted"""
+        ignore_lists = {
+            'BTREE_INDEX_IGNORE_MODELS': BTREE_INDEX_IGNORE_MODELS,
+            'BTREE_INDEX_IGNORE_FIELDS': BTREE_INDEX_IGNORE_FIELDS,
+        }
+        for ignore_list_name, ignore_list in ignore_lists.items():
+            self.assertSequenceEqual(
+                list(ignore_list),
+                sorted(ignore_list),
+                f'Sort the entries in `{ignore_list_name}`',
+            )
 
 
 @tagged('post_install', '-at_install')
