@@ -3,7 +3,7 @@ import { mountView } from "@web/../tests/_framework/view_test_helpers";
 import { defineResourceModels } from "../../resource_test_helpers";
 import { ResourceCalendar } from "../../mock_server/mock_models/resource_calendar";
 import { findComponent } from "@web/../tests/web_test_helpers";
-import { ScheduleTypeConfirmRadioField } from "../../../src/views/fields/calendar_type_confirm_radio/calendar_type_confirm_radio_field";
+import { CalendarTypeConfirmRadioField } from "@resource/views/fields/calendar_type_confirm_radio/calendar_type_confirm_radio_field";
 
 defineResourceModels();
 

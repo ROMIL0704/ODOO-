@@ -40,7 +40,7 @@ def _check_collision(atti, attj):
 
     new_excluded = atti['excluded_ocurrences'] | attj['excluded_ocurrences']
     new_until = min(atti['until'], attj['until'])
-    while new_date in new_excluded:
+    while str(new_date) in new_excluded:
         new_date += relativedelta(days=new_period)
 
     if new_date > new_until:

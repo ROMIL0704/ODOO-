@@ -1,5 +1,4 @@
 import { Record } from "@web/model/record";
-import { Record as RecordDataPoint } from "@web/model/relational_model/record"
 import { FormRenderer } from "@web/views/form/form_renderer";
 import { Component, useRef, useState } from "@odoo/owl";
 import { executeButtonCallback, useViewButtons } from "@web/views/view_button/view_button_hook";
