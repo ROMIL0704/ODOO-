@@ -112,6 +112,7 @@ export class ModelFieldSelectorPopover extends Component {
         filter: { type: Function, optional: true },
         sort: { type: Function, optional: true },
         followRelations: { type: Boolean, optional: true },
+        canFollowRelation: { type: Function, optional: true },
         showDebugInput: { type: Boolean, optional: true },
         isDebugMode: { type: Boolean, optional: true },
         path: { optional: true },
@@ -174,7 +175,7 @@ export class ModelFieldSelectorPopover extends Component {
         if (!this.props.followRelations) {
             return false;
         }
-        return fieldDef.relation;
+        return this.props.canFollowRelation?.({ fieldDef }) ?? fieldDef.relation;
     }
 
     filter(fieldDefs, path, resModel) {

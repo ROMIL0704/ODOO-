@@ -14,6 +14,7 @@ export class FieldSelectorPopover extends Component {
         path: { optional: true },
         label: { optional: true },
         disableLabel: { optional: true },
+        canFollowRelation: { type: Function, optional: true },
         followRelations: { optional: true },
         filter: { type: Function, optional: true },
     };

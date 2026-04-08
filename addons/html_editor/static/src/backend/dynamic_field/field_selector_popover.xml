@@ -17,6 +17,7 @@
             <ModelFieldSelector
                 readonly="false"
                 filter.bind="this.props.filter"
+                canFollowRelation="this.props.canFollowRelation"
                 followRelations="this.props.followRelations"
                 isDebugMode="!!this.env.debug"
                 path="this.state.path"

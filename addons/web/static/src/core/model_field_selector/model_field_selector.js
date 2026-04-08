@@ -22,6 +22,7 @@ export class ModelFieldSelector extends Component {
         update: { type: Function, optional: true },
         filter: { type: Function, optional: true },
         sort: { type: Function, optional: true },
+        canFollowRelation: { type: Function, optional: true },
         followRelations: { type: Boolean, optional: true },
         showDebugInput: { type: Boolean, optional: true },
     };
@@ -75,6 +76,7 @@ export class ModelFieldSelector extends Component {
             filter: this.props.filter,
             sort: this.props.sort,
             followRelations: this.props.followRelations,
+            canFollowRelation: this.props.canFollowRelation,
             showDebugInput: this.props.showDebugInput,
         };
     }
