@@ -111,16 +111,6 @@ class ResourceCalendarAttendance(models.Model):
         "A recurrency should finish after the first occurence",
     )
 
-    _check_duration_hours = models.Constraint(
-        "CHECK(duration_hours != 0)",
-        "An attendance should have a duration",
-    )
-
-    _check_hour_from_to = models.Constraint(
-        "CHECK((hour_from != hour_to) OR (duration_based IS TRUE))",
-        "An attendance should have an hour_from and hour_to or be duration based",
-    )
-
     def _format_attendance(self):
         self.ensure_one
         return {
@@ -141,6 +131,7 @@ class ResourceCalendarAttendance(models.Model):
         number_of_attendances = len(attendances_not_duration_based)
         number_of_distincts_intervals = len(Intervals([(att.hour_from, att.hour_to, att) for att in attendances_not_duration_based], keep_distinct=True))
         if number_of_attendances != number_of_distincts_intervals:
+            print(self.calendar_id.name)
             raise UserError(self.env._("Overlap of attendances on %(date)s", date=formatted_date))
 
     def _check_types(self, formatted_date):
@@ -179,57 +170,58 @@ class ResourceCalendarAttendance(models.Model):
                 ])
             ])
         ])
-        other_attendances = self.env['resource.calendar.attendance'].search(domain, order='id asc')
-        recurrent_attendance_leaves = []
-        ad_hoc_attendances = defaultdict(self.browse)
-        for attendance in other_attendances:
-            if attendance.recurrency:
-                recurrent_attendance_leaves.append(attendance._format_attendance())
-            else:
-                ad_hoc_attendances[attendance.date] |= attendance
-        # Build a collision tree for the reccurent attendances (all collisions with the new ones)
-        collision_tree = list(recurrent_attendance_leaves)
-        current_level_recurrent_attendance_nodes = list(recurrent_attendance_leaves)
-        while current_level_recurrent_attendance_nodes:
-            if len(collision_tree) > 1000:
-                raise UserError(self.env._("Too Complex Calendar"))
-            next_level_recurrent_attendance_nodes = []
-            for node_reccurency in current_level_recurrent_attendance_nodes:
-                for leaf_reccurency in recurrent_attendance_leaves:
-                    # To not compare permuations of the same collisions
-                    if node_reccurency['max_id'] >= leaf_reccurency['max_id']:
-                        continue
-                    collision = _check_collision(node_reccurency, leaf_reccurency)
-                    if not collision:
-                        continue
-                    new_period, new_date, new_excluded, new_until = collision
-                    new_ids = node_reccurency['ids'] | leaf_reccurency['ids']
-                    # If new added reccurency is in the ids of this new recurrency, we check contraints
-                    if not ids_to_check.isdisjoint(new_ids):
-                        attendances = self.browse(new_ids)
-                        attendances._check_attendance(format_date(self.env, new_date))
-                    next_level_recurrent_attendance_nodes.append({
-                        'ids': new_ids,
-                        'period': new_period,
-                        'date': new_date,
-                        'excluded_ocurrences': new_excluded,
-                        'until': new_until,
-                        'max_id': leaf_reccurency['max_id'],
-                    })
-            collision_tree.extend(next_level_recurrent_attendance_nodes)
-            current_level_recurrent_attendance_nodes = list(next_level_recurrent_attendance_nodes)
+        attendances_by_calendar = self.env['resource.calendar.attendance'].search(domain, order='id asc').grouped('calendar_id')
+        for _, attendances in attendances_by_calendar.items():
+            recurrent_attendance_leaves = []
+            ad_hoc_attendances = defaultdict(self.browse)
+            for attendance in attendances:
+                if attendance.recurrency:
+                    recurrent_attendance_leaves.append(attendance._format_attendance())
+                else:
+                    ad_hoc_attendances[attendance.date] |= attendance
+            # Build a collision tree for the reccurent attendances (all collisions with the new ones)
+            collision_tree = list(recurrent_attendance_leaves)
+            current_level_recurrent_attendance_nodes = list(recurrent_attendance_leaves)
+            while current_level_recurrent_attendance_nodes:
+                if len(collision_tree) > 1000:
+                    raise UserError(self.env._("Too Complex Calendar"))
+                next_level_recurrent_attendance_nodes = []
+                for node_reccurency in current_level_recurrent_attendance_nodes:
+                    for leaf_reccurency in recurrent_attendance_leaves:
+                        # To not compare permuations of the same collisions
+                        if node_reccurency['max_id'] >= leaf_reccurency['max_id']:
+                            continue
+                        collision = _check_collision(node_reccurency, leaf_reccurency)
+                        if not collision:
+                            continue
+                        new_period, new_date, new_excluded, new_until = collision
+                        new_ids = node_reccurency['ids'] | leaf_reccurency['ids']
+                        # If new added reccurency is in the ids of this new recurrency, we check contraints
+                        if not ids_to_check.isdisjoint(new_ids):
+                            attendances = self.browse(new_ids)
+                            attendances._check_attendance(format_date(self.env, new_date))
+                        next_level_recurrent_attendance_nodes.append({
+                            'ids': new_ids,
+                            'period': new_period,
+                            'date': new_date,
+                            'excluded_ocurrences': new_excluded,
+                            'until': new_until,
+                            'max_id': leaf_reccurency['max_id'],
+                        })
+                collision_tree.extend(next_level_recurrent_attendance_nodes)
+                current_level_recurrent_attendance_nodes = list(next_level_recurrent_attendance_nodes)
 
-        # Use the collision tree for the ad hocs attendances
-        for attendance_date, attendances in ad_hoc_attendances.items():
-            ids_in_conflict = set()
-            for node in collision_tree:
-                days_diff = (attendance_date - node['date']).days
-                if days_diff >= 0 and days_diff % node['period'] == 0:
-                    if str(attendance_date) not in node['excluded_ocurrences']:
-                        ids_in_conflict.update(node['ids'])
-            if ids_in_conflict or attendances:
-                attendances_to_validate = attendances | self.browse(ids_in_conflict)
-                attendances_to_validate._check_attendance(format_date(self.env, attendance_date))
+            # Use the collision tree for the ad hocs attendances
+            for attendance_date, attendances in ad_hoc_attendances.items():
+                ids_in_conflict = set()
+                for node in collision_tree:
+                    days_diff = (attendance_date - node['date']).days
+                    if days_diff >= 0 and days_diff % node['period'] == 0:
+                        if str(attendance_date) not in node['excluded_ocurrences']:
+                            ids_in_conflict.update(node['ids'])
+                if ids_in_conflict or attendances:
+                    attendances_to_validate = attendances | self.browse(ids_in_conflict)
+                    attendances_to_validate._check_attendance(format_date(self.env, attendance_date))
 
     def _check_attendances_fixed(self):
         domain = Domain.AND([

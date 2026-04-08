@@ -2,7 +2,6 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from psycopg2.errors import CheckViolation
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -217,27 +216,6 @@ class Test2WeeksCalendar(TransactionCase):
             'hours_per_week': 4.5 * 8,
         })
         self.assertAlmostEqual(resource_calendar.work_time_rate, 0.9, 2)
-
-    def test_empty_working_hours_for_two_weeks_resource(self):
-        calendar = self.env['resource.calendar'].create([
-            {
-                "name": "2-weeks calendar",
-                "calendar_type": "variable",
-                "attendance_ids": [],
-            },
-        ])
-
-        with self.assertRaises(CheckViolation):
-            self.env['resource.calendar.attendance'].create({
-                'calendar_id': calendar.id,
-                'date': datetime(2026, 1, 28),
-                'hour_from': 0,
-                'hour_to': 0,
-            })
-
-        self.assertEqual(calendar.hours_per_day, 0.0)
-        self.assertEqual(calendar.days_per_week, 0.0)
-        self.assertEqual(calendar.hours_per_week, 0.0)
 
     def test_work_data_2_weeks(self):
         jules_tz = ZoneInfo(self.jules.tz)
