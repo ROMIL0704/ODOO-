@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
@@ -70,28 +71,40 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'website.sale.extra.field',
 }
 BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
-    'account.edi.document.edi_format_id',               # covered by first key of _unique_edi_document_by_move_by_format
-    'account.move.journal_id',                          # covered by first key of _journal_id_company_id_idx
-    'account.move.line.account_id',                     # covered by first key of _account_id_date_idx
-    'account.move.line.partner_id',                     # covered by first key of _partner_id_ref_idx
-    'account.payment.journal_id',                       # covered by first key of _journal_id_company_id_idx
-    'mail.message.res_id',                              # covered by _model_res_id_idx, should always be accessed via a domain adding the model
-    'ir.attachment.res_id',                             # covered by _res_idx, should always be accessed via a domain adding the model
-    'discuss.channel.member.channel_id',                # covered by first key of _seen_message_id_idx
-    'discuss.channel.rtc.session.channel_member_id',    # covered by _channel_member_unique
-    'account.fiscal.position.account.position_id',      # covered by first key of _account_src_dest_uniq
-    'mailing.subscription.contact_id',                  # covered by first key of _unique_contact_list
-    'slide.channel.forum_id',                           # covered by _forum_uniq
-    'mail.presence.user_id',                            # covered by _user_unique
-    'mail.presence.guest_id',                           # covered by _guest_unique
-    'res.users.settings.user_id',                       # covered by _unique_user_id
-    'project.collaborator.project_id',                  # covered by first key of _unique_collaborator
-    'hr.employee.location.employee_id',                 # covered by first key of _uniq_exceptional_per_day
+    'mail.message.res_id',          # covered by _model_res_id_idx, should always be accessed via a domain adding the model
+    'ir.attachment.res_id',         # covered by _res_idx, should always be accessed via a domain adding the model
+    'mail.presence.user_id',        # covered by _user_unique
+    'mail.presence.guest_id',       # covered by _guest_unique
 }
 
 
 @tagged('post_install', '-at_install')
 class TestIndex(TransactionCase):
+
+    @functools.cached_property
+    def _leading_index_columns_by_table(self) -> dict[str, set[str]]:
+        """
+        Map table -> columns, for those columns which are covered by
+        a non-partial composite index or unique constraint as the first (leading) index key.
+        """
+        self.env.cr.execute("""
+            SELECT c.relname            AS table_name,
+                   ARRAY_AGG(DISTINCT a.attname) AS column_names
+              FROM pg_index i
+              JOIN pg_class c ON c.oid = i.indrelid
+              JOIN pg_attribute a
+                   ON a.attrelid = c.oid
+                   AND a.attnum = i.indkey[0]        -- first key
+             WHERE i.indisvalid
+               AND NOT i.indisprimary                -- not the pkey
+               AND c.relnamespace = CURRENT_SCHEMA()::regnamespace
+               AND i.indpred IS NULL                 -- not partial
+             GROUP BY c.relname
+        """)
+        return {
+            table_name: set(column_names)
+            for table_name, column_names in self.env.cr.fetchall()
+        }
 
     def should_ignore(self, field: Many2one) -> bool:
         model = self.env[field.model_name]
@@ -111,6 +124,10 @@ class TestIndex(TransactionCase):
             return True
 
         if str(field) in BTREE_INDEX_IGNORE_FIELDS:
+            return True
+
+        is_covered = field.name in self._leading_index_columns_by_table.get(model._table, set())
+        if is_covered:
             return True
 
         if field.index in BTREE_INDEX_PY_DEFS:
