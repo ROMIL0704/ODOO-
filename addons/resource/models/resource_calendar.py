@@ -225,19 +225,20 @@ class ResourceCalendar(models.Model):
             end = max(end, high.replace(tzinfo=UTC))
 
         domain = Domain(domain or Domain.TRUE)
-
-        attendances_per_day = (self._get_attendances_by_date(start.date(), end.date(), domain=domain) if self
+        attendances_per_day = (self._get_attendances_by_date(start.date(), end.date(), domain=domain | Domain([('duration_based', '=', True)])) if self
                                 else defaultdict(lambda: self.env['resource.calendar.attendance']))
 
         # Generate once with utc as timezone
         base_result = []
-        for day, attendances in attendances_per_day.items():
+        for day, all_attendances in attendances_per_day.items():
             # If all attendance lines are duration based, compute correct intervals
+            all_duration_based_attendances = all_attendances.filtered('duration_based')
+            attendances = all_attendances.filtered(domain)
             if all(att.duration_based for att in attendances):
-                total_hours = sum(attendances.mapped('duration_hours'))
+                total_hours = sum(all_duration_based_attendances.mapped('duration_hours'))
                 hours_per_attendance = {}
                 current_hour_from = 12 - total_hours / 2
-                for att in attendances:
+                for att in all_duration_based_attendances:
                     hours_per_attendance[att] = (current_hour_from, current_hour_from + att.duration_hours)
                     current_hour_from += att.duration_hours
                 for att in attendances:
@@ -776,14 +777,14 @@ class ResourceCalendar(models.Model):
             ('date', '>=', date_from),
             ('date', '<=', date_to)
         ])
-        domain_to_fetch = domain & (domain_fixed | domain_variable_recurrency | domain_variable_adhoc)
+        domain_to_fetch = domain & (domain_fixed | domain_variable_recurrency | domain_variable_adhoc) & Domain([('calendar_id', '=', self.id)])
         stored_fields = [name for name, field in self.env["resource.calendar.attendance"]._fields.items() if field.store or not field.compute]
         attendances = self.env["resource.calendar.attendance"].search_fetch(domain_to_fetch, stored_fields)
         recurrent_attendances = attendances.filtered("recurrency")
         ad_hoc_attendances = (attendances - recurrent_attendances).grouped(lambda a: a.date or a.dayofweek)
         for day in rrule(DAILY, date_from, until=date_to):
-            key = day.date() if isinstance(day, datetime) else str(day.weekday())
-            result[day.date()] = ad_hoc_attendances.get(key, self.env['resource.calendar.attendance'])
+            result[day.date()] = ad_hoc_attendances.get(day.date(), self.env['resource.calendar.attendance'])
+            result[day.date()] += ad_hoc_attendances.get(str(day.weekday()), self.env['resource.calendar.attendance'])
             result[day.date()] += recurrent_attendances._filter_by_date(day.date())
         return result
 

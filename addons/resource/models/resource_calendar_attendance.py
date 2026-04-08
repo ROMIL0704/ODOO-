@@ -360,15 +360,19 @@ class ResourceCalendarAttendance(models.Model):
 
         :param date_obj: the date to get the attendances for (date object)
         """
-        def is_recurrent_attendance_today(a):
-            if not a.recurrency_interval:
-                return False
-            return (a.recurrency and fields.Date.to_string(date_obj) not in a.recurrency_excluded_occurences['dates'] and a.date <= date_obj <= a.recurrency_until and (
-                        (a.recurrency_type == 'days' and not (date_obj - a.date).days % a.recurrency_interval) or
-                        (a.recurrency_type == 'weeks' and not (date_obj - a.date).days % 7 and not ((date_obj - a.date).days // 7) % a.recurrency_interval)
+        date_string = fields.Date.to_string(date_obj)
+
+        def date_filter(a):
+            if a.recurrency:
+                return a.recurrency_interval and (
+                    date_string not in a.recurrency_excluded_occurences['dates'] and a.date <= date_obj <= a.recurrency_until
+                    and (
+                        (a.recurrency_type == 'days' and not (date_obj - a.date).days % a.recurrency_interval)
+                        or (a.recurrency_type == 'weeks' and not (date_obj - a.date).days % 7 and not ((date_obj - a.date).days // 7) % a.recurrency_interval)
                     )
                 )
-        return self.filtered(lambda a: (a.date == date_obj or is_recurrent_attendance_today(a)) if a.date else (a.dayofweek == str(date_obj.weekday())))
+            return a.date == date_obj if a.date else a.dayofweek == str(date_obj.weekday())
+        return self.filtered(date_filter)
 
     def _filter_between_dates(self, date_from, date_to):
         def _is_between_dates(att):
