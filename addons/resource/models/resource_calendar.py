@@ -778,7 +778,8 @@ class ResourceCalendar(models.Model):
             ('date', '<=', date_to)
         ])
         domain_to_fetch = domain & (domain_fixed | domain_variable_recurrency | domain_variable_adhoc) & Domain([('calendar_id', '=', self.id)])
-        stored_fields = [name for name, field in self.env["resource.calendar.attendance"]._fields.items() if field.store or not field.compute]
+        stored_fields = [name for name, field in self.env["resource.calendar.attendance"]._fields.items()
+                         if (field.store or not field.compute) and self.has_field_access(field, 'read')]
         attendances = self.env["resource.calendar.attendance"].search_fetch(domain_to_fetch, stored_fields)
         recurrent_attendances = attendances.filtered("recurrency")
         ad_hoc_attendances = (attendances - recurrent_attendances).grouped(lambda a: a.date or a.dayofweek)

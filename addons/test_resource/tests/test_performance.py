@@ -8,7 +8,6 @@ from datetime import datetime, UTC
 from dateutil.relativedelta import relativedelta
 
 from odoo.tests import tagged, TransactionCase, warmup
-from odoo.tools.profiler import Profiler
 _logger = logging.getLogger(__name__)
 
 
@@ -43,8 +42,8 @@ class TestResourcePerformance(TransactionCase):
             self.calendar._attendance_intervals_batch(start, stop, resources_per_tz=resources_per_tz)
             _logger.info('Attendance Intervals Batch (100): --- %s seconds ---', time.time() - start_time)
             # Before - 6 queries
-            #INFO master test_performance: Attendance Intervals Batch (100): --- 0.022723913192749023 seconds ---
-            #INFO master test_performance: Attendance Intervals Batch (100): --- 0.02302718162536621 seconds ---
+            # INFO master test_performance: Attendance Intervals Batch (100): --- 0.022723913192749023 seconds ---
+            # INFO master test_performance: Attendance Intervals Batch (100): --- 0.02302718162536621 seconds ---
             # After - 3 queries
-            #INFO master test_performance: Attendance Intervals Batch (100): --- 0.01298666000366211 seconds ---
-            #INFO master test_performance: Attendance Intervals Batch (100): --- 0.011599302291870117 seconds ---
+            # INFO master test_performance: Attendance Intervals Batch (100): --- 0.01298666000366211 seconds ---
+            # INFO master test_performance: Attendance Intervals Batch (100): --- 0.011599302291870117 seconds ---
