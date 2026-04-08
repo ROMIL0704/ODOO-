@@ -145,7 +145,6 @@ class CtypesTerminalDriver(Driver, ABC):
     def __init__(self, identifier, device, manufacturer: str):
         super().__init__(identifier, device)
         self.device_type = 'payment'
-        self.device_connection = 'network'
         self.cid = None
         self.owner = None
         self.queue_actions = Queue()
@@ -153,8 +152,7 @@ class CtypesTerminalDriver(Driver, ABC):
 
         self._actions[''] = self._action_default
 
-        self.device_manufacturer = manufacturer
-        self.device_name = f"{self.device_manufacturer} terminal {self.device_identifier}"
+        self.device_name = f"{manufacturer} terminal {self.device_identifier}"
         self.terminal = device["terminal"]
         self.manager = device["manager"]
 
