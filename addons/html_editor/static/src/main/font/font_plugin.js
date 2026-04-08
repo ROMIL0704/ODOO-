@@ -154,7 +154,7 @@ export class FontPlugin extends Plugin {
                 id: "font",
                 groupId: "font",
                 namespaces: ["compact", "expanded"],
-                description: _t("Select font style"),
+                description: _t("Select text style"),
                 Component: FontSelector,
                 props: {
                     getItems: () => this.availableFontItems,

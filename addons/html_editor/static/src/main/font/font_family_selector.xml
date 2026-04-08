@@ -9,7 +9,7 @@
                     <t t-foreach="this.props.fontFamilyItems" t-as="item" t-key="item_index">
                         <DropdownItem
                             attrs="{ name: item.nameShort }"
-                            onSelected="() => this.props.onSelected(item)" t-on-pointerdown.prevent="() => {}">
+                            onSelected="() => this.props.onSelected(item)">
                             <t t-out="item.name"/>
                         </DropdownItem>
                     </t>
