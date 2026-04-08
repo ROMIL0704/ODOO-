@@ -70,12 +70,50 @@ BTREE_INDEX_IGNORE_MODELS = {  # model._name
     'website',
     'website.sale.extra.field',
 }
-BTREE_INDEX_IGNORE_FIELDS = {  # str(field)  (fully-qualified field name)
-    'mail.message.res_id',          # covered by _model_res_id_idx, should always be accessed via a domain adding the model
-    'ir.attachment.res_id',         # covered by _res_idx, should always be accessed via a domain adding the model
-    'mail.presence.user_id',        # covered by _user_unique
-    'mail.presence.guest_id',       # covered by _guest_unique
+BTREE_INDEX_IGNORE_FIELDS = {
+    # str(field): <SQL object (index/constraint) name> that's covering
+    'ir.attachment.res_id': 'ir_attachment_res_idx',  # usually accessed with `res_model` in the domain
+    'mail.message.res_id': 'mail_message_model_res_id_idx',  # usually accessed with `model` in the domain
+    'mail.presence.guest_id': 'mail_presence_guest_unique',
+    'mail.presence.user_id': 'mail_presence_user_unique',
 }
+
+
+@tagged('post_install', '-at_install')
+class TestIndexMeta(TransactionCase):
+
+    def test_ensure_fields_ignore_list_is_up_to_date(self):
+        """
+        Make sure the custom indexes/constraints still exist if they are specified in an ignore-list.
+
+        Forces the updating of the ignore-list in case of removal from the code,
+        where an index on the field itself might become required from the other heuristics.
+        """
+        missing_fields = []
+        missing_table_objects = []
+        for field_full_name, table_object in BTREE_INDEX_IGNORE_FIELDS.items():
+            model_name, _, field_name = field_full_name.rpartition('.')
+            model = self.env[model_name]
+            if field_name not in model._fields:
+                missing_fields.append(field_full_name)
+                continue
+
+            if table_object not in model._table_objects:
+                missing_table_objects.append(table_object)
+
+        if missing_fields or missing_table_objects:
+            msg_parts = []
+            if missing_fields:
+                msg_parts.append(
+                    "The following fields no longer exist and must be removed from `BTREE_INDEX_IGNORE_FIELDS`:\n"
+                    + "\n".join(f"  - {f}" for f in missing_fields)
+                )
+            if missing_table_objects:
+                msg_parts.append(
+                    "The following indexes/constraints no longer exist and must be removed from `BTREE_INDEX_IGNORE_FIELDS`:\n"
+                    + "\n".join(f"  - {obj}" for obj in missing_table_objects)
+                )
+            self.fail("\n\n".join(msg_parts))
 
 
 @tagged('post_install', '-at_install')
