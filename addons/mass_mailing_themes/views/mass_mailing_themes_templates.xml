@@ -325,56 +325,55 @@
         <t t-set="now" t-value="datetime.datetime.now()"/>
         <t t-set="future_date" t-value="(datetime.date.today() + datetime.timedelta(days=30))"/>
         <t t-set="website_url_or_none" t-value="(company_id.website) or '#'"/>
-        <section class="s_header_logo o_mail_block_header_logo o_mail_snippet_general" data-snippet="s_mail_block_header_logo" data-name="Centered Logo" data-vxml="001" style="background-color: rgb(36, 37, 48) !important;">
+        <section class="o_mail_snippet_general pt32 pb32" data-vxml="001">
             <div class="container">
-                <div class="row">
-                    <div class="col-md-4" style="text-align: center;">
-                        <p><font style="color: rgb(255, 255, 255);">FREE</font>
-                        <br/><span style="font-weight: bolder"><font style="color: rgb(255, 255, 255);">SHIPPING</font></span></p>
+                <div class="row align-items-center">
+                    <div class="col-md-6 col-12">
+                        <h1><span class="h2-fs" t-out="company_id.partner_id.name"/></h1>
                     </div>
-                    <div class="col-md-4 pt16 pb16" style="text-align: center;">
-                        <a style="text-decoration:none; text-align:center;" t-att-href="website_url_or_none" target="_blank">
-                            <img src="/mass_mailing_themes/static/src/img/theme_coupon/vip_logo.png" style="height: auto; max-width: 100%; width: 105px;" width="105" class="img-fluid"/>
-                        </a>
-                    </div>
-                    <div class="col-md-4" style="text-align: center;">
-                        <p><font style="color: rgb(255, 255, 255);">EXCLUSIVE</font>
-                        <br/><span style="font-weight: bolder"><font style="color: rgb(255, 255, 255);">DEALS</font></span></p>
+                    <div class="col-md-6 col-12">
+                        <p class="m-0" style="text-align: center;"><a href="#" class="btn btn-link">News</a><a href="#" class="btn btn-link">Shop</a><a href="#" class="btn btn-link">Contact Us</a></p>
                     </div>
                 </div>
             </div>
         </section>
-        <section class="s_cover o_mail_snippet_general" data-vxml="001" data-snippet="s_cover" data-name="Cover" style="background-color: rgb(36, 37, 48) !important;">
-            <img src="/mass_mailing_themes/static/src/img/theme_coupon/vip_banner_part1.png" alt="Cover" class="img-fluid w-100 mx-auto"/>
-        </section>
-        <div class="s_hr o_mail_snippet_general pt0 pb16" data-vxml="001" data-snippet="s_hr" data-name="Separator" style="background-color: rgb(36, 37, 48) !important;">
-            <hr class="s_hr_1px s_hr_solid"/>
-        </div>
-        <div class="s_title o_mail_snippet_general pb8 pt8" data-vxml="001" data-snippet="s_title" data-name="Title" style="background-color: rgb(36, 37, 48) !important;">
-            <div class="container s_allow_columns">
-                <h1 style="text-align:center;"><font class="text-white">$100 OFF</font></h1>
-                <h2 style="text-align:center;"><font class="text-white">VIP members only</font></h2>
+        <section class="s_subtitle o_mail_snippet_general pt16 o_colored_level pb0" data-snippet="s_subtitle" data-name="Subtitle" contenteditable="false">
+            <div class="container s_allow_columns" contenteditable="true">
+                <p style="text-align:center"><span style="font-weight: normal;">EXCLUSIVE DISCOUNT</span><br/></p>
             </div>
-        </div>
-        <div class="s_hr o_mail_snippet_general pt16 pb0" data-vxml="001" data-snippet="s_hr" data-name="Separator" style="background-color: rgb(36, 37, 48) !important;">
-            <hr class="s_hr_1px s_hr_solid"/>
-        </div>
-        <section class="s_cover o_mail_snippet_general" data-vxml="001" data-snippet="s_cover" data-name="Cover" style="background-color: rgb(36, 37, 48) !important;">
-            <img src="/mass_mailing_themes/static/src/img/theme_coupon/vip_banner_part2.png" alt="Cover" class="img-fluid w-100 mx-auto"/>
         </section>
-        <section class="s_discount2 o_mail_block_discount2 o_mail_snippet_general pt32 pb32" data-vxml="001" data-snippet="s_coupon_code" data-name="Promo Code" style="background-color: rgb(36, 37, 48) !important; text-align: center; padding-left: 15px; padding-right: 15px;">
-            <p style="text-align: center;"><font class="text-white">Here's your coupon code*:</font></p>
-            <table cellpadding="0" cellspacing="0" align="center" class="border" style="background-color: rgb(36, 37, 48) !important; border-collapse: collapse; border-color: rgb(198, 150, 120) !important;">
-                <tr>
-                    <td width="50" height="50" align="center" class="o_mail_no_options" style="min-width: 50px; max-width: 5.6rem; width: 50px !important; background-color: rgb(198, 150, 120) !important; text-align: center;"><i class="fa fa-2x fa-ticket" style="color: rgb(36, 37, 48) !important;"/></td>
-                    <td width="200" height="50" align="center" style="min-width: 150px; width: 200px;"><p class="mb0"><span style="font-weight: bolder;"><font class="text-white">VIP10</font></span></p></td>
-                </tr>
+        <section class="s_title o_mail_snippet_general pb16 o_colored_level pt0" data-vxml="001" data-snippet="s_title" data-name="Title" contenteditable="false">
+            <div class="container s_allow_columns" contenteditable="true">
+                <h1 style="text-align:center">A special gift for<br/>our VIP members</h1>
+            </div>
+        </section>
+        <section class="s_picture o_mail_snippet_general pt0 pb0 o_cc o_cc2 bg-o-color-4" style="padding-left: 15px; padding-right: 15px;" data-vxml="001">
+            <div class="container s_allow_columns">
+                <div class="row">
+                    <div class="col-md-12 pb24 col-12" style="text-align: center;">
+                        <div class="o_not_editable">
+                            <img src="/mass_mailing_themes/static/src/img/theme_coupon/s_picture_default_image.jpg" style="width: 100% !important; border-radius: 32px !important;" class="img img-fluid o_editable_media mx-auto d-block mw-100" alt=""/>
+                        </div>
+                    </div>
+                </div>
+                <h2 style="text-align: center;">Special discount for VIP members</h2>
+                <p style="text-align: center;">We're delighted to take a moment to thank you for being one of our valued VIP members.<br/>Thank you for being one of our most loyal customers.</p>
+            </div>
+        </section>
+        <section class="s_discount2 o_mail_block_discount2 o_mail_snippet_general pt32 pb32 o_colored_level bg-o-color-4" data-vxml="001" data-snippet="s_coupon_code" data-name="Promo Code" style="text-align: center; padding-left: 15px; padding-right: 15px;">
+            <h2 class="h3-fs" style="text-align: center;"><font class="text-o-color-5">Here's your coupon code*:</font></h2>
+            <table cellpadding="0" cellspacing="0" align="center" class="border" style="--box-border-left-width: 0px; --box-border-bottom-width: 0px; --box-border-right-width: 0px; --box-border-top-width: 0px;">
+                <tbody>
+                    <tr>
+                        <td height="50" style="min-width: 150px; color: rgb(0, 0, 0);" class="bg-o-color-3 o_draggable" align="center"><p class="mb0"><span style="font-weight: bolder;"><font class="text-o-color-5">VIP10j</font></span></p></td>
+                    </tr>
+                </tbody>
             </table>
             <p style="text-align: center;">
-                <font style="color: rgb(113, 114, 127);">*But hurry! Offer ends on <t t-out="future_date.strftime('%m/%d/%Y')"/></font><br/>
+                <font style="color: rgb(113, 114, 127);">*But hurry! Offer ends on 05/08/2026</font><br/>
             </p>
             <p style="text-align:center;">
-                <a class="btn btn-primary btn-lg" t-att-href="website_url_or_none">Redeem it now</a>
+                &#xFEFF;<a class="btn btn-primary btn-lg" href="http://www.example.com">&#xFEFF;Redeem it now&#xFEFF;</a>&#xFEFF;
             </p>
         </section>
         <section class="s_call_to_action o_mail_snippet_general o_cc o_cc3 pt24 pb24" data-vxml="001" data-snippet="s_call_to_action" data-name="Call to Action" style="background-color: rgb(36, 37, 48) !important;">
