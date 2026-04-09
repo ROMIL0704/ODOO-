@@ -100,36 +100,35 @@ registerMessageAction("reply-to", {
             composer.autofocus++;
         }
     },
-    sequence: ({ message, store, thread }) =>
-        thread?.eq(store.inbox) || message.isSelfAuthored ? 55 : 20,
+    sequence: ({ message }) => (message.isSelfAuthored ? 35 : 20),
 });
 registerMessageAction("add-bookmark", {
     condition: ({ message }) => message.canToggleBookmark && !message.is_bookmarked,
     icon: "fa fa-bookmark-o",
     name: _t("Bookmark"),
     onSelected: ({ message }) => message.addBookmark(),
-    sequence: 30,
+    sequence: 50,
 });
 registerMessageAction("remove-bookmark", {
     condition: ({ message }) => message.canToggleBookmark && message.is_bookmarked,
     icon: "fa fa-bookmark",
     name: _t("Remove from Bookmarks"),
     onSelected: ({ message, thread }) => message.removeBookmark(thread),
-    sequence: 30,
+    sequence: 50,
 });
 registerMessageAction("mark-as-read", {
     condition: ({ store, thread }) => thread?.eq(store.inbox),
     icon: "fa fa-check",
     name: _t("Mark as Read"),
     onSelected: ({ message }) => message.setDone(),
-    sequence: 40,
+    sequence: 25,
 });
 registerMessageAction("mark-as-unread", {
     condition: ({ message, thread }) => message.canMarkAsUnread(thread),
     icon: "fa fa-eye-slash",
     name: _t("Mark as Unread"),
     onSelected: ({ message, thread }) => message.markAsUnread(thread),
-    sequence: 40,
+    sequence: 30,
 });
 registerMessageAction("reactions", {
     condition: ({ message }) => message.reactions.length,
@@ -138,7 +137,7 @@ registerMessageAction("reactions", {
     onSelected: ({ message, owner, store }) => {
         store.env.services.dialog.add(MessageReactionMenu, { message }, { context: owner });
     },
-    sequence: 50,
+    sequence: 40,
 });
 registerMessageAction("unfollow", {
     condition: ({ message, thread }) => message.canUnfollow(thread),
@@ -156,6 +155,7 @@ registerMessageAction("edit", {
         owner.optionsDropdown?.close();
     },
     sequence: ({ message }) => (message.isSelfAuthored ? 20 : 115),
+    tags: ({ message }) => !message.isSelfAuthored && ACTION_TAGS.DANGER,
 });
 registerMessageAction("delete", {
     condition: ({ message }) => message.deletable,
@@ -193,7 +193,7 @@ registerMessageAction("copy-message", {
     onSelected: ({ message }) => message.copyMessageText(),
     name: _t("Copy Text"),
     icon: "fa fa-copy",
-    sequence: () => (isMobileOS() ? 30 : 105),
+    sequence: ({ thread, store }) => (thread?.eq(store.inbox) ? 30 : 25),
 });
 registerMessageAction("copy-link", {
     condition: ({ message, thread }) =>

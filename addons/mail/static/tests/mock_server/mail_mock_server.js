@@ -629,6 +629,8 @@ async function mail_message_update_content(request) {
     const MailMessageLinkPreview = this.env["mail.message.link.preview"];
     /** @type {import("mock_models").MailMessage} */
     const MailMessage = this.env["mail.message"];
+    /** @type {import("mock_models").MailMessageReaction} */
+    const MailMessageReaction = this.env["mail.message.reaction"];
 
     const { message_id, update_data } = await parseRequestParams(request);
     const [message] = MailMessage.browse(message_id);
@@ -661,6 +663,7 @@ async function mail_message_update_content(request) {
     }
     if (update_data.body === "") {
         MailMessageLinkPreview.unlink(message.message_link_preview_ids);
+        MailMessageReaction.unlink(message.reaction_ids);
     }
     if (!update_data.body && update_data.attachment_ids.length === 0) {
         msg_values.partner_ids = false;
