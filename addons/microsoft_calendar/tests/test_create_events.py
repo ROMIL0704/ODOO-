@@ -576,7 +576,7 @@ class TestCreateEvents(TestCommon):
 
         self.user_hrmanager = mail_new_test_user(self.env, login='bastien', groups='base.group_user,hr_holidays.group_hr_holidays_manager')
         self.user_employee = mail_new_test_user(self.env, login='enguerran', password='enguerran', groups='base.group_user,hr_holidays.group_hr_holidays_employee')
-        self.rd_dept = self.env['hr.department'].with_context(tracking_disable=True).create({
+        self.rd_dept = self.env['hr.department'].create({
             'name': 'Research and Development',
         })
         self.employee_emp = self.env['hr.employee'].create({
