@@ -329,3 +329,52 @@ class TestVariableResourceCalendar(TransactionCase):
         recurrency.exclude_occurence('2025-01-01')
         result = self.variable_calendar._get_attendances_by_date(date_to_exclude, date_to_exclude)
         self.assertEqual(result[date_to_exclude], self.env['resource.calendar.attendance'])
+
+    def test_exclusion_allows_new_adhoc_on_excluded_date(self):
+        """Excluding an occurrence should allow a new adhoc attendance to overlap that date without raising"""
+        recurrency = self.env["resource.calendar.attendance"].create({
+            'calendar_id': self.variable_calendar.id,
+            'hour_from': 8,
+            'hour_to': 12,
+            'recurrency': True,
+            'recurrency_interval': 1,
+            'recurrency_type': 'days',
+            'date': date(2025, 1, 1),
+        })
+        recurrency.exclude_occurence('2025-01-05')
+
+        # 2025-01-05 overlaps R1's time range (8-12) but its occurrence is excluded → no error
+        self.env["resource.calendar.attendance"].create({
+            'calendar_id': self.variable_calendar.id,
+            'hour_from': 9,
+            'hour_to': 11,
+            'date': date(2025, 1, 5),
+        })
+
+    def test_exclusion_allows_new_recurrence_on_excluded_date(self):
+        """Excluding an occurrence should allow a new recurrence whose only conflicting date is the excluded one"""
+        recurrency = self.env["resource.calendar.attendance"].create({
+            'calendar_id': self.variable_calendar.id,
+            'hour_from': 8,
+            'hour_to': 12,
+            'recurrency': True,
+            'recurrency_interval': 1,
+            'recurrency_type': 'days',
+            'date': date(2025, 1, 1),
+            'recurrency_until': date(2025, 1, 10),
+        })
+        recurrency.exclude_occurence('2025-01-05')
+
+        # New recurrence scoped to 2025-01-05 only (recurrency_until == date): its sole occurrence
+        # overlaps R1's time range (8-12) but that date is excluded → no error
+        self.env["resource.calendar.attendance"].create({
+            'calendar_id': self.variable_calendar.id,
+            'hour_from': 9,
+            'hour_to': 11,
+            'recurrency': True,
+            'recurrency_interval': 1,
+            'recurrency_type': 'days',
+            'date': date(2025, 1, 5),
+            'recurrency_until': date(2025, 1, 5),
+        })
+

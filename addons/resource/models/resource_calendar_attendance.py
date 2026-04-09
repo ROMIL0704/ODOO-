@@ -308,16 +308,16 @@ class ResourceCalendarAttendance(models.Model):
 
     @api.depends('recurrency', 'recurrency_end_type', 'recurrency_type', 'recurrency_interval', 'recurrency_count', 'date')
     def _compute_recurrency_until(self):
-        for attendance in self.filtered(lambda a: a.date):
+        for attendance in self:
             if not attendance.recurrency:
                 attendance.recurrency_until = attendance.date
                 continue
             match attendance.recurrency_end_type:
-                case 'date':
-                    break  # It should already be set by the user
-                case 'times' if attendance.recurrency_type and attendance.recurrency_interval and attendance.recurrency_count:
+                case 'date' if attendance.recurrency_until == date.max:
+                    attendance.recurrency_until = date.today()
+                case 'times' if attendance.date and attendance.recurrency_type and attendance.recurrency_interval and attendance.recurrency_count:
                     attendance.recurrency_until = attendance.date + timedelta(**{attendance.recurrency_type: attendance.recurrency_interval * attendance.recurrency_count})
-                case _:  # 'forever' or missing parameters
+                case 'forever':
                     attendance.recurrency_until = date.max
 
     def _compute_display_name(self):
@@ -345,14 +345,12 @@ class ResourceCalendarAttendance(models.Model):
         self.ensure_one()
         return True
 
-    def _filter_by_date(self, date):
+    def _filter_by_date(self, date: date):
         """
         Get the attendances for a specific date. For variable schedule, it will return the attendances with the same date or with a recurrency rule matching the date. For fixed schedule, it will return the attendances with the same day of week as the date.
 
         :param date
         """
-        if isinstance(date, datetime):
-            date = date.date()
         date_string = fields.Date.to_string(date)
 
         def date_filter(a):

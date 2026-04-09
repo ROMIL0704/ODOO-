@@ -11,6 +11,7 @@ import {
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { ResourceMultiSelectionButtons } from "@resource/views/view_components/resource_multi_selection_buttons"
 
 export class ResourceCalendarAttendanceCalendarController extends CalendarController {
     static template = "resource.ResourceCalendarAttendanceCalendarController";
@@ -18,6 +19,7 @@ export class ResourceCalendarAttendanceCalendarController extends CalendarContro
         ...CalendarController.components,
         Dropdown,
         DropdownItem,
+        MultiSelectionButtons: ResourceMultiSelectionButtons,
     };
 
     setup() {

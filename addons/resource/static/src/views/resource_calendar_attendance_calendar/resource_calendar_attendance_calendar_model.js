@@ -102,6 +102,41 @@ export class ResourceCalendarAttendanceCalendarModel extends CalendarModel {
             data["hour_from"] = 0;
             data["hour_to"] = 0;
         }
+        delete data.name;
         return data;
+    }
+   
+    /**
+     * @override
+     */
+    async multiCreateRecords(multiCreateData, dates) {
+        const records = [];
+        const timeRange = multiCreateData.timeRange;
+
+        const [section] = this.filterSections;
+        for (const date of dates) {
+            await multiCreateData.record.update({ [this.meta.fieldMapping.date_start]: date }, { save: false })
+            const values = await multiCreateData.record.getChanges();
+            if (!section) {
+                records.push(values);
+                continue;
+            }
+            for (const filter of section.filters) {
+                if (filter.active && filter.type === "record") {
+                    records.push({
+                        ...values,
+                        [section.fieldName]: filter.value,
+                    });
+                }
+            }
+        }
+        if (records.length) {
+            const createdRecords = await this.orm.create(this.meta.resModel, records, {
+                context: this.meta.context,
+            });
+            await this.load();
+            return createdRecords;
+        }
+        return [];
     }
 }

@@ -79,7 +79,7 @@ class HrLeave(models.Model):
         working_attendances = self.resource_calendar_id._get_working_attendances()
         while not working_attendances._filter_by_date(date_start.date()):
             date_start += relativedelta(days=1)
-        while not working_attendances._filter_by_date(date_target + relativedelta(days=1)):
+        while not working_attendances._filter_by_date((date_target + relativedelta(days=1)).date()):
             date_target += relativedelta(days=1)
 
         # Undo the last day increment
