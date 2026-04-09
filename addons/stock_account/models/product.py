@@ -355,6 +355,9 @@ class ProductProduct(models.Model):
         last_in_domain = Domain([('is_in', '=', True), ('product_id', '=', self.id)])
         if date:
             last_in_domain &= Domain([('date', '<=', date)])
+        lot_id = self.env.context.get('lot_id')
+        if lot_id:
+            last_in_domain &= Domain([('move_line_ids.lot_id', '=', lot_id)])
         last_in = self.env['stock.move'].search(last_in_domain, order='date desc, id desc', limit=1)
         return last_in
 
@@ -525,10 +528,12 @@ class ProductProduct(models.Model):
         """ Returns the value for the next outgoing product base on the qty give as argument."""
         self.ensure_one()
         if self.uom_id.compare(quantity, 0) <= 0:
+            std_price = lot.standard_price if lot else self.standard_price
             if at_date:
-                last_in = self._get_last_in(at_date)
-                return quantity * (last_in._get_price_unit() if last_in else self.standard_price)
-            return quantity * self.standard_price
+                product = self.with_context(lot_id=lot.id) if lot else self
+                last_in = product._get_last_in(at_date)
+                return quantity * (last_in._get_price_unit() if last_in else std_price)
+            return quantity * std_price
         external_location = location and location.is_valued_external
 
         fifo_cost = 0
