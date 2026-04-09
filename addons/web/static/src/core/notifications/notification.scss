@@ -19,12 +19,6 @@
         left: auto;
         min-width: $o-notification-min-width-md;
         max-width: $o-notification-max-width-md;
-
-        .o_notification_close {
-            position: absolute;
-            top: 0;
-            right: 0;
-        }
     }
 
     @include media-breakpoint-down(md) {
@@ -32,12 +26,6 @@
 
         .o_notification_content {
           -webkit-line-clamp: 2;
-        }
-
-        .o_notification_inner {
-            display: flex;
-            align-items: center;
-            flex-direction: row-reverse;
         }
     }
 
