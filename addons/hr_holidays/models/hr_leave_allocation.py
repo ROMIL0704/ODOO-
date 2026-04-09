@@ -16,6 +16,10 @@ from odoo.tools.date_utils import get_timedelta
 from odoo.osv import expression
 
 
+import logging
+_logger = logging.getLogger(__name__)
+
+
 MONTHS_TO_INTEGER = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
 
 class HolidaysAllocation(models.Model):
@@ -382,6 +386,7 @@ class HolidaysAllocation(models.Model):
         self.number_of_days += days_to_add
         if current_level.cap_accrued_time:
             self.number_of_days = min(self.number_of_days, current_level_maximum_leave + leaves_taken)
+        # _logger.info(f'{self.lastcall} - {self.nextcall} --- +{days_to_add} - {self.number_of_days}')
 
     def _get_current_accrual_plan_level_id(self, date, level_ids=False):
         """
@@ -468,11 +473,14 @@ class HolidaysAllocation(models.Model):
             precomputed_allocations = allocation
             if context_precomputed := self.env.context.get('precomputed_allocations'):
                 precomputed_allocations |= context_precomputed
+            # _logger.info(f'------- For leave type: {allocation.holiday_status_id.name}')
+            # _logger.info(f'id:{allocation.id} Running _get_consumed_leaves {allocation.nextcall} --- {precomputed_allocations.ids} --- {allocation.number_of_days}')
             # By setting `precomputed_allocations`, avoid infinite loop (otherwise _get_consumed_leaves -> _get_future_leaves_on -> _process_accrual_plans -> ...)
             employee_days_per_allocation = allocation.employee_id.with_context(precomputed_allocations=precomputed_allocations)._get_consumed_leaves(
                 allocation.holiday_status_id, allocation.nextcall, ignore_future=True)[0]
             origin = allocation._origin
             leaves_taken = employee_days_per_allocation[origin.employee_id][origin.holiday_status_id][origin]['leaves_taken']
+            # _logger.info(f'id:{allocation.id} Finished --- lt:{leaves_taken}')
             return leaves_taken
 
         date_to = date_to or fields.Date.today()

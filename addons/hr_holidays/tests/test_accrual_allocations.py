@@ -10,6 +10,9 @@ from odoo.exceptions import ValidationError
 
 from odoo.addons.hr_holidays.tests.common import TestHrHolidaysCommon
 
+import logging
+_logger = logging.getLogger(__name__)
+
 
 @tagged('post_install', '-at_install', 'accruals')
 class TestAccrualAllocations(TestHrHolidaysCommon):
@@ -80,6 +83,36 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                 'frequency': 'yearly',
             })],
         })
+        level = Command.create({
+            'start_count': 1,
+            'added_value_type': 'day',
+            'added_value': 1.25,
+            'frequency': 'monthly',
+            'action_with_unused_accruals': 'lost',
+            'cap_accrued_time': False,
+        })
+        start_accrual_plan_fields = {
+            'name': 'Accrual Plan For Test',
+            'is_based_on_worked_time': False,
+            'accrued_gain_time': 'start',
+            'carryover_date': 'allocation',
+            'level_ids': [level],
+        }
+        cls.accrual_plan_monthly_start2 = cls.env['hr.leave.accrual.plan'].create(start_accrual_plan_fields)
+        cls.accrual_plan_monthly_start3 = cls.env['hr.leave.accrual.plan'].create(start_accrual_plan_fields)
+        cls.accrual_plan_monthly_start4 = cls.env['hr.leave.accrual.plan'].create(start_accrual_plan_fields)
+        cls.accrual_plan_monthly_start5 = cls.env['hr.leave.accrual.plan'].create(start_accrual_plan_fields)
+        end_accrual_plan_fields = {
+            'name': 'Accrual Plan For Test',
+            'is_based_on_worked_time': False,
+            'accrued_gain_time': 'end',
+            'carryover_date': 'year_start',
+            'level_ids': [level],
+        }
+        cls.accrual_plan_monthly_end2 = cls.env['hr.leave.accrual.plan'].create(end_accrual_plan_fields)
+        cls.accrual_plan_monthly_end3 = cls.env['hr.leave.accrual.plan'].create(end_accrual_plan_fields)
+        cls.accrual_plan_monthly_end4 = cls.env['hr.leave.accrual.plan'].create(end_accrual_plan_fields)
+        cls.accrual_plan_monthly_end5 = cls.env['hr.leave.accrual.plan'].create(end_accrual_plan_fields)
 
     def setAllocationCreateDate(self, allocation_id, date):
         """ This method is a hack in order to be able to define/redefine the create_date
@@ -2950,9 +2983,9 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             allocation._update_accrual()
             self.assert_virtual_leaves_equal(leave_type_day, before_leave_days := 24 * accrued_days, self.employee_emp)
             # 35 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2022-01-03', '2022-02-18')
+            self._take_leave(self.employee_emp, leave_type_day, '2022-01-03', '2022-02-18')
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2022-03-07', '2022-03-18')
+            self._take_leave(self.employee_emp, leave_type_day, '2022-03-07', '2022-03-18')
 
         with freeze_time('2022-03-01'):
             allocation._update_accrual()
@@ -2988,12 +3021,12 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp)
 
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2022-01-03', '2022-01-14')
+            self._take_leave(self.employee_emp, leave_type_day, '2022-01-03', '2022-01-14')
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2023-01-02', '2023-01-13')
+            self._take_leave(self.employee_emp, leave_type_day, '2023-01-02', '2023-01-13')
             if add_future_leave:
                 # 10 days leaves that shouldn't be taken into account in this test
-                self._take_leave_and_validate(self.employee_emp, leave_type_day, '2025-10-06', '2025-10-17')
+                self._take_leave(self.employee_emp, leave_type_day, '2025-10-06', '2025-10-17')
 
         with freeze_time('2023-01-01'):
             allocation._update_accrual()
@@ -3032,12 +3065,12 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp, date='2022-02-01')
 
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2022-01-03', '2022-01-14')
+            self._take_leave(self.employee_emp, leave_type_day, '2022-01-03', '2022-01-14')
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2023-01-02', '2023-01-13')
+            self._take_leave(self.employee_emp, leave_type_day, '2023-01-02', '2023-01-13')
 
             # 10 days leaves that shouldn't be taken into account in this test
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2025-10-06', '2025-10-17')
+            self._take_leave(self.employee_emp, leave_type_day, '2025-10-06', '2025-10-17')
             # Right after spending all the 10 leaves ('2023-01-02' -> '2023-01-13')
             # 10 days - 10 days (leave) + 2 days (1 month accrual)
             self.assert_virtual_leaves_equal(leave_type_day, 2, self.employee_emp, date='2023-02-01')
@@ -3075,13 +3108,13 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             self.assert_virtual_leaves_equal(leave_type_day, 20, self.employee_emp, date='2022-02-01')
 
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2022-01-03', '2022-01-14')
+            self._take_leave(self.employee_emp, leave_type_day, '2022-01-03', '2022-01-14')
             # 10 days leave
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2023-01-02', '2023-01-13')
+            self._take_leave(self.employee_emp, leave_type_day, '2023-01-02', '2023-01-13')
             self.assert_virtual_leaves_equal(leave_type_day, 12, self.employee_emp, date='2023-02-01')
 
             # 10 days leaves that shouldn't be taken into account in this test
-            self._take_leave_and_validate(self.employee_emp, leave_type_day, '2023-10-06', '2023-10-17')
+            self._take_leave(self.employee_emp, leave_type_day, '2023-10-06', '2023-10-17')
             # Right after spending all the 10 leaves ('2023-01-02' -> '2023-01-13')
             # 10 days - 10 days (leave) + 2 days (1 month accrual)
             self.assert_virtual_leaves_equal(leave_type_day, 12, self.employee_emp, date='2023-02-01')
@@ -3127,3 +3160,49 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
         self.assertEqual(len(children_allocations), 2)
         self.assertEqual(children_allocations[0].number_of_days, 20.0)
         self.assertEqual(children_allocations[1].number_of_days, 20.0)
+
+    def test_double_accrual_plan_same_leave_type(self):
+        self.leave_type_day.allows_negative = True
+        self.leave_type_day.max_allowed_negative = 10
+        with freeze_time('2025-06-01'):
+            allocation1 = self._create_test_allocation(self.leave_type_day, '2025-06-24', self.employee_emp, self.accrual_plan_monthly_end2)
+            allocation1.action_validate()
+            allocation5 = self._create_test_allocation(self.leave_type_day, '2025-07-01', self.employee_emp, self.accrual_plan_monthly_start2)
+            allocation5.action_validate()
+
+            self._take_leave(self.employee_emp, self.leave_type_day, '2025-08-01', '2025-08-02', validate=True)
+            self._take_leave(self.employee_emp, self.leave_type_day, '2025-09-01', '2025-09-02', validate=True)
+            # self._take_leave(self.employee_emp, self.leave_type_day, '2026-02-27', '2026-03-01', validate=False) # 1d
+            # self._take_leave(self.employee_emp, self.leave_type_day, '2026-03-06', '2026-03-06', validate=False) # 1d
+            # self._take_leave(self.employee_emp, self.leave_type_day, '2026-05-15', '2026-05-15', validate=False) # 1d
+            # self._take_leave(self.employee_emp, self.leave_type_day, '2026-07-13', '2026-07-13', validate=False) # 1d
+            # self._take_leave(self.employee_emp, self.leave_type_day, '2026-08-10', '2026-08-23', validate=False) # 10d
+
+            allocation2 = self._create_test_allocation(self.leave_type_day, '2025-06-24', self.employee_emp, self.accrual_plan_monthly_end3)
+            allocation2.action_validate()
+            # allocation3 = self._create_test_allocation(self.leave_type_day, '2025-06-24', self.employee_emp, self.accrual_plan_monthly_end4)
+            # allocation3.action_validate()
+            # allocation4 = self._create_test_allocation(self.leave_type_day, '2025-06-24', self.employee_emp, self.accrual_plan_monthly_end5)
+            # allocation4.action_validate()
+
+            allocation6 = self._create_test_allocation(self.leave_type_day, '2025-07-01', self.employee_emp, self.accrual_plan_monthly_start3)
+            allocation6.action_validate()
+            # allocation7 = self._create_test_allocation(self.leave_type_day, '2025-07-01', self.employee_emp, self.accrual_plan_monthly_start4)
+            # allocation7.action_validate()
+            # allocation8 = self._create_test_allocation(self.leave_type_day, '2025-07-01', self.employee_emp, self.accrual_plan_monthly_start5)
+            # allocation8.action_validate()
+
+            # a = self.employee_emp.allocation_remaining_display
+            # print(a)
+
+        test_dates = [
+            '2025-08-01',
+            '2025-09-01',
+            # '2026-02-22',
+            # '2026-02-27',
+        ]
+        for test_date in test_dates:
+            with freeze_time(test_date):
+                self.env['hr.leave.allocation']._update_accrual()
+                a = self.employee_emp.allocation_remaining_display
+                print(a)
