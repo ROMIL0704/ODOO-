@@ -40,7 +40,7 @@ class BuckarooController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("buckaroo", data)
         if tx_sudo:
             self._verify_signature(raw_data, received_signature, tx_sudo)
-            tx_sudo._process("buckaroo", data)
+            tx_sudo._record(data)
         return request.redirect("/payment/status")
 
     @http.route(_webhook_url, type="http", auth="public", methods=["POST"], csrf=False)
@@ -60,7 +60,7 @@ class BuckarooController(http.Controller):
         if tx_sudo:
             # Check the integrity of the payment data
             self._verify_signature(raw_data, received_signature, tx_sudo)
-            tx_sudo._process("buckaroo", data)
+            tx_sudo._record(data)
         return ""
 
     @staticmethod

@@ -35,7 +35,7 @@ class NuveiController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("nuvei", tx_data)
         if tx_sudo:
             self._verify_signature(tx_sudo, data, error_access_token=error_access_token)
-            tx_sudo._process("nuvei", data)
+            tx_sudo._record(data)
         return request.redirect("/payment/status")
 
     @http.route(_webhook_url, type="http", auth="public", methods=["POST"], csrf=False)
@@ -52,7 +52,7 @@ class NuveiController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("nuvei", data)
         if tx_sudo:
             self._verify_signature(tx_sudo, data)
-            tx_sudo._process("nuvei", data)
+            tx_sudo._record(data)
 
         return "OK"  # Acknowledge the notification.
 

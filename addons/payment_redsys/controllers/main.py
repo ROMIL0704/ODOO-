@@ -30,7 +30,7 @@ class RedsysController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("redsys", data)
         if tx_sudo:
             self._verify_signature(encoded_data, tx_sudo)
-            tx_sudo._process("redsys", data)
+            tx_sudo._record(data)
         return request.redirect("/payment/status")
 
     @http.route(_webhook_url, type="http", auth="public", methods=["POST"], csrf=False)
@@ -46,7 +46,7 @@ class RedsysController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("redsys", data)
         if tx_sudo:
             self._verify_signature(encoded_data, tx_sudo)
-            tx_sudo._process("redsys", data)
+            tx_sudo._record(data)
         return ""
 
     @staticmethod

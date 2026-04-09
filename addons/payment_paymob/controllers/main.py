@@ -30,7 +30,7 @@ class PaymobController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("paymob", data)
         if tx_sudo:
             self._verify_signature(data, tx_sudo)
-            tx_sudo._process("paymob", data)
+            tx_sudo._record(data)
         return request.redirect("/payment/status")
 
     @http.route(_webhook_url, type="http", auth="public", methods=["POST"], csrf=False)
@@ -54,7 +54,7 @@ class PaymobController(http.Controller):
         )
         if tx_sudo:
             self._verify_signature(data, tx_sudo)
-            tx_sudo._process("paymob", normalized_data)
+            tx_sudo._record(normalized_data)
         return ""  # Acknowledge the notification
 
     @staticmethod

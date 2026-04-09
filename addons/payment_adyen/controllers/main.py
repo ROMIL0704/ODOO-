@@ -159,7 +159,7 @@ class AdyenController(http.Controller):
         response_content = provider_sudo._send_api_request(
             "POST", "/payments", json=data, idempotency_key=idempotency_key
         )
-        tx_sudo._process("adyen", dict(response_content, merchantReference=reference))
+        tx_sudo._record(dict(response_content, merchantReference=reference))
         return response_content
 
     @http.route("/payment/adyen/payments/details", type="jsonrpc", auth="public")
@@ -192,10 +192,8 @@ class AdyenController(http.Controller):
             "POST", "/payments/details", json=payment_details, idempotency_key=idempotency_key
         )
 
-        # Process the payment data request response.
-        request.env["payment.transaction"].sudo()._process(
-            "adyen", dict(response_content, merchantReference=reference)
-        )
+        # Process the payment details request response.
+        tx_sudo._record(dict(response_content, merchantReference=reference))
 
         return response_content
 
@@ -282,7 +280,7 @@ class AdyenController(http.Controller):
                     payment_data["resultCode"] = "Error"
                 else:
                     continue  # Don't handle unsupported event codes and failed events
-                tx_sudo._process("adyen", payment_data)
+                tx_sudo._record(payment_data)
         return request.make_json_response("[accepted]")  # Acknowledge the notification
 
     @staticmethod

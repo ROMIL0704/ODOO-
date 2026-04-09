@@ -275,7 +275,7 @@ class TestPaymentTransaction(PaymentCommon):
                 "odoo.addons.payment.models.payment_transaction.PaymentTransaction._apply_updates"
             ) as apply_updates_mock,
         ):
-            tx._process("test", {})
+            tx._process({})
         self.assertEqual(apply_updates_mock.call_count, 1)
 
     def test_processing_does_not_apply_updates_when_amount_data_is_invalid(self):
@@ -290,7 +290,7 @@ class TestPaymentTransaction(PaymentCommon):
                 "odoo.addons.payment.models.payment_transaction.PaymentTransaction._apply_updates"
             ) as apply_updates_mock,
         ):
-            tx._process("test", {})
+            tx._process({})
         self.assertEqual(tx.state, "error")
         self.assertEqual(apply_updates_mock.call_count, 0)
 
@@ -314,7 +314,7 @@ class TestPaymentTransaction(PaymentCommon):
                     return_value={"provider_ref": "test"},
                 ),
             ):
-                tx._process("test", {})
+                tx._process({})
             self.assertTrue(tx.token_id)
 
     def test_processing_only_tokenizes_when_requested(self):
@@ -330,7 +330,7 @@ class TestPaymentTransaction(PaymentCommon):
                 "odoo.addons.payment.models.payment_transaction.PaymentTransaction._tokenize"
             ) as tokenize_mock,
         ):
-            tx._process("test", {})
+            tx._process({})
         self.assertEqual(tokenize_mock.call_count, 0)
 
     @mute_logger("odoo.addons.payment.models.payment_transaction")

@@ -38,7 +38,7 @@ class APSController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("aps", data)
         if tx_sudo:
             self._verify_signature(data, tx_sudo)
-            tx_sudo._process("aps", data)
+            tx_sudo._record(data)
         return request.redirect("/payment/status")
 
     @http.route(_webhook_url, type="http", auth="public", methods=["POST"], csrf=False)
@@ -55,7 +55,7 @@ class APSController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("aps", data)
         if tx_sudo:
             self._verify_signature(data, tx_sudo)
-            tx_sudo._process("aps", data)
+            tx_sudo._record(data)
         return ""  # Acknowledge the notification.
 
     @staticmethod

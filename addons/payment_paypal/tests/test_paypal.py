@@ -36,7 +36,7 @@ class PaypalTest(PaypalCommon, PaymentHttpCommon):
         """Test the processing of a webhook notification."""
         tx = self._create_transaction("direct")
         normalized_data = PaypalController._normalize_paypal_data(self, self.completed_order)
-        self.env["payment.transaction"]._process("paypal", normalized_data)
+        tx._process(normalized_data)
         self.assertEqual(tx.state, "done")
         self.assertEqual(tx.provider_reference, normalized_data["id"])
 
@@ -47,7 +47,7 @@ class PaypalTest(PaypalCommon, PaymentHttpCommon):
 
         # Confirmed transaction
         tx = self._create_transaction("direct")
-        self.env["payment.transaction"]._process("paypal", normalized_data)
+        tx._process(normalized_data)
         self.assertEqual(tx.state, "done")
         self.assertEqual(tx.provider_reference, normalized_data["id"])
 
@@ -60,7 +60,7 @@ class PaypalTest(PaypalCommon, PaymentHttpCommon):
             "status": "PENDING",
             "pending_reason": "multi_currency",
         }
-        self.env["payment.transaction"]._process("paypal", payload)
+        tx._process(payload)
         self.assertEqual(tx.state, "pending")
         self.assertEqual(tx.state_message, payload["pending_reason"])
 
