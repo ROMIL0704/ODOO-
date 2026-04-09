@@ -7032,6 +7032,10 @@ class AccountMove(models.Model):
             return self.env.ref('account.mt_invoice_validated')
         return super()._track_subtype(init_values)
 
+    def _message_set_main_attachment_id(self, attachments, force=False, filter_xml=True):
+        valid_attachments = attachments.filtered('res_model')
+        return super()._message_set_main_attachment_id(valid_attachments, force=force, filter_xml=filter_xml)
+
     def _creation_message(self):
         # EXTENDS mail mail.thread
         if not self.is_invoice(include_receipts=True):
