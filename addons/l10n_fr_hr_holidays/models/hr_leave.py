@@ -76,10 +76,10 @@ class HrLeave(models.Model):
         # the employee calendar as otherwise days worked on by the company
         # calendar before the actual start of the leave would be taken into
         # account.
-        # TODO ZIRAH: Optimize this.
-        while not self.resource_calendar_id._works_on_date(date_start):
+        working_attendances = self.resource_calendar_id._get_working_attendances()
+        while not working_attendances._filter_by_date(date_start.date()):
             date_start += relativedelta(days=1)
-        while not self.resource_calendar_id._works_on_date(date_target + relativedelta(days=1)):
+        while not working_attendances._filter_by_date(date_target + relativedelta(days=1)):
             date_target += relativedelta(days=1)
 
         # Undo the last day increment

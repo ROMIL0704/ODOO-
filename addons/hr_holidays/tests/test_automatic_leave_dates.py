@@ -338,11 +338,41 @@ class TestAutomaticLeaveDates(TestHrHolidaysCommon):
             'hours_per_day': 6.28,
             'days_per_week': 7,
             'hours_per_week': 40,
-            # TODO ZIRAH: Make a recurrency
-            'attendance_ids': [(5, 0, 0),
-                               (0, 0, {'date': datetime(2019, 9, 2), 'hour_from': 10, 'hour_to': 12}),
-                               (0, 0, {'date': datetime(2019, 9, 9), 'hour_from': 8, 'hour_to': 12}),
-                               *[(0, 0, {'date': datetime(2019, 9, 2) + timedelta(days=day), 'hour_from': 8, 'hour_to': 16}) for day in set(range(14)) - {0, 7}]],
+            'attendance_ids': [
+                (5, 0, 0),
+                (0, 0, {
+                    'date': date(1, 1, 1),
+                    'hour_from': 8,
+                    'hour_to': 12,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }),
+                *[(0, 0, {
+                    'date': date(1, 1, 2) + timedelta(days=d),
+                    'hour_from': 8,
+                    'hour_to': 16,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }) for d in range(6)],
+                (0, 0, {
+                    'date': date(1, 1, 8),
+                    'hour_from': 10,
+                    'hour_to': 12,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }),
+                *[(0, 0, {
+                    'date': date(1, 1, 9) + timedelta(days=d),
+                    'hour_from': 8,
+                    'hour_to': 16,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }) for d in range(6)],
+            ],
         })
         employee = self.employee_emp
         employee.resource_calendar_id = calendar

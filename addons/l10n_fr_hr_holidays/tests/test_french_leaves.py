@@ -2,8 +2,10 @@
 
 import logging
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
+
+from dateutil.relativedelta import relativedelta
 
 from odoo.tests.common import TransactionCase, tagged
 
@@ -201,11 +203,24 @@ class TestFrenchLeaves(TransactionCase):
             'hours_per_day': 8,
             'days_per_week': 4,
             'hours_per_week': 32,
-            # TODO ZIRAH: Make a recurrency
             'attendance_ids': [
                 (5, 0, 0),
-                *[(0, 0, {'date': date(2021, 8, 30) + timedelta(days=n, weeks=2 * w), 'hour_from': 8, 'hour_to': 16}) for n in range(3) for w in range(2)],  # Week 1
-                *[(0, 0, {'date': date(2021, 9, 6) + timedelta(days=n, weeks=2 * w), 'hour_from': 8, 'hour_to': 16}) for n in range(5) for w in range(2)],  # Week 0
+                *[(0, 0, {
+                    'date': date(1, 1, 1) + relativedelta(days=n),
+                    'hour_from': 8,
+                    'hour_to': 16,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }) for n in range(5)],
+                *[(0, 0, {
+                    'date': date(1, 1, 8) + relativedelta(days=n),
+                    'hour_from': 8,
+                    'hour_to': 16,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }) for n in range(3)],
             ],
         })
         employee_calendar = self.env['resource.calendar'].create({
@@ -380,11 +395,16 @@ class TestFrenchLeaves(TransactionCase):
             'hours_per_day': 8,
             'days_per_week': 5,
             'hours_per_week': 32,
-            # TODO ZIRAH: Make a recurrency
             'attendance_ids': [
                 (5, 0, 0),
-                *[(0, 0, {'date': date(2024, 10, 7) + timedelta(days=n, weeks=2 * w), 'hour_from': 7, 'hour_to': 15}) for n in range(5) for w in range(2)],  # Week 1
-                *[(0, 0, {'date': date(2024, 10, 14) + timedelta(days=n), 'hour_from': 8, 'hour_to': 16}) for n in range(5)],  # Week 0
+                *[(0, 0, {
+                    'date': date(1, 1, 1) + relativedelta(days=n, weeks=w),
+                    'hour_from': 8 - w,
+                    'hour_to': 16 - w,
+                    'recurrency': True,
+                    'recurrency_interval': 2,
+                    'recurrency_type': 'weeks',
+                }) for n in range(5) for w in range(2)],
             ],
         })
         self.employee.resource_calendar_id = self.env['resource.calendar'].create({

@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import math
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from dateutil.relativedelta import relativedelta
 
@@ -112,7 +112,7 @@ class ResourceCalendarAttendance(models.Model):
     )
 
     def _format_attendance(self):
-        self.ensure_one
+        self.ensure_one()
         return {
             'ids': {self.id},
             'period': (self.recurrency_interval * 7 if self.recurrency_type == "weeks" else self.recurrency_interval) if self.recurrency else 0,
@@ -131,7 +131,6 @@ class ResourceCalendarAttendance(models.Model):
         number_of_attendances = len(attendances_not_duration_based)
         number_of_distincts_intervals = len(Intervals([(att.hour_from, att.hour_to, att) for att in attendances_not_duration_based], keep_distinct=True))
         if number_of_attendances != number_of_distincts_intervals:
-            print(self.calendar_id.name)
             raise UserError(self.env._("Overlap of attendances on %(date)s", date=formatted_date))
 
     def _check_types(self, formatted_date):
@@ -346,24 +345,26 @@ class ResourceCalendarAttendance(models.Model):
         self.ensure_one()
         return True
 
-    def _filter_by_date(self, date_obj: date):
+    def _filter_by_date(self, date):
         """
         Get the attendances for a specific date. For variable schedule, it will return the attendances with the same date or with a recurrency rule matching the date. For fixed schedule, it will return the attendances with the same day of week as the date.
 
-        :param date_obj: the date to get the attendances for (date object)
+        :param date
         """
-        date_string = fields.Date.to_string(date_obj)
+        if isinstance(date, datetime):
+            date = date.date()
+        date_string = fields.Date.to_string(date)
 
         def date_filter(a):
             if a.recurrency:
                 return a.recurrency_interval and (
-                    date_string not in a.recurrency_excluded_occurences['dates'] and a.date <= date_obj <= a.recurrency_until
+                    date_string not in a.recurrency_excluded_occurences['dates'] and a.date <= date <= a.recurrency_until
                     and (
-                        (a.recurrency_type == 'days' and not (date_obj - a.date).days % a.recurrency_interval)
-                        or (a.recurrency_type == 'weeks' and not (date_obj - a.date).days % 7 and not ((date_obj - a.date).days // 7) % a.recurrency_interval)
+                        (a.recurrency_type == 'days' and not (date - a.date).days % a.recurrency_interval)
+                        or (a.recurrency_type == 'weeks' and not (date - a.date).days % 7 and not ((date - a.date).days // 7) % a.recurrency_interval)
                     )
                 )
-            return a.date == date_obj if a.date else a.dayofweek == str(date_obj.weekday())
+            return a.date == date if a.date else a.dayofweek == str(date.weekday())
         return self.filtered(date_filter)
 
     def _filter_between_dates(self, date_from, date_to):
