@@ -2717,31 +2717,6 @@ export class PosStore extends WithLazyGetterTrap {
         return this.config.raw.trusted_config_ids.length > 0;
     }
 
-    handlePreparationHistory(srcLine, destLine, qty, prepOrder = null) {
-        const prepLines = srcLine.prep_line_ids;
-        let toTransfer = qty;
-        for (const prepLine of prepLines) {
-            const preparedQty = prepLine.quantity - prepLine.cancelled;
-            const transferredQty = Math.min(preparedQty, toTransfer);
-            if (transferredQty > 0) {
-                this.models["pos.prep.line"].create({
-                    prep_order_id: prepOrder ? prepOrder : prepLine.prep_order_id,
-                    pos_order_line_id: destLine,
-                    product_id: srcLine.getProduct().id,
-                    quantity: transferredQty,
-                    cancelled: 0,
-                    attribute_value_ids: srcLine.attribute_value_ids,
-                    parent_prep_line_id: prepLine.parent_prep_line_id || prepLine,
-                });
-                prepLine.quantity -= transferredQty;
-                toTransfer -= transferredQty;
-            }
-            if (toTransfer === 0) {
-                break;
-            }
-        }
-    }
-
     get isSelectedLineCombo() {
         return Boolean(this.selectedOrder?.getSelectedOrderline()?.isPartOfCombo());
     }
@@ -3006,6 +2981,35 @@ export class PosStore extends WithLazyGetterTrap {
         return matchingCombos;
     }
     async createComboFromLines(productTmpl, combinations) {
+        const handlePreparationHistory = (srcLine, destLine, qty) => {
+            const prepLines = srcLine.prep_line_ids;
+            let toTransfer = qty;
+
+            for (const prepLine of prepLines) {
+                const preparedQty = prepLine.quantity - prepLine.cancelled;
+                const transferredQty = Math.min(preparedQty, toTransfer);
+
+                if (transferredQty > 0) {
+                    this.models["pos.prep.line"].create({
+                        prep_order_id: prepLine.prep_order_id,
+                        pos_order_line_id: destLine,
+                        product_id: srcLine.getProduct().id,
+                        quantity: transferredQty,
+                        cancelled: 0,
+                        attribute_value_ids: srcLine.attribute_value_ids,
+                        parent_prep_line_id: prepLine.parent_prep_line_id || prepLine,
+                    });
+
+                    prepLine.quantity -= transferredQty;
+                    toTransfer -= transferredQty;
+                }
+
+                if (toTransfer === 0) {
+                    break;
+                }
+            }
+        };
+
         const concernedLinesQty = {};
         combinations.forEach((items) => {
             for (const combo of Object.values(items)) {
@@ -3064,16 +3068,12 @@ export class PosStore extends WithLazyGetterTrap {
                         continue;
                     }
                     if (link.qty >= concernedLinesQty[oldLine.uuid]) {
-                        this.handlePreparationHistory(
-                            oldLine,
-                            link,
-                            concernedLinesQty[oldLine.uuid]
-                        );
+                        handlePreparationHistory(oldLine, link, concernedLinesQty[oldLine.uuid]);
                         linkOldNewLines[link.uuid] += concernedLinesQty[oldLine.uuid];
                         concernedLinesQty[oldLine.uuid] = 0;
                         break;
                     } else {
-                        this.handlePreparationHistory(oldLine, link, link.qty);
+                        handlePreparationHistory(oldLine, link, link.qty);
                         linkOldNewLines[link.uuid] += link.qty;
                         concernedLinesQty[oldLine.uuid] -= link.qty;
                     }
