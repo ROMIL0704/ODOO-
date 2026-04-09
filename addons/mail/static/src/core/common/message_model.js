@@ -768,7 +768,7 @@ export class Message extends Record {
         await this.store.env.services.orm.silent.call("mail.message", "mark_as_unread", [
             [this.id],
         ]);
-        if (thread.model != "mail.box") {
+        if (thread.model != "mail.box" || thread.id === "bookmark") {
             this.store.env.services.notification.add(_t("Marked as unread"), { type: "info" });
         }
     }
