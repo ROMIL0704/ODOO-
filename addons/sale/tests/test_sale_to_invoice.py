@@ -1183,7 +1183,7 @@ class TestSaleToInvoice(TestSaleCommon):
             "name": "EUR",
             "currency_id": self.env.ref("base.EUR").id,
         })
-        so1 = self.sale_order.with_context(mail_notrack=True).copy()
+        so1 = self.sale_order.copy()
         so1.pricelist_id = eur_pricelist
         so2 = so1.copy()
         usd_pricelist = self.env["product.pricelist"].create({

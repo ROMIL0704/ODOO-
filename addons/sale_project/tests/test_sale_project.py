@@ -731,7 +731,7 @@ class TestSaleProject(TestSaleProjectCommon):
             - Done
             - Cancelled
         """
-        sale_order = self.env['sale.order'].with_context(mail_notrack=True, mail_create_nolog=True).create({
+        sale_order = self.env['sale.order'].create({
             'partner_id': self.partner.id,
         })
         product = self.env['product.product'].create({
