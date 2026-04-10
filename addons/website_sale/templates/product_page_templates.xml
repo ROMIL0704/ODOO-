@@ -22,7 +22,7 @@
         <t t-set="is_50_pc" t-value="website.product_page_image_width == '50_pc'"/>
 
         <t t-call="website.layout" additional_title="product.name">
-            <div id="wrap" class="o_wsale_product_page">
+            <div id="wrap" t-attf-class="o_wsale_product_page {{website._get_product_page_border_color() == 'default' and 'o_wsale_border_default' or' o_wsale_custom_border o_wsale_product_border_' + website._get_product_page_border_color()}}">
                 <div class="oe_structure oe_empty oe_structure_not_nearest" id="oe_structure_website_sale_product_1" data-editor-message.translate="DROP BUILDING BLOCKS HERE TO MAKE THEM AVAILABLE ACROSS ALL PRODUCTS"/>
                 <section id="product_detail"
                          t-attf-class="oe_website_sale mt-1 mt-lg-2 mb-5 #{'discount'
@@ -823,7 +823,7 @@
         inherit_id="website_sale.product"
         name="Image Zoom On Click"
     >
-        <xpath expr='//div[hasclass("o_wsale_product_page")]' position='attributes'>
+        <xpath expr='//div[contains(@t-attf-class, "o_wsale_product_page")]' position='attributes'>
             <attribute name="data-ecom-zoom-click">1</attribute>
             <attribute name="t-att-data-image-ratio">website.product_page_image_ratio</attribute>
             <attribute name="t-att-data-image-ratio-mobile">website.product_page_image_ratio_mobile</attribute>
@@ -1359,7 +1359,7 @@
         <xpath expr="//div[@id='product_full_description']" position="after">
             <t t-set="attrib_categories" t-value="product.valid_product_template_attribute_line_ids._prepare_categories_for_display()"/>
             <t t-if="attrib_categories">
-                <section class="pt32 pb32" id="product_full_spec">
+                <section class="pt32 pb32 border-top" id="product_full_spec">
                     <div class="container">
                         <div class="d-flex justify-content-between align-items-center mb-4">
                             <h2 class="m-0 h3">Specifications</h2>
