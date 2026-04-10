@@ -231,6 +231,12 @@ class PaymentCommon(BaseCommon):
         except Exception:  # noqa: BLE001
             pass  # Any exception whose class is not monitored is caught and ignored.
 
+    def _process_payment_data(self):
+        """Run the processing cron to immediately process any new payment data record."""
+        IrCron = self.registry["ir.cron"]
+        with patch.object(IrCron, "_commit_progress"), patch.object(IrCron, "_rollback_progress"):
+            self.env["payment.data"]._cron_process()
+
     def _skip_if_account_payment_is_not_installed(self):
         """Skip current test if `account_payment` module is not installed."""
         if not self.account_payment_installed:

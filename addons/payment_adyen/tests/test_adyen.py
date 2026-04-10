@@ -549,7 +549,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
         self.assertEqual(
             response, "[accepted]", msg="The webhook should always respond '[accepted]'"
         )
-        self.env["payment.data"]._cron_process()  # Process the payment data sent to the webhook
+        self._process_payment_data()  # Process the payment data sent to the webhook
 
     @mute_logger("odoo.addons.payment_adyen.controllers.main")
     def test_webhook_notification_triggers_signature_check(self):
