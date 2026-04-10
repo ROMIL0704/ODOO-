@@ -111,8 +111,6 @@ export class ResourceCalendarAttendanceCalendarModel extends CalendarModel {
      */
     async multiCreateRecords(multiCreateData, dates) {
         const records = [];
-        const timeRange = multiCreateData.timeRange;
-
         const [section] = this.filterSections;
         for (const date of dates) {
             await multiCreateData.record.update({ [this.meta.fieldMapping.date_start]: date }, { save: false })

@@ -17,7 +17,7 @@ test(`switch calendar_type of a used calendar`, async () => {
     });
     const calendar_type_radio = findComponent(
         view,
-        (c) => c instanceof ScheduleTypeConfirmRadioField
+        (c) => c instanceof CalendarTypeConfirmRadioField
     );
     await click("input[data-value='fixed']");
     await animationFrame();
