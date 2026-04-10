@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sale.SaleTemplateKanbanView.Buttons" t-inherit="account.FileuploadKanbanView.Buttons" t-inherit-mode="primary">
+        <button class="btn btn-primary o-kanban-button-new" position="replace">
+            <SaleTemplateDropdown t-if="!this.env.inDialog and this.canCreate and !this.props.context.sale_template_disable_custom_new_button"
+                newButtonClasses="'btn btn-primary o-kanban-button-new'"
+                context="this.props.context"
+                record="this.model.root"
+                saveRecord="this.model.root and this.model.root.save and this.model.root.save.bind(this.model.root)"
+            />
+        </button>
+    </t>
+</templates>

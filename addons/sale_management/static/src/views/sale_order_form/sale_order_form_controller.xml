@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sale.SaleOrderFormView.Buttons" t-inherit="web.FormView.Buttons" t-inherit-mode="primary">
+        <button class="btn btn-outline-primary o_form_button_create" position="replace">
+            <t t-if="this.canCreate and !this.props.context.sale_template_disable_custom_new_button">
+                <SaleTemplateDropdown
+                    newButtonClasses="'btn btn-outline-primary o_form_button_create'"
+                    context="this.props.context"
+                    record="this.model.root"
+                />
+            </t>
+            <button t-else="" type="button" class="btn btn-outline-primary o_form_button_create" data-hotkey="c" t-on-click.stop="this.create" t-att-data-available-offline="this.isNewButtonAvailableOffline">
+                New
+            </button>
+        </button>
+    </t>
+</templates>
