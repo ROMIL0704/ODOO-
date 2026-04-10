@@ -44,7 +44,7 @@
                                 </div>
                         </button>
                     </div>
-                    <group col="2" class="align-items-end">
+                    <group name="resource_header" col="2" class="align-items-end">
                         <group>
                             <field nolabel="True" class="h1" name="name"/>
                         </group>

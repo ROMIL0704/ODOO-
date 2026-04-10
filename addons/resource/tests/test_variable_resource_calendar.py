@@ -377,4 +377,3 @@ class TestVariableResourceCalendar(TransactionCase):
             'date': date(2025, 1, 5),
             'recurrency_until': date(2025, 1, 5),
         })
-

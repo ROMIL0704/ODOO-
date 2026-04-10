@@ -229,7 +229,7 @@ class TestCheckCollisionStress(TransactionCase):
             'date': date(2025, 3, 1) + timedelta(days=i),
         } for i in range(100)]
 
-        # ~0.030s — 127 tree nodes × 100 ad-hoc dates scanned
+        # ~0.030s — 127 tree nodes * 100 ad-hoc dates scanned
         with self.assertQueryCount(default=2):
             self.env['resource.calendar.attendance'].create(vals)
 

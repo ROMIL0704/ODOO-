@@ -1,12 +1,7 @@
 import { addFieldDependencies } from "@web/model/relational_model/utils";
 import { MultiSelectionButtons } from "@web/views/view_components/multi_selection_buttons";
-import { ResourceMultiCreatePopover } from "@resource/views/view_components/resource_multi_create_popover";
 
 export class ResourceMultiSelectionButtons extends MultiSelectionButtons {
-    static components = {
-        ...MultiSelectionButtons.components,
-        Popover: ResourceMultiCreatePopover,
-    };
 
     async loadMultiCreateView() {
         await super.loadMultiCreateView();
