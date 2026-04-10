@@ -20,6 +20,7 @@ class L10n_LatamCheck(models.Model):
     payment_id = fields.Many2one(
         'account.payment',
         required=True,
+        index=True,
         ondelete='cascade',
     )
     operation_ids = fields.Many2many(
@@ -40,7 +41,7 @@ class L10n_LatamCheck(models.Model):
     )
     payment_date = fields.Date(readonly=False, required=True)
     amount = fields.Monetary()
-    outstanding_line_id = fields.Many2one('account.move.line', readonly=True, check_company=True)
+    outstanding_line_id = fields.Many2one('account.move.line', readonly=True, check_company=True, index='btree_not_null')
     issue_state = fields.Selection(
         selection=[('handed', 'Handed'), ('debited', 'Debited'), ('voided', 'Voided')],
         compute='_compute_issue_state',
@@ -55,6 +56,7 @@ class L10n_LatamCheck(models.Model):
     payment_method_line_id = fields.Many2one(
         related='payment_id.payment_method_line_id',
         store=True,
+        index='btree_not_null',
     )
     bank_account_id = fields.Many2one('res.partner.bank', compute='_compute_bank_account_id', store=True, readonly=False)
 

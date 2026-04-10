@@ -66,6 +66,7 @@ BTREE_INDEX_IGNORE_MODELS = OrderedSet([  # model._name
     'ir.sequence',
     'ir.sequence.date_range',
     'l10n.be.hr.payroll.export.partena',
+    'l10n_ar.partner.tax',
     'l10n_be.273s',
     'l10n_be.274_xx',
     'l10n_be.281_10',
@@ -88,6 +89,7 @@ BTREE_INDEX_IGNORE_MODELS = OrderedSet([  # model._name
     'planning.slot.template',
     'platform.order.entity',
     'platform.order.provider',
+    'pos.config',
     'pos.payment.method',
     'pos.preset',
     'pos.printer',
@@ -115,6 +117,7 @@ BTREE_INDEX_IGNORE_FIELDS = {
     'mail.message.res_id': 'mail_message_model_res_id_idx',  # usually accessed with `model` in the domain
     'mail.presence.guest_id': 'mail_presence_guest_unique',
     'mail.presence.user_id': 'mail_presence_user_unique',
+    'res.users.company_id': None,  # Often the majority of users will be in the same company -> low selectivity on a large table, don't index.
     'spreadsheet.revision.res_id': 'spreadsheet_revision_res_model_res_id_idx',  # usually accessed with `res_model` in the domain
 }
 
