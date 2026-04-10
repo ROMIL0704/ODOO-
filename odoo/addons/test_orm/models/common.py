@@ -85,3 +85,27 @@ class TestOrmMixedComputes(models.Model):
     def _compute_without_dependency(self):
         for record in self:
             record.compute_without_dependency = fields.Datetime.now()
+
+
+class TestOrmPartner(models.Model):
+    _name = 'test_orm.partner'
+    _description = 'Test ORM Partner'
+
+    name = fields.Char()
+    active = fields.Boolean(default=True)
+    email = fields.Char()
+    phone = fields.Char()
+    function = fields.Char()
+    website = fields.Char()
+    parent_id = fields.Many2one('test_orm.partner')
+    child_ids = fields.One2many('test_orm.partner', 'parent_id')
+    country_id = fields.Many2one('test_orm.country')
+
+
+class TestOrmCountry(models.Model):
+    _name = 'test_orm.country'
+    _description = 'Test ORM Country'
+
+    name = fields.Char()
+    code = fields.Char()
+    phone_code = fields.Integer()
