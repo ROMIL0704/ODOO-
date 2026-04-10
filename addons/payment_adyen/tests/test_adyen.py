@@ -560,7 +560,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
             patch(
                 "odoo.addons.payment_adyen.controllers.main.AdyenController._verify_signature"
             ) as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"),
+            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_json_request(url, data=self.webhook_notification_batch_data)
             self.assertEqual(signature_check_mock.call_count, 1)

@@ -22,11 +22,11 @@ class TestProcessingFlows(NuveiCommon):
         with (
             patch("odoo.addons.payment_nuvei.controllers.main.NuveiController._verify_signature"),
             patch(
-                "odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"
-            ) as process_mock,
+                "odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"
+            ) as record_mock,
         ):
             self._make_http_get_request(url, params=self.payment_data)
-            self.assertEqual(process_mock.call_count, 1)
+            self.assertEqual(record_mock.call_count, 1)
 
     @mute_logger("odoo.addons.payment_nuvei.controllers.main")
     def test_webhook_notification_triggers_processing(self):
@@ -37,11 +37,11 @@ class TestProcessingFlows(NuveiCommon):
         with (
             patch("odoo.addons.payment_nuvei.controllers.main.NuveiController._verify_signature"),
             patch(
-                "odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"
-            ) as process_mock,
+                "odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"
+            ) as record_mock,
         ):
             self._make_http_post_request(url, data=self.payment_data)
-            self.assertEqual(process_mock.call_count, 1)
+            self.assertEqual(record_mock.call_count, 1)
 
     @mute_logger("odoo.addons.payment_nuvei.controllers.main")
     def test_redirect_notification_triggers_signature_check(self):
@@ -52,7 +52,7 @@ class TestProcessingFlows(NuveiCommon):
             patch(
                 "odoo.addons.payment_nuvei.controllers.main.NuveiController._verify_signature"
             ) as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"),
+            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_get_request(url, params=self.payment_data)
             self.assertEqual(signature_check_mock.call_count, 1)
@@ -66,7 +66,7 @@ class TestProcessingFlows(NuveiCommon):
             patch(
                 "odoo.addons.payment_nuvei.controllers.main.NuveiController._verify_signature"
             ) as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"),
+            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_post_request(url, data=self.payment_data)
             self.assertEqual(signature_check_mock.call_count, 1)

@@ -88,7 +88,7 @@ class BuckarooTest(BuckarooCommon, PaymentHttpCommon):
             patch(
                 "odoo.addons.payment_buckaroo.controllers.main.BuckarooController._verify_signature"
             ) as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"),
+            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_post_request(url, data=self.async_payment_data)
             self.assertEqual(signature_check_mock.call_count, 1)
