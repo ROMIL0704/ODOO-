@@ -161,7 +161,7 @@ class StripeTest(StripeCommon, PaymentHttpCommon):
             patch(
                 "odoo.addons.payment_stripe.controllers.main.StripeController._verify_signature"
             ) as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"),
+            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_json_request(url, data=self.payment_data)
             self.assertEqual(signature_check_mock.call_count, 1)

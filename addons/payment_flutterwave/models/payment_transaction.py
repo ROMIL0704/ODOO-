@@ -130,7 +130,7 @@ class PaymentTransaction(models.Model):
         except ValidationError as error:
             self._set_error(str(error))
         else:
-            self._process("flutterwave", response_content)
+            self._record(response_content)
 
     @api.model
     def _extract_reference(self, provider_code, payment_data):

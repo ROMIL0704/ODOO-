@@ -336,7 +336,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
         tx = self._create_transaction("token", token_id=self._create_token().id)
         with patch(
             "odoo.addons.payment.models.payment_provider.PaymentProvider._send_api_request",
-            return_value=dict(),
+            return_value={"dummy": "dummy"},
         ) as mock_make_request:
             tx._send_payment_request()
         application_info = mock_make_request.call_args.kwargs["json"].get("applicationInfo")
@@ -549,6 +549,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
         self.assertEqual(
             response, "[accepted]", msg="The webhook should always respond '[accepted]'"
         )
+        self._process_payment_data()  # Process the payment data sent to the webhook
 
     @mute_logger("odoo.addons.payment_adyen.controllers.main")
     def test_webhook_notification_triggers_signature_check(self):
@@ -559,7 +560,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
             patch(
                 "odoo.addons.payment_adyen.controllers.main.AdyenController._verify_signature"
             ) as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._process"),
+            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_json_request(url, data=self.webhook_notification_batch_data)
             self.assertEqual(signature_check_mock.call_count, 1)

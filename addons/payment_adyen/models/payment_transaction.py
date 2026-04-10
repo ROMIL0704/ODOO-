@@ -102,7 +102,7 @@ class PaymentTransaction(models.Model):
                 self, scope="payment_request_token"
             ),
         )
-        self._process("adyen", response_content)
+        self._record(response_content)
 
     def _send_capture_request(self):
         """Override of `payment` to send a capture request to Adyen."""

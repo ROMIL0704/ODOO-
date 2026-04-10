@@ -45,7 +45,7 @@ class RazorpayController(http.Controller):
                 ._search_by_reference("razorpay", {"description": reference})
             )  # Use the same key as for webhook notifications' data.
             self._verify_signature(data, data.get("razorpay_signature"), tx_sudo)
-            tx_sudo._process("razorpay", data)
+            tx_sudo._record(data)
         else:  # The customer cancelled the payment or the payment failed.
             pass  # Don't try to process this case because the payment id was not provided.
 
@@ -78,7 +78,7 @@ class RazorpayController(http.Controller):
                 self._verify_signature(
                     request.httprequest.data, received_signature, tx_sudo, is_redirect=False
                 )
-                tx_sudo._process("razorpay", entity_data)
+                tx_sudo._record(entity_data)
 
         return request.make_json_response("")
 

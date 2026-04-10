@@ -1,65 +1,70 @@
-import { ConnectionLostError, rpc, RPCError } from '@web/core/network/rpc';
-import { registry } from '@web/core/registry';
-import { Interaction } from '@web/public/interaction';
+import { rpc } from "@web/core/network/rpc";
+import { registry } from "@web/core/registry";
+import { Interaction } from "@web/public/interaction";
 
 export class PaymentPostProcessing extends Interaction {
-    static selector = 'div[name="o_payment_status"]';
-
-    setup() {
-        this.timeout = 0;
-        this.pollCount = 0;
-    }
+    static selector = "div[name='o_payment_status']";
 
     start() {
-        this.poll();
-    }
+        // Create a bus listener to trigger post processing
+        this.notificationType = "payment.notify_transaction_processed";
+        this.notificationChannel = this.el.dataset.notificationChannel;
+        this.busService = this.services.bus_service;
+        this.busService.addChannel(this.notificationChannel);
+        this.triggerPostProcessingBind = this.triggerPostProcessing.bind(this);
+        this.busService.subscribe(this.notificationType, this.triggerPostProcessingBind);
 
-    poll() {
-        this.updateTimeout();
-        this.waitForTimeout(async () => {
-            try {
-                // Fetch the post-processing values from the server.
-                const postProcessingValues = await this.waitFor(
-                    rpc('/payment/status/poll', { csrf_token: odoo.csrf_token })
-                );
+        // TODO ANV: temp location for this initial processing call
+        rpc("/payment/process");
 
-                // Redirect the user to the landing route if the transaction reached a final state.
-                const { provider_code, state, landing_route } = postProcessingValues;
-                if (PaymentPostProcessing.getFinalStates(provider_code).has(state)) {
+        // Call the postprocessing rpc in case the notification was received before creating the
+        // channel.
+        rpc("/payment/post_process", { csrf_token: odoo.csrf_token })
+            .then((postProcessingData) => {
+                const { state, landing_route } = postProcessingData;
+                const finalStates = new Set(['authorized', 'done', 'cancel', 'error']);
+                if (finalStates.has(state))
                     window.location = landing_route;
-                } else {
-                    this.poll();
-                }
-            } catch (error) {
-                const isRetryError = error instanceof RPCError && error.data.message === 'retry';
-                const isConnectionLostError = error instanceof ConnectionLostError;
-                if (isRetryError || isConnectionLostError) {
-                    this.poll();
-                }
-                if (!isRetryError) {
+            }).catch((error) => {
+                // If error is a ValidationError, it is most likely a concurrency error because
+                // we call the same rpc that trigger post processing twice in a row, the
+                // ValidationError is ignored and we throw the other errors otherwise.
+                if (error.exceptionName !== "odoo.exceptions.ValidationError") {
                     throw error;
                 }
+            });
+
+        // Redirect automatically after 5 seconds
+        this.redirectTimeout = this.waitForTimeout(() => {
+            const landingRoute = this.el.dataset.landingRoute;
+            if (landingRoute) {
+                window.location = landingRoute;
             }
-        }, this.timeout);
+        }, 5000);
+
+        // Make sure bus listener is disposed properly when interaction is destroyed
+        this.registerCleanup(() => {
+            this.busService.unsubscribe(this.notificationType, this.triggerPostProcessingBind);
+            this.busService.deleteChannel(this.notificationChannel);
+        });
     }
 
-    static getFinalStates(providerCode) {
-        return new Set(['authorized', 'done', 'cancel', 'error']);
-    }
-
-    updateTimeout() {
-        if (this.pollCount >= 1 && this.pollCount < 10) {
-            this.timeout = 3000;
-        }
-        if (this.pollCount >= 10 && this.pollCount < 20) {
-            this.timeout = 10000;
-        } else if (this.pollCount >= 20) {
-            this.timeout = 30000;
-        }
-        this.pollCount++;
+    triggerPostProcessing() {
+        clearTimeout(this.redirectTimeout);
+        rpc("/payment/post_process", { csrf_token: odoo.csrf_token })
+            .then((postProcessingData) => {
+                window.location = postProcessingData.landing_route;
+            }).catch((error) => {
+                // If error is a ValidationError, it is most likely a concurrency error because
+                // we call the same rpc that trigger post processing twice in a row, the
+                // ValidationError is ignored and we throw the other errors otherwise.
+                if (error.exceptionName !== "odoo.exceptions.ValidationError") {
+                    throw error;
+                }
+            });
     }
 }
 
 registry
-    .category('public.interactions')
-    .add('payment.payment_post_processing', PaymentPostProcessing);
+    .category("public.interactions")
+    .add("payment.payment_post_processing", PaymentPostProcessing);

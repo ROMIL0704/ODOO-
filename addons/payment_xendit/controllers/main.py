@@ -43,7 +43,7 @@ class XenditController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("xendit", data)
         if tx_sudo:
             self._verify_notification_token(received_token, tx_sudo)
-            tx_sudo._process("xendit", data)
+            tx_sudo._record(data)
 
         return request.make_json_response(["accepted"], status=200)
 

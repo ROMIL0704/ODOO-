@@ -39,7 +39,7 @@ class AsiaPayController(http.Controller):
         tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("asiapay", data)
         if tx_sudo:
             self._verify_signature(data, tx_sudo)
-            tx_sudo._process("asiapay", data)
+            tx_sudo._record(data)
         return "OK"  # Acknowledge the notification.
 
     @staticmethod

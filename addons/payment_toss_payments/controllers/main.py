@@ -38,7 +38,7 @@ class TossPaymentsController(http.Controller):
             except ValidationError as e:
                 tx_sudo._set_error(str(e))
             else:
-                tx_sudo._process("toss_payments", payment_data)
+                tx_sudo._record(payment_data)
 
         return request.redirect("/payment/status")
 
@@ -93,7 +93,7 @@ class TossPaymentsController(http.Controller):
             )
             if tx_sudo:
                 self._verify_signature(payment_data, tx_sudo)
-                tx_sudo._process("toss_payments", payment_data)
+                tx_sudo._record(payment_data)
         return request.make_json_response("")
 
     @staticmethod
