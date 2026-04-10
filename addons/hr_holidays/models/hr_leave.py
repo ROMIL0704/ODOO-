@@ -136,7 +136,7 @@ class HrLeave(models.Model):
     work_entry_type_id = fields.Many2one(
         "hr.work.entry.type", compute='_compute_work_entry_type_id',
         store=True, string="Time Off Type",
-        required=True, readonly=False,
+        required=True, index=True, readonly=False,
         domain="""[
             '|',
                 ('requires_allocation', '=', False),
