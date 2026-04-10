@@ -319,3 +319,64 @@ class TestIndex(TransactionCase):
                 "- if not sure -> 'btree_not_null':\n%s" % "\n".join(field_lines)
             )
             self.fail(msg)
+
+    def test_enforce_index_on_transitive_dependencies(self):
+        """
+        Ensure btree indexes are enforced on many2one fields used as
+        intermediate (transitive) path segments in @api.depends declarations
+        for compute stored fields.
+
+        E.g., @api.depends('corecord_id.another_corecord_id.name') means both
+        'corecord_id' and 'another_corecord_id' are traversed transitively
+        and should be indexed.
+
+        A direct dependency like @api.depends('corecord_id') is not a concern.
+        """
+        fields_to_index: dict[str, set[str]] = defaultdict(set)
+
+        for model_name in self.env.registry:
+            model = self.env[model_name]
+            for field in model._fields.values():
+                if not (field.compute and field.store):
+                    continue
+
+                # Linted in `test_enforce_index_on_related_field_path`
+                if field.related:
+                    continue
+
+                dep_paths = self.env.registry.field_depends.get(field, ())
+                for dep_path in dep_paths:
+                    segments = dep_path.split('.')[:-1]
+                    if len(segments) < 1:
+                        continue
+
+                    current_model_name = model_name
+                    for segment_name in segments:
+                        current_model = self.env[current_model_name]
+                        segment_field = current_model._fields[segment_name].base_field
+                        if (
+                            segment_field.type == 'many2one'
+                            and not segment_field.inverse  # `inverse` is used instead of a `search`
+                            and not self.should_ignore(segment_field)
+                        ):
+                            fields_to_index[str(segment_field)].add(
+                                f"{field} (via @api.depends('{dep_path}'))"
+                            )
+
+                        current_model_name = segment_field.comodel_name
+                        if not current_model_name:
+                            break
+
+        if fields_to_index:
+            field_lines = [
+                f'{segment} (used by: {", ".join(sorted(sources))})'
+                for segment, sources in sorted(fields_to_index.items())
+            ]
+            msg = (
+                "The following fields should be indexed with a btree index,\n"
+                "as they are used as transitive path segments in @api.depends:\n"
+                "- if the field is sparse -> 'btree_not_null'\n"
+                "- if the field is Required or low fraction of False/NULL values -> True or 'btree'\n"
+                "- if not sure -> 'btree_not_null':\n%s" % "\n".join(field_lines)
+            )
+            self.fail(msg)
