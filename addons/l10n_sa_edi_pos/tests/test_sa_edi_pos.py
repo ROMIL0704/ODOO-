@@ -137,6 +137,7 @@ class TestUi(TestGenericSAEdi):
         )
 
         self.make_payment(order, self.customer_account_payment_method, 23)
+        order.generate_order_invoice()
         current_session.action_pos_session_closing_control()
         self.assertEqual(self.partner_a.invoices_amount_due, 23)
 
