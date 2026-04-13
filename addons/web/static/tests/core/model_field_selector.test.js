@@ -401,7 +401,7 @@ test("can follow relations", async () => {
             readonly: false,
             path: "",
             resModel: "partner",
-            followRelations: true, // default
+            followRelation: true, // default
             update(path) {
                 expect(path).toBe("product_id");
             },
@@ -436,7 +436,7 @@ test("cannot follow relations", async () => {
             readonly: false,
             path: "",
             resModel: "partner",
-            followRelations: false,
+            followRelation: false,
             update(path) {
                 expect(path).toBe("product_id");
             },
@@ -997,8 +997,7 @@ test("Fields can be selected but not followable", async () => {
 
     await mountWithCleanup(ModelFieldSelector, {
         props: {
-            followRelations: true,
-            canFollowRelation: ({ fieldDef }) => (fieldDef.type === "one2many" ? false : null),
+            followRelation: ({ fieldDef }) => (fieldDef.type === "one2many" ? false : null),
             readonly: false,
             path: "",
             resModel: "cat",
