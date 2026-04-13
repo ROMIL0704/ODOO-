@@ -314,6 +314,7 @@ class StockMove(models.Model):
         procurements = []
         old_qties = old_qties or {}
         to_assign = self.env['stock.move']
+        mts_else_mto_moves = {}
         self._adjust_procure_method()
         for move in self:
             if move.product_uom.compare(move.product_uom_qty - old_qties.get(move.id, 0), 0) < 0\
@@ -336,9 +337,25 @@ class StockMove(models.Model):
                     move.product_id, procurement_qty, move.product_uom,
                     move.location_id, move.reference, move.origin, move.company_id, values))
 
+                if move.rule_id.procure_method == 'mts_else_mto':
+                    # Track mts_else_mto moves with their current quantity to adjust procurement qty after stock assignment
+                    mts_else_mto_moves[move] = move.quantity
+
         to_assign._action_assign()
-        if procurements:
-            self.env['stock.rule'].run(procurements)
+
+        final_procurements = []
+        for proc in procurements:
+            move = next((m for m in mts_else_mto_moves if m.product_id == proc.product_id), None)
+            if move:
+                newly_assigned = move.quantity - mts_else_mto_moves[move]
+                uncovered_qty = proc.product_qty - newly_assigned
+                if move.product_uom.compare(uncovered_qty, 0) > 0:
+                    final_procurements.append(proc._replace(product_qty=uncovered_qty))
+            else:
+                final_procurements.append(proc)
+
+        if final_procurements:
+            self.env['stock.rule'].run(final_procurements)
 
     def _action_assign(self, force_qty=False):
         res = super(StockMove, self)._action_assign(force_qty=force_qty)
