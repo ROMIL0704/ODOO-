@@ -29,10 +29,12 @@ export class MultiCreatePopover extends Component {
             timeRange: this.props.timeRange && { ...this.props.timeRange },
         };
         this.multiCreateArchInfo = this.props.multiCreateArchInfo;
+        const hooks = this.props.multiCreateRecordProps.hooks;
         this.multiCreateRecordProps = {
             ...this.props.multiCreateRecordProps,
             hooks: {
                 onRootLoaded: (record) => {
+                    hooks?.onRootLoaded(record);
                     this.multiCreateData.record = record;
                 },
             },
