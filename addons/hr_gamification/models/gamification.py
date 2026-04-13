@@ -3,6 +3,7 @@
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
+from odoo.fields import Domain
 
 
 class GamificationBadgeUser(models.Model):
@@ -10,6 +11,7 @@ class GamificationBadgeUser(models.Model):
     _inherit = 'gamification.badge.user'
 
     employee_id = fields.Many2one('hr.employee', string='Employee', index=True)
+    user_is_hr_user = fields.Boolean(compute='_compute_user_is_hr_user', search='_search_user_is_hr_user')
     has_edit_delete_access = fields.Boolean(compute="_compute_has_edit_delete_access")
 
     @api.constrains('employee_id')
@@ -19,6 +21,16 @@ class GamificationBadgeUser(models.Model):
                 with_context(allowed_company_ids=badge_user.user_id.company_ids.ids).employee_ids:
                 raise ValidationError(_('The selected employee does not correspond to the selected user.'))
 
+    @api.depends_context('uid')
+    def _compute_user_is_hr_user(self):
+        self.user_is_hr_user = self.env.user.has_group('hr.group_hr_user')
+
+    def _search_user_is_hr_user(self, operator, value):
+        if operator != 'in':
+            return NotImplemented
+        return Domain(self.env.user.has_group('hr.group_hr_user'))
+
+    @api.depends_context('uid')
     def _compute_has_edit_delete_access(self):
         is_hr_user = self.env.user.has_group('hr.group_hr_user')
         for badge_user in self:
