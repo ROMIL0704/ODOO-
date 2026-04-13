@@ -34,7 +34,7 @@ export class MultiCreatePopover extends Component {
             ...this.props.multiCreateRecordProps,
             hooks: {
                 onRootLoaded: (record) => {
-                    hooks.onRootLoaded(record);
+                    hooks?.onRootLoaded(record);
                     this.multiCreateData.record = record;
                 },
             },

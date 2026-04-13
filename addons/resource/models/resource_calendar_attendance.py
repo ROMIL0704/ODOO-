@@ -122,20 +122,21 @@ class ResourceCalendarAttendance(models.Model):
             'max_id': self.id,
         }
 
-    def _check_duration(self, formatted_date):
+    def _check_duration(self, date):
         if sum(self.mapped('duration_hours')) > 24:
-            raise UserError(self.env._("Total duration of attendances cannot exceed 24 hours on %(date)s", date=formatted_date))
+            raise UserError(self.env._("Total duration of attendances cannot exceed 24 hours on %(date)s", date=format_date(self.env, date)))
 
-    def _check_overlap(self, formatted_date):
+    def _check_overlap(self, date):
         attendances_not_duration_based = self.filtered(lambda a: not a.duration_based)
         number_of_attendances = len(attendances_not_duration_based)
         number_of_distincts_intervals = len(Intervals([(att.hour_from, att.hour_to, att) for att in attendances_not_duration_based], keep_distinct=True))
         if number_of_attendances != number_of_distincts_intervals:
-            raise UserError(self.env._("Overlap of attendances on %(date)s", date=formatted_date))
+            raise UserError(self.env._("Overlap of attendances on %(date)s", date=format_date(self.env, date)))
 
-    def _check_types(self, formatted_date):
+    def _check_types(self, date):
         if len(set(self.mapped('duration_based'))) > 1:
-            raise UserError(self.env._("You can't have duration based and time based attendances on the same day (on %(date)s)", date=formatted_date))
+            raise UserError(self.env._("You can't have duration based and time based attendances on the same day (on %(date)s)",
+                                       date=format_date(self.env, date)))
 
     def _check_attendance(self, date):
         self._check_duration(date)
@@ -198,7 +199,7 @@ class ResourceCalendarAttendance(models.Model):
                         # If new added reccurency is in the ids of this new recurrency, we check contraints
                         if not ids_to_check.isdisjoint(new_ids):
                             attendances = self.browse(new_ids)
-                            attendances._check_attendance(format_date(self.env, new_date))
+                            attendances._check_attendance(new_date)
                         next_level_recurrent_attendance_nodes.append({
                             'ids': new_ids,
                             'period': new_period,
@@ -220,7 +221,7 @@ class ResourceCalendarAttendance(models.Model):
                             ids_in_conflict.update(node['ids'])
                 if ids_in_conflict or attendances:
                     attendances_to_validate = attendances | self.browse(ids_in_conflict)
-                    attendances_to_validate._check_attendance(format_date(self.env, attendance_date))
+                    attendances_to_validate._check_attendance(attendance_date)
 
     def _check_attendances_fixed(self):
         domain = Domain.AND([
