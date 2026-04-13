@@ -162,6 +162,21 @@ class PaymentCommon(BaseCommon):
         }
         return self.env["payment.transaction"].sudo(sudo).create(dict(default_values, **values))
 
+    def _update_transaction(self, transaction, **values):
+        """Update a transaction while bypassing the write guard.
+
+        Use this method to condition a transaction before testing business logic, where the write
+        guard is only relevant for the business logic but not for the test setup. It must not be
+        used as a mock for business logic that must be safeguarded against concurrent writes.
+
+        :param recordset transaction: The transaction to update
+        :param dict values: The values to update the transaction with
+        :return: The updated transaction with the original context
+        :rtype: payment.transaction
+        """
+        transaction.with_context(payment_trusted_write=True).write(values)
+        return transaction
+
     def _create_token(self, sudo=True, **values):
         default_values = {
             "provider_id": self.provider.id,
