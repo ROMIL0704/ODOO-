@@ -279,6 +279,16 @@ class PaymentTransaction(models.Model):
         """
         return dict()
 
+    def write(self, vals):
+        if not self.env.context.get("payment_trusted_write"):
+            _logger.warning(
+                "Payment transactions should not be updated directly. Either use _record() to queue"
+                " payment data for processing, or pass payment_trusted_write=True to the context "
+                " after ensuring that the update cannot conflict with another request.",
+                stack_info=True,
+            )
+        return super().write(vals)
+
     # === ACTION METHODS === #
 
     def action_view_refunds(self):
