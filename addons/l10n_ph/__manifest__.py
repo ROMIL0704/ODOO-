@@ -5,7 +5,7 @@
     'countries': ['ph'],
     'summary': "This is the module to manage the accounting chart for The Philippines.",
     'category': 'Accounting/Localizations/Account Charts',
-    'version': '1.1',
+    'version': '1.2',
     'author': 'Odoo PS',
     'website': 'https://www.odoo.com/documentation/master/applications/finance/fiscal_localizations/philippines.html',
     'depends': [
