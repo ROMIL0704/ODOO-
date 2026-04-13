@@ -193,7 +193,7 @@ class _Relational(Field[BaseModel]):
             assert isinstance(value, Domain)
             if operator == 'any' and records.env.context.get('filter_function_reset_sudo'):
                 corecords = corecords.sudo(False)._filtered_access('read')
-            corecords = corecords.filtered_domain(value)
+            corecords = corecords.with_context(search_from_field=self).filtered_domain(value)
         elif operator == 'in' and isinstance(value, COLLECTION_TYPES):
             value = set(value)
             if False in value:
@@ -874,7 +874,7 @@ class _RelationalMulti(_Relational):
                 # ('id', 'any!', Query), so we can just use the query
                 query = domain.value
             else:
-                comodel = comodel.with_context(**self.context)
+                comodel = comodel.with_context(**dict(self.context, search_from_field=self))
                 query = comodel._search(domain, bypass_access=bypass_access)
             assert isinstance(query, Query)
             return query
