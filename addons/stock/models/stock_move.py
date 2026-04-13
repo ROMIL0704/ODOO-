@@ -904,6 +904,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             'context': dict(
                 self.env.context,
                 allow_parent_move_picked_reset=True,
+                default_picked=self.picked,
             ),
         }
 

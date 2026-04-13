@@ -3,6 +3,7 @@
 
 
 from odoo import _, api, models
+from odoo.tools.misc import clean_context
 
 
 class StockMoveLine(models.Model):
@@ -34,5 +35,5 @@ class StockMoveLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         res = super().create(vals_list)
-        res.move_id.filtered(lambda m: m.is_subcontract)._sync_subcontracting_productions()
+        res.move_id.filtered(lambda m: m.is_subcontract).with_context(clean_context(self.env.context))._sync_subcontracting_productions()
         return res
