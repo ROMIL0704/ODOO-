@@ -5,6 +5,10 @@ export class ResourceCalendar extends models.ServerModel {
 
     _records = [{ id: 1, name: "Variable", calendar_type: "variable" }];
 
+    get_attendances() {
+        return [];
+    }
+
     _views = {
         form: `
             <form class="o_resource_form">
