@@ -109,14 +109,20 @@ FIX_WRONG_CODES_MAPPING = {
 class AccountEdiCommon(models.AbstractModel):
     _inherit = "account.edi.common"
 
-    def _get_tax_unece_codes(self, customer, supplier, tax):
+    def _get_tax_unece_codes(self, customer, supplier, tax, invoice=None):
         if tax.ubl_cii_tax_category_code:
             reason_code = tax.ubl_cii_tax_exemption_reason_code
             reason_code = FIX_WRONG_CODES_MAPPING.get(reason_code, reason_code)
-            tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code, _("Exempt from tax") if tax._requires_exemption_reason() else None)
+
+            cocontractant_note = self._get_belgian_cocontractant_note(customer, supplier, invoice)
+            if cocontractant_note:
+                tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code)
+                tax_exemption_reason = f"{tax_exemption_reason} - {cocontractant_note}" if tax_exemption_reason else cocontractant_note
+            else:
+                tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code, _("Exempt from tax") if tax._requires_exemption_reason() else None)
             return {
                 'tax_category_code': tax.ubl_cii_tax_category_code,
                 'tax_exemption_reason_code': reason_code,
                 'tax_exemption_reason': tax_exemption_reason,
             }
-        return super()._get_tax_unece_codes(customer, supplier, tax)
+        return super()._get_tax_unece_codes(customer, supplier, tax, invoice)

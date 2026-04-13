@@ -73,7 +73,7 @@ class AccountEdiXmlUBLPINTMY(models.AbstractModel):
 
         return tax_scheme_vals_list
 
-    def _get_tax_unece_codes(self, customer, supplier, tax):
+    def _get_tax_unece_codes(self, customer, supplier, tax, invoice=None):
         """
         In malaysia, only the following codes can be used: T, E, O
         https://docs.peppol.eu/poac/my/pint-my/bis/#_tax_category_code
