@@ -9,6 +9,11 @@ import {
     unfoldOptionsGroup,
 } from "@website/js/tours/tour_utils";
 
+/** Matches `updateInvisibleEls` in edit mode when not in mobile preview. */
+const INVISIBLE_SELECTOR_DESKTOP = ".o_snippet_invisible, .o_snippet_desktop_invisible";
+const INVISIBLE_ROOT_NAMES_UNDER_TEST = ["Popup", "Banner", "Text - Image"];
+const INVISIBLE_ROOT_NAMES_UNDER_TEST_SET = new Set(INVISIBLE_ROOT_NAMES_UNDER_TEST);
+
 const snippets = [
     {
         id: "s_text_image",
@@ -54,41 +59,69 @@ function checkEyesIconAfterSave(footerIsHidden = true) {
     return eyeIconChecks;
 }
 
-function checkInvisiblePanelOrder(expectedNames) {
-    const firstExpected = expectedNames[0];
+/**
+ * Root invisible elements in document order, same filtering as `InvisibleElementsPanel`.
+ * Scoped to `#wrapwrap` like `updateInvisibleEls` (`editor.editable`).
+ * @param {Document} doc
+ * @returns {string[]}
+ */
+function getRootInvisibleElementNamesDesktop(doc) {
+    const editable = doc.querySelector("#wrapwrap");
+    if (!editable) {
+        return [];
+    }
+    const invisibleEls = [...editable.querySelectorAll(INVISIBLE_SELECTOR_DESKTOP)];
+    return invisibleEls
+        .filter((el) => !el.parentElement?.closest(INVISIBLE_SELECTOR_DESKTOP))
+        .map((el) => el.dataset.name)
+        .filter((name) => INVISIBLE_ROOT_NAMES_UNDER_TEST_SET.has(name));
+}
+
+/**
+ * Asserts the three invisible snippet roots covered by this tour keep the same
+ * top-level order in the page DOM and in the Invisible Elements panel.
+ */
+function checkInvisiblePanelOrderMatchesWebsite() {
     return {
-        content: "Check the order in the Invisible Elements panel",
-        trigger: `.o_we_invisible_el_panel .o_we_invisible_entry:contains("${firstExpected}")`,
+        content:
+            "Invisible Elements panel order should match top-level invisible order in the page (desktop)",
+        trigger: ".o_we_invisible_el_panel .o_we_invisible_entry:contains('Popup')",
         run: () => {
-            const directPanelEntries = [
-                ...document.querySelectorAll(
-                    ".o_we_invisible_el_panel > .o_we_invisible_entry .o_title"
-                ),
-            ].map((entry) => entry.textContent.trim());
-
-            let lastIndex = -1;
-            const missing = [];
-
-            for (const expectedName of expectedNames) {
-                const index = directPanelEntries.indexOf(expectedName);
-                if (index < 0) {
-                    missing.push(expectedName);
-                    continue;
-                }
-                if (index <= lastIndex) {
-                    console.error(
-                        `error Unexpected Invisible Elements order. Expected: ${expectedNames.join(
-                            " < "
-                        )}`
-                    );
-                    return;
-                }
-                lastIndex = index;
+            const iframe = document.querySelector(".o_website_preview iframe");
+            const doc = iframe?.contentDocument;
+            if (!doc) {
+                console.error("error Website preview iframe document not found");
+                return;
             }
-
-            if (missing.length) {
+            const panelTitles = [
+                ...document.querySelectorAll(
+                    ".o_we_invisible_el_panel > .o_we_invisible_entry > .o_title"
+                ),
+            ]
+                .map((el) => el.textContent.trim())
+                .filter((name) => INVISIBLE_ROOT_NAMES_UNDER_TEST_SET.has(name));
+            const domRootNames = getRootInvisibleElementNamesDesktop(doc);
+            if (panelTitles.length !== INVISIBLE_ROOT_NAMES_UNDER_TEST.length) {
                 console.error(
-                    `error Missing entries in Invisible Elements panel: ${missing.join(", ")}`
+                    `error Expected panel to list all of [${INVISIBLE_ROOT_NAMES_UNDER_TEST.join(
+                        ", "
+                    )}]; got [${panelTitles.join(", ")}]`
+                );
+                return;
+            }
+            if (domRootNames.length !== INVISIBLE_ROOT_NAMES_UNDER_TEST.length) {
+                console.error(
+                    `error Expected DOM roots to include all of [${INVISIBLE_ROOT_NAMES_UNDER_TEST.join(
+                        ", "
+                    )}]; got [${domRootNames.join(", ")}]`
+                );
+                return;
+            }
+            if (panelTitles.join("\0") !== domRootNames.join("\0")) {
+                console.error(
+                    `error Invisible panel order does not match website DOM order for [${INVISIBLE_ROOT_NAMES_UNDER_TEST.join(
+                        ", "
+                    )}]. Panel: [${panelTitles.join(", ")}] vs DOM: [${domRootNames.join(", ")}]`
                 );
             }
         },
@@ -227,9 +260,7 @@ registerWebsitePreviewTour(
             run: "click",
         },
         ...checkEyesIconAfterSave(),
-        // Popups are relocated to the beginning of the page savable, so they
-        // appear before other snippets in the panel.
-        checkInvisiblePanelOrder(["Popup", "Banner", "Text - Image"]),
+        checkInvisiblePanelOrderMatchesWebsite(),
         {
             content: "Toggle the visibility of the Footer",
             trigger: ".o_we_invisible_el_panel .o_we_invisible_entry:contains('Footer')",
@@ -247,7 +278,7 @@ registerWebsitePreviewTour(
             run: "drag_and_drop :iframe #wrapwrap footer",
         },
         ...checkEyesIconAfterSave(false),
-        checkInvisiblePanelOrder(["Popup", "Text - Image", "Banner"]),
+        checkInvisiblePanelOrderMatchesWebsite(),
     ]
 );
 
