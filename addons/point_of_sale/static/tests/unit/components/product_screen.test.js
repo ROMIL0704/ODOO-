@@ -41,3 +41,15 @@ test("fastValidate", async () => {
     expect(order.state).toBe("paid");
     expect(order.amount_paid).toBe(3.45);
 });
+
+test("multiplePrinter using mock records", async () => {
+    const store = await setupPosEnv();
+    const printer = store.ticketPrinter;
+
+    localStorage.setItem(printer.printerStorageKey, "3");
+    const defaultPrinter1 = await printer.selectPrinter();
+    expect(defaultPrinter1.id).toBe(3);
+    localStorage.setItem(printer.printerStorageKey, "4");
+    const defaultPrinter2 = await printer.selectPrinter();
+    expect(defaultPrinter2.id).toBe(4);
+});
