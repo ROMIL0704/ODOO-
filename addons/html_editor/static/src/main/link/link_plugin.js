@@ -1026,7 +1026,11 @@ export class LinkPlugin extends Plugin {
         if (startContainer.nodeType !== Node.TEXT_NODE || startContainer.textContent != "\uFEFF") {
             return;
         }
-        if (!startContainer.previousSibling?.matches("a.btn")) {
+        const previousSibling = startContainer.previousSibling;
+        if (previousSibling?.nodeType !== Node.ELEMENT_NODE) {
+            return;
+        }
+        if (!previousSibling.matches("a.btn")) {
             return;
         }
         // Move before inner FEFF of the button.
