@@ -33,7 +33,7 @@ export class AlertIconAction extends BuilderAction {
         if (!iconEl) {
             return;
         }
-        return iconEl.dataset.icon.includes(className);
+        return iconEl.dataset?.icon?.includes(className);
     }
 }
 registry.category("builder-plugins").add(AlertOptionPlugin.id, AlertOptionPlugin);
