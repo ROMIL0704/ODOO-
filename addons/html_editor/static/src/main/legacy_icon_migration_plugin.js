@@ -1,8 +1,7 @@
-import { Plugin } from "@html_editor/plugin";
-import { registry } from "@web/core/registry";
+import { Plugin } from "../plugin";
 
 // Modifier suffixes that map directly from fa-X → oi-X
-const MODIFIER_SUFFIXES = new Set([
+export const MODIFIER_SUFFIXES = new Set([
     "fw", "lg", "spin", "pulse",
     "1x", "2x", "3x", "4x", "5x", "6x", "7x", "8x", "9x", "10x",
 ]);
@@ -11,7 +10,7 @@ const MODIFIER_SUFFIXES = new Set([
  * Static mapping derived from icons.scss.
  * Format: { "fa-suffix": "data-icon-value" }
  */
-const FA_TO_DATA_ICON_MAP = {
+export const FA_TO_DATA_ICON_MAP = {
     // Brand Icons (require oi_ prefix)
     "500px": "oi_500px",
     "adn": "oi_adn",
@@ -379,7 +378,8 @@ export class LegacyIconMigrationPlugin extends Plugin {
 
     /**
      * Runs at editor initialisation, before the user can interact and before
-     * dirty-tracking is active (no history).
+     * dirty-tracking is active (save_plugin.canObserve is still false), so
+     * these DOM mutations are invisible to the history / dirty system.
      */
     setup() {
         for (const icon of this.editable.querySelectorAll(".fa")) {
@@ -388,42 +388,38 @@ export class LegacyIconMigrationPlugin extends Plugin {
     }
 
     /**
-     * Migrates a single icon element.
+     * Migrates a single icon element:
+     * - Adds the `oi` class.
+     * - Sets `data-icon` from the FA→oi mapping if not already set.
+     * - Replaces FA modifier classes (fa-2x, fa-fw, …) with oi equivalents.
+     * - Removes all remaining `fa` and `fa-*` classes.
+     *
+     * @param {HTMLElement} icon
      */
     _migrateElement(icon) {
-        // 1. Identify icon name and find mapping
         let dataIcon = null;
+        const classesToRemove = [];
+
         for (const cls of icon.classList) {
-            if (cls.startsWith("fa-")) {
+            if (cls === "fa") {
+                classesToRemove.push(cls);
+            } else if (cls.startsWith("fa-")) {
                 const suffix = cls.slice(3);
-                // Ensure we don't treat modifiers (like fa-2x) as icon names
-                if (!MODIFIER_SUFFIXES.has(suffix)) {
+
+                if (MODIFIER_SUFFIXES.has(suffix)) {
+                    icon.classList.add(`oi-${suffix}`);
+                } else if (!dataIcon) {
                     dataIcon = FA_TO_DATA_ICON_MAP[suffix];
-                    if (dataIcon) break;
                 }
+                classesToRemove.push(cls);
             }
         }
 
-        // 2. If mapped, set data-icon and change base class to oi
         if (dataIcon) {
             icon.dataset.icon = dataIcon;
             icon.classList.add("oi");
         }
 
-        // 3. Clean up and migrate modifiers
-        const classes = [...icon.classList];
-        for (const cls of classes) {
-            if (cls === "fa") {
-                icon.classList.remove("fa");
-            } else if (cls.startsWith("fa-")) {
-                const suffix = cls.slice(3);
-                if (MODIFIER_SUFFIXES.has(suffix)) {
-                    icon.classList.add(`oi-${suffix}`);
-                }
-                icon.classList.remove(cls);
-            }
-        }
+        icon.classList.remove(...classesToRemove);
     }
 }
-
-registry.category("builder-plugins").add(LegacyIconMigrationPlugin.id, LegacyIconMigrationPlugin);
