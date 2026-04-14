@@ -559,8 +559,9 @@ export const accountTaxHelpers = {
             );
 
         const results = {};
+        debugger;
 
-        if (extra_tax_data && extra_tax_data.computation_key) {
+        if (extra_tax_data && extra_tax_data.computation_key && !base_line.record?.is_downpayment) {
             results.computation_key = extra_tax_data.computation_key;
         }
 
@@ -633,6 +634,7 @@ export const accountTaxHelpers = {
      * PLZ KEEP BOTH METHODS CONSISTENT WITH EACH OTHERS.
      */
     prepare_base_line_for_taxes_computation(record, kwargs = {}) {
+        debugger;
         const load = (field, fallback) =>
             this.get_base_line_field_value_from_record(record, field, kwargs, fallback);
         const currency =
@@ -1954,6 +1956,7 @@ export const accountTaxHelpers = {
         base_lines,
         { grouping_function = null, aggregate_function = null, computation_key = null } = {}
     ) {
+        debugger;
         const base_line_map = {};
         for (const base_line of base_lines) {
             const price_unit_after_discount =
@@ -2547,6 +2550,7 @@ export const accountTaxHelpers = {
         amount,
         { computation_key = "down_payment", grouping_function = null } = {}
     ) {
+        debugger;
         const base_lines_for_dp = this.prepare_base_lines_for_down_payment(base_lines, company);
         const new_base_lines = this.reduce_base_lines_to_target_amount(
             base_lines_for_dp,
