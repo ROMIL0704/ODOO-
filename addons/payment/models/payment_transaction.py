@@ -283,7 +283,7 @@ class PaymentTransaction(models.Model):
         if not self.env.context.get("payment_trusted_write"):
             _logger.warning(
                 "Payment transactions should not be updated directly. Either use _record() to queue"
-                " payment data for processing, or pass payment_trusted_write=True to the context "
+                " payment data for processing, or pass payment_trusted_write=True to the context"
                 " after ensuring that the update cannot conflict with another request.",
                 stack_info=True,
             )
@@ -433,12 +433,15 @@ class PaymentTransaction(models.Model):
         }
 
     def action_post_process(self):
-        """Trigger the post-processing of the transactions.
+        """Run the post-processing of the transactions.
 
         :return: A client action to soft-reload the view.
         :rtype: dict
         """
-        self._post_process()
+        self.with_context(
+            # Post-processing is idempotent and can be rolled back in case of failure
+            payment_trusted_write=True
+        )._post_process()
         return {"type": "ir.actions.client", "tag": "soft_reload"}
 
     # === LIFECYCLE METHODS - INITIALIZATION === #
@@ -648,7 +651,9 @@ class PaymentTransaction(models.Model):
         try:
             self._send_payment_request()
         except ValidationError as e:
-            self._set_error(str(e))
+            self.with_context(
+                payment_trusted_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(e))
 
     def _send_payment_request(self):
         """Request the provider handling the transaction to send a token payment request.
@@ -682,7 +687,9 @@ class PaymentTransaction(models.Model):
         try:
             capture_tx._send_capture_request()
         except ValidationError as e:
-            capture_tx._set_error(str(e))
+            capture_tx.with_context(
+                payment_trusted_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(e))
         return capture_tx
 
     def _send_capture_request(self):
@@ -714,7 +721,9 @@ class PaymentTransaction(models.Model):
         try:
             void_tx._send_void_request()
         except ValidationError as e:
-            void_tx._set_error(str(e))
+            void_tx.with_context(
+                payment_trusted_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(e))
         return void_tx
 
     def _send_void_request(self):
@@ -746,7 +755,9 @@ class PaymentTransaction(models.Model):
         try:
             refund_tx._send_refund_request()
         except ValidationError as e:
-            refund_tx._set_error(str(e))
+            refund_tx.with_context(
+                payment_trusted_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(e))
         return refund_tx
 
     def _send_refund_request(self):
@@ -1198,7 +1209,10 @@ class PaymentTransaction(models.Model):
             ])
         for tx in txs_to_post_process:
             try:
-                tx._post_process()
+                tx.with_context(
+                    # Post-processing is idempotent and can be rolled back in case of failure
+                    payment_trusted_write=True
+                )._post_process()
                 self.env.cr.commit()
             except psycopg2.OperationalError:
                 self.env.cr.rollback()  # Rollback and try later.

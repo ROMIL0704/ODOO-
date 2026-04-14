@@ -87,7 +87,10 @@ class PaymentPostProcessing(http.Controller):
         # document.
         if not monitored_tx.is_post_processed:
             try:
-                monitored_tx._post_process()
+                monitored_tx.with_context(
+                    # Post-processing is idempotent and can be rolled back in case of failure
+                    payment_trusted_write=True
+                )._post_process()
             except Exception as e:
                 _logger.exception(
                     "Encountered an error while post-processing transaction with id %s:\n%s",

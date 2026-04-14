@@ -35,12 +35,12 @@ export class PaymentPostProcessing extends Interaction {
             });
 
         // Redirect automatically after 5 seconds
-        this.redirectTimeout = this.waitForTimeout(() => {
-            const landingRoute = this.el.dataset.landingRoute;
-            if (landingRoute) {
-                window.location = landingRoute;
-            }
-        }, 5000);
+        // this.redirectTimeout = this.waitForTimeout(() => {
+        //     const landingRoute = this.el.dataset.landingRoute;
+        //     if (landingRoute) {
+        //         window.location = landingRoute;
+        //     }
+        // }, 5000);  // TODO ANV uncomment
 
         // Make sure bus listener is disposed properly when interaction is destroyed
         this.registerCleanup(() => {
