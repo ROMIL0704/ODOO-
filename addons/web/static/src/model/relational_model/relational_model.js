@@ -221,6 +221,7 @@ export class RelationalModel extends Model {
             }
             throw e;
         }
+        this._cacheMany2X(config, data);
         this.couldNotLoadRootOffline = false;
         this.root = this._createRoot(config, data);
         resolve({ root: this.root, loadId: config.loadId });
@@ -263,6 +264,36 @@ export class RelationalModel extends Model {
         const proms = [];
         this.bus.trigger("NEED_LOCAL_CHANGES", { proms });
         await Promise.all([...proms, this.mutex.getUnlockedDef()]);
+    }
+
+    /**
+     * Cache the many2X records in the root
+     *
+     * @param {RelationalModelConfig} config
+     * @param {Object} data
+     */
+    _cacheMany2X(config, data) {
+        let records = [];
+        if (config.isMonoRecord) {
+            records = [data];
+        } else if (config.groupBy.length) {
+            records = data.groups.flatMap((group) => group.records).filter(Boolean);
+        } else {
+            records = data.records;
+        }
+        for (const record of records) {
+            for (const [fieldName, value] of Object.entries(record)) {
+                if (value && value.id && value.display_name) {
+                    const field = config.fields[fieldName];
+                    if (field.type === "many2one" || field.type === "many2many") {
+                        this.offline.cacheMany2XSearch(
+                            field.relation,
+                            Array.isArray(value) ? value : [value]
+                        );
+                    }
+                }
+            }
+        }
     }
 
     /**
