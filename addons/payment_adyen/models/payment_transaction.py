@@ -118,15 +118,15 @@ class PaymentTransaction(models.Model):
             "amount": {"value": converted_amount, "currency": self.currency_id.name},
             "reference": self.reference,
         }
-
         response_content = self._send_api_request(
             "POST", "/payments/{}/captures", json=data, endpoint_param=self.provider_reference
         )
+        self._record(response_content)
 
-        # Process the capture request response.
+        # Notify the user that the deferred request has been sent and the response will come later
         status = response_content.get("status")
-        formatted_amount = format_amount(self.env, self.amount, self.currency_id)
         if status == "received":
+            formatted_amount = format_amount(self.env, self.amount, self.currency_id)
             self._log_message_on_linked_documents(
                 _(
                     "The capture request of %(amount)s for transaction %(ref)s has been sent.",
@@ -135,15 +135,12 @@ class PaymentTransaction(models.Model):
                 )
             )
 
-        # The PSP reference associated with this capture request is different from the PSP
-        # reference associated with the original payment request.
-        self.provider_reference = response_content.get("pspReference")
-
     def _send_void_request(self):
         """Override of `payment` to send a void request to Adyen."""
         if self.provider_code != "adyen":
             return super()._send_void_request()
 
+        # Send the void request to Adyen
         data = {
             "merchantAccount": self.provider_id.adyen_merchant_account,
             "reference": self.reference,
@@ -151,8 +148,11 @@ class PaymentTransaction(models.Model):
         response_content = self._send_api_request(
             "POST", "/payments/{}/cancels", json=data, endpoint_param=self.provider_reference
         )
+        # Insert missing amount data to the request response to succeed the amount validation check
+        response_content["amount"] = {"currency": self.currency_id.name, "value": self.amount}
+        self._record(response_content)
 
-        # Process the void request response.
+        # Notify the user that the deferred request has been sent and the response will come later
         status = response_content.get("status")
         if status == "received":
             self._log_message_on_linked_documents(
@@ -161,10 +161,6 @@ class PaymentTransaction(models.Model):
                     reference=self.reference,
                 )
             )
-
-        # The PSP reference associated with this void request is different from the PSP
-        # reference associated with the original payment request.
-        self.provider_reference = response_content.get("pspReference")
 
     def _send_refund_request(self):
         """Override of `payment` to send a refund request to Adyen."""
@@ -188,14 +184,7 @@ class PaymentTransaction(models.Model):
             json=data,
             endpoint_param=self.source_transaction_id.provider_reference,
         )
-
-        # Process the refund request response.
-        psp_reference = response_content.get("pspReference")
-        status = response_content.get("status")
-        if psp_reference and status == "received":
-            # The PSP reference associated with this /refunds request is different from the psp
-            # reference associated with the original payment request.
-            self.provider_reference = psp_reference
+        self._record(response_content)
 
     # === BUSINESS METHODS - PROCESSING === #
 
@@ -340,7 +329,8 @@ class PaymentTransaction(models.Model):
     def _apply_updates(self, payment_data):
         """Override of payment to update the transaction based on the payment data."""
         if self.provider_code != "adyen":
-            return super()._apply_updates(payment_data)
+            super()._apply_updates(payment_data)
+            return
 
         # Extract or assume the event code. If none is provided, the feedback data originate from a
         # direct payment request whose feedback data share the same payload as an 'AUTHORISATION'
@@ -353,27 +343,31 @@ class PaymentTransaction(models.Model):
             self.provider_reference = payment_data.get("pspReference")
 
         # Update the payment method.
-        payment_method_data = payment_data.get("paymentMethod", "")
+        payment_method_data = payment_data.get("paymentMethod")
         if isinstance(payment_method_data, dict):  # Not from webhook: the data contain the PM code.
             payment_method_type = payment_method_data["type"]
             if payment_method_type == "scheme":  # card
                 payment_method_code = payment_method_data["brand"]
             else:
                 payment_method_code = payment_method_type
-        else:  # Sent from the webhook: the PM code is directly received as a string.
+        elif isinstance(payment_method_data, str):  # Sent from the webhook
             payment_method_code = payment_method_data
+        else:  # No payment method code available when processing a capture, void, or refund
+            payment_method_code = None
 
-        payment_method = self.env["payment.method"]._get_from_code(
-            payment_method_code, mapping=const.PAYMENT_METHODS_MAPPING
-        )
-        self.payment_method_id = payment_method or self.payment_method_id
+        if payment_method_code:
+            payment_method = self.env["payment.method"]._get_from_code(
+                payment_method_code, mapping=const.PAYMENT_METHODS_MAPPING
+            )
+            self.payment_method_id = payment_method or self.payment_method_id
 
         # Update the payment state.
         payment_state = payment_data.get("resultCode")
         refusal_reason = payment_data.get("refusalReason") or payment_data.get("reason")
-        if not payment_state:
-            self._set_error(_("Received data with missing payment state."))
-        elif payment_state in const.RESULT_CODES_MAPPING["pending"]:
+        if not payment_state:  # No state available when processing a capture, void, or refund
+            return
+
+        if payment_state in const.RESULT_CODES_MAPPING["pending"]:
             self._set_pending()
         elif payment_state in const.RESULT_CODES_MAPPING["done"]:
             if not self.provider_id.capture_manually:
