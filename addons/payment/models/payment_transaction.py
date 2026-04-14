@@ -432,6 +432,10 @@ class PaymentTransaction(models.Model):
             },
         }
 
+    def action_process(self):
+        """Run the processing of the transactions."""
+        self.env["ir.cron"]._run_payment_processing()
+
     def action_post_process(self):
         """Run the post-processing of the transactions.
 

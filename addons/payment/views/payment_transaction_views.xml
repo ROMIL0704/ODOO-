@@ -11,6 +11,14 @@
                     <button type="object" name="action_void" invisible="state != 'authorized'" string="Void Transaction"
                             confirm="Are you sure you want to void the authorized transaction? This action can't be undone."/>
                     <button
+                        string="Process"
+                        help="Process pending payment data for this transaction."
+                        type="object"
+                        name="action_process"
+                        invisible="not payment_data_ids"
+                        groups="base.group_no_one"
+                    />
+                    <button
                         string="Post-process"
                         help="Run the post-processing step for this transaction."
                         type="object"

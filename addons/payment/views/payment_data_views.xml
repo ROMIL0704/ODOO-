@@ -22,7 +22,6 @@
                 <sheet>
                     <div class="oe_title">
                         <h1>
-                            <label string="Identifier" for="id"/>
                             <field name="id"/>
                         </h1>
                     </div>
