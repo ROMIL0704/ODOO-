@@ -115,13 +115,6 @@ class ResourceCalendar(models.Model):
                     (0, 0, leave._copy_leave_vals()) for leave in calendar.company_id.resource_calendar_id.global_leave_ids],
             })
 
-    # TODO ZIRAH Or else we can do:
-    # * If no recurrencies to forever:
-    #     len([1 for atts in self._get_attendances_by_day(min(date), max(until)).values() if atts])
-    #      - Could have perf issues if someone decides to stop all recurrencies starting from date(1, 1, 1) which would mean computing ~750.000 days of attendances.
-    # * If any recurrencies to forever:
-    #     We search the cicle of recurrency and compute the days per week inside that cycle.
-    #      - Can be confusing for a user when they create a single recurrency for every week and see days per week = 1
     @api.depends('attendance_ids.dayofweek', 'calendar_type')
     def _compute_days_per_week(self):
         for calendar in self.filtered(lambda c: c.calendar_type == 'fixed'):

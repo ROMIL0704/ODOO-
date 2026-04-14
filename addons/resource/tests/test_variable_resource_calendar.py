@@ -327,8 +327,8 @@ class TestVariableResourceCalendar(TransactionCase):
             'date': date_to_exclude,
         }])
         recurrency.exclude_occurence('2025-01-01')
-        result = self.variable_calendar._get_attendances_by_date(date_to_exclude, date_to_exclude)
-        self.assertEqual(result[date_to_exclude], self.env['resource.calendar.attendance'])
+        result = self.variable_calendar.attendance_ids._filter_by_date(date_to_exclude)
+        self.assertEqual(len(result), 0)
 
     def test_exclusion_allows_new_adhoc_on_excluded_date(self):
         """Excluding an occurrence should allow a new adhoc attendance to overlap that date without raising"""

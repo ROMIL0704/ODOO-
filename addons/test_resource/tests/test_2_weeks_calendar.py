@@ -2,7 +2,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import tagged, TransactionCase
 
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
@@ -21,18 +21,18 @@ class Test2WeeksCalendar(TransactionCase):
                     0, 0, {
                         "hour_from": att[0],
                         "hour_to": att[1],
-                        "date": datetime(1, 1, att[2] + (7 * att[3]) + 1),
+                        "date": datetime(1, 1, att[2] + (7 * int(att[3])) + 1),
                         "recurrency": True,
                         "recurrency_type": 'weeks',
                         "recurrency_interval": 2,
                     },
                 ) for att in [
-                    (8, 16, 0, 0),
-                    (9, 17, 1, 0),
-                    (8, 16, 0, 1),
-                    (7, 15, 2, 1),
-                    (8, 16, 3, 1),
-                    (10, 16, 4, 1),
+                    (8, 16, 0, "0"),
+                    (9, 17, 1, "0"),
+                    (8, 16, 0, "1"),
+                    (7, 15, 2, "1"),
+                    (8, 16, 3, "1"),
+                    (10, 16, 4, "1"),
                 ]],
             },
         ])
@@ -51,12 +51,12 @@ class Test2WeeksCalendar(TransactionCase):
                         "recurrency_interval": 2,
                     },
                 ) for att in [
-                    (8, 0, 0),
-                    (8, 1, 0),
-                    (8, 0, 1),
-                    (8, 2, 1),
-                    (8, 3, 1),
-                    (6, 4, 1),
+                    (8, 0, "0"),
+                    (8, 1, "0"),
+                    (8, 0, "1"),
+                    (8, 2, "1"),
+                    (8, 3, "1"),
+                    (6, 4, "1"),
                 ]],
             },
         ])

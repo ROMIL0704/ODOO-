@@ -87,7 +87,7 @@ class ResourceCalendarAttendance(models.Model):
     # Variable
     date = fields.Date()
     recurrency = fields.Boolean()
-    recurrency_excluded_occurences = fields.Json(default={'dates': []}, required=True)
+    recurrency_excluded_occurences = fields.Json()
     recurrency_type = fields.Selection([
         ('days', 'Days'),
         ('weeks', 'Weeks'),
@@ -117,7 +117,7 @@ class ResourceCalendarAttendance(models.Model):
             'ids': {self.id},
             'period': (self.recurrency_interval * 7 if self.recurrency_type == "weeks" else self.recurrency_interval) if self.recurrency else 0,
             'date': self.date,
-            'excluded_ocurrences': set(self.recurrency_excluded_occurences['dates']),
+            'excluded_ocurrences': set(self.recurrency_excluded_occurences or []),
             'until': self.recurrency_until,
             'max_id': self.id,
         }
@@ -357,7 +357,7 @@ class ResourceCalendarAttendance(models.Model):
         def date_filter(a):
             if a.recurrency:
                 return a.recurrency_interval and (
-                    date_string not in a.recurrency_excluded_occurences['dates'] and a.date <= date <= a.recurrency_until
+                    date_string not in (a.recurrency_excluded_occurences or []) and a.date <= date <= a.recurrency_until
                     and (
                         (a.recurrency_type == 'days' and not (date - a.date).days % a.recurrency_interval)
                         or (a.recurrency_type == 'weeks' and not (date - a.date).days % 7 and not ((date - a.date).days // 7) % a.recurrency_interval)
@@ -381,10 +381,10 @@ class ResourceCalendarAttendance(models.Model):
         self.ensure_one()
         if (parsed_date := parse_iso_date(date)) == self.date:
             self.date = parsed_date + relativedelta(days=self.recurrency_interval if self.recurrency_type == 'days' else self.recurrency_interval * 7)
-        excluded_ocurrences = self.recurrency_excluded_occurences['dates']
+        excluded_ocurrences = self.recurrency_excluded_occurences or []
         if date not in excluded_ocurrences:
             excluded_ocurrences.append(date)
-            self.recurrency_excluded_occurences = {'dates': excluded_ocurrences}
+            self.recurrency_excluded_occurences = excluded_ocurrences
 
     def stop_recurrency(self, date):
         self.ensure_one()
