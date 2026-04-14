@@ -1,9 +1,13 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
+import logging
+import time
 from datetime import date, timedelta
 
 from odoo.exceptions import UserError
 from odoo.tests import warmup
 from odoo.tests.common import TransactionCase
+
+_logger = logging.getLogger(__name__)
 
 
 class TestCheckCollisionStress(TransactionCase):
@@ -46,7 +50,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.070s — 511 tree nodes, 1 query for search + 1 for create
         with self.assertQueryCount(default=15):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_9_colliding_recurrences_duration_based: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_9_colliding_recurrences_time_based(self):
@@ -64,7 +70,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.070s — 511 tree nodes, same query pattern as duration-based
         with self.assertQueryCount(default=15):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_9_colliding_recurrences_time_based: --- %s seconds ---", time.time() - start_time)
 
     def test_stress_10_colliding_recurrences_hits_cap(self):
         """10 mutually-colliding recurrences -> 2^10-1 = 1023 > 1000 -> Too Complex.
@@ -81,8 +89,10 @@ class TestCheckCollisionStress(TransactionCase):
             'recurrency_until': date(2025, 12, 31),
         } for _ in range(10)]
 
+        start_time = time.time()
         with self.assertRaises(UserError):
             self.env['resource.calendar.attendance'].create(vals)
+        _logger.info("test_stress_10_colliding_recurrences_hits_cap: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_200_non_colliding_recurrences(self):
@@ -103,7 +113,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.100s — tree stays flat at 200 leaves, 19900 pairwise checks all returning None
         with self.assertQueryCount(default=17):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_200_non_colliding_recurrences: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_adhoc_against_max_collision_tree(self):
@@ -123,11 +135,13 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.070s — rebuilds the 511-node tree + scans it for the ad-hoc date
         with self.assertQueryCount(default=7):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create({
                 'calendar_id': self.calendar.id,
                 'duration_hours': 1,
                 'date': date(2025, 6, 15),
             })
+            _logger.info("test_stress_adhoc_against_max_collision_tree: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_many_adhoc_no_recurrences(self):
@@ -140,7 +154,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.040s — no tree to build, just 500 ad-hoc grouped by date
         with self.assertQueryCount(default=28):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_many_adhoc_no_recurrences: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_many_adhoc_with_collision_tree(self):
@@ -167,7 +183,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.030s — 127 tree nodes * 100 ad-hoc dates scanned
         with self.assertQueryCount(default=7):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_many_adhoc_with_collision_tree: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_weekly_recurrences_partial_collision(self):
@@ -188,7 +206,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.005s — 7 leaves, 21 pairwise checks all returning None
         with self.assertQueryCount(default=15):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_weekly_recurrences_partial_collision: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_weekly_recurrences_all_same_day_collide(self):
@@ -208,7 +228,9 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.070s — 511 tree nodes, same as daily colliding case
         with self.assertQueryCount(default=15):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(vals)
+            _logger.info("test_stress_weekly_recurrences_all_same_day_collide: --- %s seconds ---", time.time() - start_time)
 
     @warmup
     def test_stress_realistic_complex_calendar(self):
@@ -346,4 +368,6 @@ class TestCheckCollisionStress(TransactionCase):
 
         # ~0.020s — 21 recurrent leaves, limited cross-period fan-out, tree << 1000 nodes
         with self.assertQueryCount(default=16):
+            start_time = time.time()
             self.env['resource.calendar.attendance'].create(recurrences + adhoc)
+            _logger.info("test_stress_realistic_complex_calendar: --- %s seconds ---", time.time() - start_time)
