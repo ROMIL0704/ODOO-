@@ -11,7 +11,7 @@ class MrpProduction(models.Model):
         "Count of Source SO",
         compute='_compute_sale_order_count',
         groups='sales_team.group_sale_salesman')
-    sale_line_id = fields.Many2one('sale.order.line', 'Origin sale order line')
+    sale_line_id = fields.Many2one('sale.order.line', 'Origin sale order line', copy=False)
 
     @api.depends('reference_ids.sale_ids', 'sale_line_id.order_id')
     def _compute_sale_order_count(self):
