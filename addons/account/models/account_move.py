@@ -4587,13 +4587,19 @@ class AccountMove(models.Model):
             return res
 
         # Get the current tax amounts in the current invoice.
-        tax_amounts = {
-            inverse_tax_rep(line.tax_repartition_line_id).id: {
+        tax_amounts = {}
+        for line in tax_lines:
+            tax_rep_id = inverse_tax_rep(line.tax_repartition_line_id).id
+            if tax_rep_id not in tax_amounts:
+                tax_amounts[tax_rep_id] = {
                 'amount_currency': line.amount_currency,
                 'balance': line.balance,
             }
-            for line in tax_lines
-        }
+            else:
+                tax_amounts[tax_rep_id] = {
+                'amount_currency': line.amount_currency + tax_amounts[tax_rep_id]['amount_currency'],
+                'balance': line.balance + tax_amounts[tax_rep_id]['balance'],
+            }
 
         base_lines = [
             {
