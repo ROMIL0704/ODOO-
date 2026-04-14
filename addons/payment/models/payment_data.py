@@ -13,7 +13,6 @@ _logger = logging.getLogger(__name__)
 class PaymentData(models.Model):
     _name = "payment.data"
     _description = "Pending payment data payload to process"
-    _order = "id"
 
     transaction_id = fields.Many2one(
         string="Transaction",
@@ -27,14 +26,16 @@ class PaymentData(models.Model):
 
     @api.model
     def _cron_process(self):
-        """Execute the processing of pending payment data.
+        """Run the processing of pending payment data.
 
-        Payment data payloads are processed in insertion order to ensure older payments are handled
-        first. After processing, the record is deleted. If processing fails, the record is retried
-        on the next run. Records that have reached the maximum failure count are filtered out and
-        left for manual intervention.
+        Payment data records are processed in insertion order to ensure that older transactions are
+        handled first and that same-transaction operations are applied in the correct sequence.
 
-        :return: None
+        After successful processing, payment data records are deleted. If it fails, they are kept
+        for retry on the next run. Records that have reached the maximum failure count are left for
+        manual intervention.
+
+        :rtype: None
         """
         # Keep fetching pending payment data until all remaining records have been processed
         IrCron = self.env["ir.cron"]
