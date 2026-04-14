@@ -842,19 +842,51 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         if qty_factor == -1:
             logs.append(_("The invoice has been converted into a credit note and the quantities have been reverted."))
         role = "AccountingCustomer" if invoice.journal_id.type == 'sale' else "AccountingSupplier"
-        partner, partner_logs = self._import_partner(invoice.company_id, **self._import_retrieve_partner_vals(tree, role))
-        # Need to set partner before to compute bank and lines properly
-        invoice.partner_id = partner.id
-        invoice_values['currency_id'], currency_logs = self._import_currency(tree, './/{*}DocumentCurrencyCode')
-        invoice_values['invoice_date'] = tree.findtext('./{*}IssueDate')
-        invoice_values['invoice_date_due'] = self._find_value(('./cbc:DueDate', './/cbc:PaymentDueDate'), tree)
-        # ==== partner_bank_id ====
         bank_detail_nodes = tree.findall('.//{*}PaymentMeans')
         bank_details = [
             bank_detail_node.findtext('{*}PayeeFinancialAccount/{*}ID')
             for bank_detail_node in bank_detail_nodes
             if bank_detail_node.findtext('{*}PayeeFinancialAccount/{*}ID')
         ]
+        partner_vals = self._import_retrieve_partner_vals(tree, role)
+        if invoice.is_outbound() and bank_details:
+            partner_vals['bank_details'] = bank_details
+        partner, partner_logs = self._import_partner(invoice.company_id, **partner_vals)
+
+        vat = partner_vals.get('vat')
+        if vat and partner:
+            postal_address = partner_vals.get('postal_address', {})
+            country_code = postal_address.get('country_code', '')
+            country = self.env['res.country'].search([('code', '=', country_code.upper())]) if country_code else self.env['res.country']
+            state_code = postal_address.get('state_code')
+            state = self.env['res.country.state'].search(
+                [('country_id', '=', country.id), ('code', '=', state_code)],
+                limit=1,
+            ) if state_code and country else self.env['res.country.state']
+
+            vat, _country_code = self.env['res.partner']._run_vat_checks(country, vat, validation='setnull')
+            if vat:
+                if not partner.vat:  # enrich partner with VAT from XML
+                    partner.vat = vat
+                elif partner.vat != vat and partner_vals.get('name'):  # create partner in case of VAT mismatch
+                    partner, partner_logs = self._create_partner(
+                        vat=vat,
+                        name=partner_vals.get('name'),
+                        email=partner_vals.get('email'),
+                        phone=partner_vals.get('phone'),
+                        country=country,
+                        is_company=True,
+                        peppol_eas=partner_vals.get('peppol_eas'),
+                        peppol_endpoint=partner_vals.get('peppol_endpoint'),
+                    )
+                    self._update_partner_address(partner, country, state, postal_address)
+
+        # Need to set partner before to compute bank and lines properly
+        invoice.partner_id = partner.id
+        invoice_values['currency_id'], currency_logs = self._import_currency(tree, './/{*}DocumentCurrencyCode')
+        invoice_values['invoice_date'] = tree.findtext('./{*}IssueDate')
+        invoice_values['invoice_date_due'] = self._find_value(('./cbc:DueDate', './/cbc:PaymentDueDate'), tree)
+        # ==== partner_bank_id ====
         if bank_details:
             self._import_partner_bank(invoice, bank_details)
 
