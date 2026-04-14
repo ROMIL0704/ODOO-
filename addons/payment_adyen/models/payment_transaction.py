@@ -234,7 +234,10 @@ class PaymentTransaction(models.Model):
                         # If the void was requested expecting a certain amount but, in the meantime,
                         # others captures that Odoo was unaware of were done, the amount voided will
                         # be different from the amount of the existing transaction.
-                        tx._set_error(
+                        tx.with_context(
+                            # Idempotent error flagging while processing an incoming notification
+                            payment_trusted_write=True
+                        )._set_error(
                             _(
                                 "The amount processed by Adyen for the transaction %s is different"
                                 " than the one requested. Another transaction is created with the"

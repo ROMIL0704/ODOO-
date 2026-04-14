@@ -52,7 +52,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
         tx = self._create_transaction(
             "redirect", state="done", provider_reference="source_reference"
         )
-        tx._post_process()  # Create the payment
+        self._run_post_processing(tx)  # Create the payment
 
         # Send the refund request
         with patch(
@@ -549,7 +549,7 @@ class AdyenTest(AdyenCommon, PaymentHttpCommon):
         self.assertEqual(
             response, "[accepted]", msg="The webhook should always respond '[accepted]'"
         )
-        self._process_payment_data()  # Process the payment data sent to the webhook
+        self._run_processing()  # Process the payment data sent to the webhook
 
     @mute_logger("odoo.addons.payment_adyen.controllers.main")
     def test_webhook_notification_triggers_signature_check(self):

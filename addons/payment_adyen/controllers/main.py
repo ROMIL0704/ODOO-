@@ -221,7 +221,10 @@ class AdyenController(http.Controller):
         # though Adyen is implemented as a direct payment provider, it will redirect the user out
         # of Odoo in some cases. For instance, when a 3DS1 authentication is required, or for
         # special payment methods that are not handled by the drop-in (e.g. Sofort).
-        tx_sudo.operation = "online_redirect"
+        tx_sudo.with_context(
+            # The /payments/details request uses an idempotency key; the handler is safe to replay.
+            payment_trusted_write=True
+        ).operation = "online_redirect"
 
         # Query and process the result of the additional actions that have been performed
         _logger.info(
