@@ -159,11 +159,15 @@
                     </button>
                 </div>
 
-                <field name="vat" position="before">
-                    <field name="partner_vat_placeholder" invisible="1"/> <!-- Needed for the placeholder widget -->
-                </field>
-                <field name="vat" position="attributes">
-                    <attribute name="options">{'placeholder_field': 'partner_vat_placeholder'}</attribute>
+                <field name="vat" position="replace">
+                    <field name="partner_vat_placeholder" invisible="1"/>
+                    <field name="country_code" invisible="1"/>
+                    <label for="vat"/>
+                    <div class="o_row d-flex">
+                        <field name="vat" options="{'placeholder_field': 'partner_vat_placeholder'}" nolabel="1"/>
+                        <field name="additional_identifiers" widget="additional_identifiers_button" nolabel="1" seqMax="199"/>
+                    </div>
+                    <field name="additional_identifiers" widget="additional_identifiers_list" colspan="2" nolabel="1"/>
                 </field>
 
                 <xpath expr=".//page[@name='sales_purchases']//group[@name='misc']" position="inside">
@@ -172,6 +176,7 @@
                 <xpath expr=".//page[@name='contact_addresses']/field[@name='child_ids']/form//field[@name='company_id']" position="after">
                     <field name="global_location_number" invisible="type != 'delivery'"/>
                 </xpath>
+
             </field>
         </record>
 
