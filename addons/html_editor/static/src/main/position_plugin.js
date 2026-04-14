@@ -12,6 +12,7 @@ import { couldBeScrollableX, couldBeScrollableY } from "@web/core/utils/scrollin
  */
 export class PositionPlugin extends Plugin {
     static id = "position";
+    static dependencies = ["domMutation"];
     /** @type {import("plugins").EditorResources} */
     resources = {
         // todo: it is strange that the position plugin is aware of on_external_history_commit_added_handlers and on_history_reset_from_commits_handlers.
@@ -50,35 +51,22 @@ export class PositionPlugin extends Plugin {
     }
 
     /**
-     * @param {import("@html_editor/core/dom_mutation_plugin").NativeMutation[]} records
+     * @param {import("@html_editor/core/dom_mutation_plugin").NativeMutation[]} mutations
      */
-    handlePotentialLayoutGeometryChange(records) {
-        for (const record of records) {
-            if (record.type === "attributes") {
-                let hasChange = false;
-                if (record.attributeName === "class") {
-                    // Check if there's a significant class change.
-                    // TODO AGE: should this be done via a shared function?
-                    const systemClasses = this.getResource("system_classes");
-                    const removeSystemClasses = (cls) =>
-                        new Set(cls && [...cls].filter((cl) => !systemClasses.includes(cl)));
-                    const classesBefore = removeSystemClasses(record.oldValue?.split(" "));
-                    const classesAfter = removeSystemClasses(record.target.classList);
-                    const classChange = new Set([
-                        ...classesAfter.difference(classesBefore),
-                        ...classesBefore.difference(classesAfter),
-                    ]);
-                    if (classChange.size) {
-                        hasChange = true;
-                    }
-                } else if (record.attributeName === "style") {
-                    hasChange = true;
-                }
-                if (hasChange) {
-                    this.debouncedLayoutGeometryChange();
-                    return;
-                }
-            }
+    handlePotentialLayoutGeometryChange(mutations) {
+        const hasClassChange = (mutation) => {
+            const { addedClasses, removedClasses } =
+                this.dependencies.domMutation.getClassChanges(mutation);
+            return !!new Set([...addedClasses, ...removedClasses]).size;
+        };
+        if (
+            mutations.find((mutation) => {
+                const attribute = mutation.type === "attributes" && mutation.attributeName;
+                return attribute === "style" || (attribute === "class" && hasClassChange(mutation));
+            })
+        ) {
+            this.debouncedLayoutGeometryChange();
+            return;
         }
     }
     destroy() {

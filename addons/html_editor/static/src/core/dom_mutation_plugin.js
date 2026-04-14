@@ -115,6 +115,7 @@ const OBSERVER_OPTIONS = {
  * @property { DomMutationPlugin['hasStagedMutations'] } hasStagedMutations
  * @property { DomMutationPlugin['stageCustomMutation'] } stageCustomMutation
  * @property { DomMutationPlugin['applyCustomMutation'] } applyCustomMutation
+ * @property { DomMutationPlugin['getClassChanges'] } getClassChanges
  */
 
 /**
@@ -141,6 +142,7 @@ export class DomMutationPlugin extends Plugin {
         "hasStagedMutations",
         "stageCustomMutation",
         "applyCustomMutation",
+        "getClassChanges",
     ];
     /** @type {import("plugins").EditorResources} */
     resources = {
@@ -755,10 +757,7 @@ export class DomMutationPlugin extends Plugin {
      */
     createClassListMutations(mutation) {
         // oldValue can be nullish, or have extra spaces
-        const classesBefore = new Set(mutation.oldValue?.split(" ").filter(Boolean));
-        const classesAfter = new Set(mutation.target.classList);
-        const addedClasses = classesAfter.difference(classesBefore);
-        const removedClasses = classesBefore.difference(classesAfter);
+        const { addedClasses, removedClasses } = this.getClassChanges(mutation);
 
         /** @type { (className: string, isAdded: boolean) => EditorMutation<"classList"> } */
         const createClassRecord = (className, isAdded) => ({
@@ -778,6 +777,27 @@ export class DomMutationPlugin extends Plugin {
                 (this.checkPredicates("is_classlist_mutation_savable_predicates", classRecord) ??
                     true)
         );
+    }
+
+    /**
+     * Return an object with the added and removed classes in a mutation on a class attribute.
+     *
+     * @param { NativeMutation<"attributes"> } mutation
+     * @returns { { addedClasses: Set<string>, removedClasses: Set<string> } }
+     */
+    getClassChanges(mutation) {
+        if (mutation.type === "attributes" && mutation.attributeName === "class") {
+            const removeSystemClasses = (cls) =>
+                new Set(cls && [...cls].filter((c) => c && !this.mutationFilteredClasses.has(c)));
+            const classesBefore = removeSystemClasses(mutation.oldValue?.split(" "));
+            const classesAfter = removeSystemClasses(mutation.target.classList);
+            return {
+                addedClasses: classesAfter.difference(classesBefore),
+                removedClasses: classesBefore.difference(classesAfter),
+            };
+        } else {
+            return {};
+        }
     }
 
     /**
