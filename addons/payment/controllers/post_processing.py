@@ -3,7 +3,6 @@
 import logging
 
 from odoo import http
-from odoo.exceptions import LockError
 from odoo.http import request
 from odoo.tools.translate import LazyTranslate
 
@@ -14,13 +13,10 @@ _logger = logging.getLogger(__name__)
 
 
 class PaymentPostProcessing(http.Controller):
-    """
-    This controller is responsible for the monitoring and finalization of the post-processing of
-    transactions. TODO ANV update.
+    """Controller for the payment status page.
 
-    It exposes the route `/payment/status`: All payment flows must go through this route at some
-    point to allow the user checking on the transactions' status, and to trigger the finalization of
-    their post-processing.
+    It keeps track of the transaction being monitored via the user's session and exposes routes to
+    display it and trigger the immediate processing and post-processing of the transaction.
     """
 
     MONITORED_TX_ID_KEY = "__payment_monitored_tx_id__"
@@ -35,6 +31,8 @@ class PaymentPostProcessing(http.Controller):
     )
     def display_status(self, **_kwargs):
         """Fetch the transaction and display it on the payment status page.
+
+        All payment flows that go through the payment form land on this route.
 
         :param dict _kwargs: Optional data. This parameter is not used here
         :return: The rendered status page
@@ -58,7 +56,7 @@ class PaymentPostProcessing(http.Controller):
 
     @http.route("/payment/process", type="jsonrpc", auth="public")
     def payment_process(self):
-        """Perform the processing of the current transaction.
+        """Run the processing of the current transaction.
 
         :rtype: None
         """
@@ -66,16 +64,13 @@ class PaymentPostProcessing(http.Controller):
         if not monitored_tx_sudo.payment_data_ids:  # The transaction has already been processed
             return
 
-        processing_cron = self.env.ref("payment.process_payment_data_cron")
-        try:
-            processing_cron.lock_for_update(allow_referencing=True)  # Lock first to avoid UserError
-        except LockError:  # The cron is already running
-            return  # Nothing to do; wait for processing done notification
-        processing_cron.sudo().method_direct_trigger()  # In sudo mode to run as superuser
+        # Run the processing for all transactions. This allows supporting many concurrent processing
+        # requests, delegates the lock acquisition and release to the cron, and reduces overheads.
+        self.env["ir.cron"]._run_payment_processing()
 
     @http.route("/payment/post_process", type="jsonrpc", auth="public")
     def payment_post_process(self, **_kwargs):
-        """Fetch the transaction and trigger its post-processing.
+        """Fetch the transaction and run its post-processing.
 
         :return: The post-processing values of the transaction.
         :rtype: dict
