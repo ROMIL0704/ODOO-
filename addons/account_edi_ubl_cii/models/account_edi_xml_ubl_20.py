@@ -1,14 +1,9 @@
 # -*- coding: utf-8 -*-
-import re
 from collections import defaultdict
 from lxml import etree
-from markupsafe import Markup
 
 from odoo import models, _
 from odoo.tools import html2plaintext, cleanup_xml_node
-from odoo.addons.account_edi_ubl_cii.tools.ubl_20_optional_fields import PEPPOL_INVOICE_OPTIONAL_FIELDS, PEPPOL_INVOICE_OPTIONAL_LINE_FIELDS, PEPPOL_CREDIT_NOTE_OPTIONAL_FIELDS, PEPPOL_CREDIT_NOTE_OPTIONAL_LINE_FIELDS
-from odoo.addons.account_edi_ubl_cii.tools.dict_to_xml import dict_to_xml
-
 
 UBL_NAMESPACES = {
     'cbc': "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
@@ -507,6 +502,19 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         """
         return self._get_invoice_tax_totals_vals_list(line.move_id, taxes_vals)
 
+    def _add_invoice_extra_line_vals(self, line, vals):
+        # Order Line Reference
+        if hasattr(line, 'x_studio_peppol_order_line_reference_id') and line.x_studio_peppol_order_line_reference_id:
+            vals['order_line_reference_id'] = line.x_studio_peppol_order_line_reference_id
+
+        # Buyers Item Identification (goes inside cac:Item)
+        if hasattr(line, 'x_studio_peppol_buyers_item_id') and line.x_studio_peppol_buyers_item_id:
+            if 'item_vals' not in vals:
+                vals['item_vals'] = {}
+            vals['item_vals']['buyers_item_identification_id'] = line.x_studio_peppol_buyers_item_id
+
+        return vals
+
     def _get_invoice_line_vals(self, line, line_id, taxes_vals):
         """ Method used to fill the cac:{Invoice,CreditNote,DebitNote}Line node.
         It provides information about the document line.
@@ -527,11 +535,10 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         if line._fields.get('deferred_start_date') and (line.deferred_start_date or line.deferred_end_date):
             period_vals.update({'start_date': line.deferred_start_date})
             period_vals.update({'end_date': line.deferred_end_date})
-        return {
+
+        return self._add_invoice_extra_line_vals(line, {
             'currency': line.currency_id,
             'currency_dp': self._get_currency_decimal_places(line.currency_id),
-            # BACKPORT
-            '__temp_id': line,
             'id': line_id + 1,
             'line_quantity': line.quantity,
             'line_quantity_attrs': {'unitCode': uom},
@@ -541,7 +548,7 @@ class AccountEdiXmlUBL20(models.AbstractModel):
             'item_vals': self._get_invoice_line_item_vals(line, taxes_vals),
             'price_vals': self._get_invoice_line_price_vals(line),
             'invoice_period_vals_list': [period_vals] if period_vals else []
-        }
+        })
 
     def _get_invoice_monetary_total_vals(self, invoice, taxes_vals, line_extension_amount, allowance_total_amount, charge_total_amount):
         """ Method used to fill the cac:{Legal,Requested}MonetaryTotal node"""
@@ -623,6 +630,48 @@ class AccountEdiXmlUBL20(models.AbstractModel):
     def _enumerate_invoice_lines(self, invoice, start=0):
         invoice_lines = invoice.invoice_line_ids.filtered(lambda line: line.display_type not in ('line_note', 'line_section') and line._check_edi_line_tax_required())
         return enumerate(invoice_lines, start=start)
+
+    def _add_invoice_extra_vals(self, invoice, vals):
+        if hasattr(invoice, 'x_studio_peppol_tax_point_date') and invoice.x_studio_peppol_tax_point_date:
+            vals['vals']['tax_point_date'] = invoice.x_studio_peppol_tax_point_date
+
+        if hasattr(invoice, 'x_studio_peppol_contract_document_reference_id') and invoice.x_studio_peppol_contract_document_reference_id:
+            vals['vals']['contract_document_reference_id'] = invoice.x_studio_peppol_contract_document_reference_id
+
+        if hasattr(invoice, 'x_studio_peppol_despatch_document_reference_id') and invoice.x_studio_peppol_despatch_document_reference_id:
+            vals['vals']['despatch_document_reference_id'] = invoice.x_studio_peppol_despatch_document_reference_id
+
+        if hasattr(invoice, 'x_studio_peppol_accounting_cost') and invoice.x_studio_peppol_accounting_cost:
+            vals['vals']['accounting_cost'] = invoice.x_studio_peppol_accounting_cost
+
+        # Project Reference (only for invoices, not credit notes)
+        if vals['document_type'] == 'invoice':
+            if hasattr(invoice, 'x_studio_peppol_project_reference_id') and invoice.x_studio_peppol_project_reference_id:
+                vals['vals']['project_reference_id'] = invoice.x_studio_peppol_project_reference_id
+
+        # Order Reference - Override native value if PEPPOL field exists
+        if hasattr(invoice, 'x_studio_peppol_order_reference_id') and invoice.x_studio_peppol_order_reference_id:
+            vals['vals']['order_reference'] = invoice.x_studio_peppol_order_reference_id
+
+        # Invoice Period dates
+        invoice_period_vals = {}
+        has_invoice_period = False
+
+        if hasattr(invoice, 'x_studio_peppol_invoice_period_start_date') and invoice.x_studio_peppol_invoice_period_start_date:
+            invoice_period_vals['start_date'] = invoice.x_studio_peppol_invoice_period_start_date
+            has_invoice_period = True
+
+        if hasattr(invoice, 'x_studio_peppol_invoice_period_end_date') and invoice.x_studio_peppol_invoice_period_end_date:
+            invoice_period_vals['end_date'] = invoice.x_studio_peppol_invoice_period_end_date
+            has_invoice_period = True
+
+        # Only add invoice period if we have at least one date
+        if has_invoice_period:
+            if 'invoice_period_vals_list' not in vals['vals']:
+                vals['vals']['invoice_period_vals_list'] = []
+            vals['vals']['invoice_period_vals_list'].append(invoice_period_vals)
+
+        return vals
 
     def _export_invoice_vals(self, invoice):
         def grouping_key_generator(base_line, tax_values):
@@ -797,7 +846,7 @@ class AccountEdiXmlUBL20(models.AbstractModel):
             vals['main_template'] = 'account_edi_ubl_cii.ubl_20_Invoice'
             vals['vals']['document_type_code'] = 380
 
-        return vals
+        return self._add_invoice_extra_vals(invoice, vals)
 
     def _get_note_vals_list(self, invoice):
         return [{'note': html2plaintext(invoice.narration)}] if invoice.narration else []
@@ -812,111 +861,8 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         })
         return constraints
 
-    def _get_document_nsmap(self, vals):
-        return {
-            None: {
-                'invoice': "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
-                'credit_note': "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
-                'debit_note': "urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2",
-                'order': "urn:oasis:names:specification:ubl:schema:xsd:Order-2",
-            }[vals['document_type']],
-            'cac': "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
-            'cbc': "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
-            'ext': "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2",
-        }
-
-    def _add_invoice_optional_nodes(self, vals):
-        if (vals['document_type'] == 'invoice'):
-            self.add_invoice_optional_nodes(vals, PEPPOL_INVOICE_OPTIONAL_FIELDS)
-        elif (vals['document_type'] == 'credit_note'):
-            self.add_invoice_optional_nodes(vals, PEPPOL_CREDIT_NOTE_OPTIONAL_FIELDS)
-
-    def _add_invoice_line_optional_nodes(self, line_node, vals):
-        if (vals['document_type'] == 'invoice'):
-            self.add_invoice_line_optional_nodes(line_node, vals, PEPPOL_INVOICE_OPTIONAL_LINE_FIELDS)
-        elif (vals['document_type'] == 'credit_note'):
-            self.add_invoice_line_optional_nodes(line_node, vals, PEPPOL_CREDIT_NOTE_OPTIONAL_LINE_FIELDS)
-
-    def add_invoice_optional_nodes(self, vals, optional_fields):
-        move = vals['invoice']
-        node = {}
-        invoice_optional_fields = {key: move[key] for key in move._fields if key.startswith("x_studio_peppol") and move[key] and key in optional_fields}
-        for field in invoice_optional_fields:
-            config = optional_fields[field]
-            path = config.get("path")
-
-            if path is None:
-                vals['vals'][config["native_key"]] = config["attrs"](move)
-                continue
-            attrs = optional_fields[field]["attrs"](move)
-            current = node
-            for tag in path:
-                if tag not in current:
-                    current[tag] = {}
-                current = current[tag]
-            current.update(attrs)
-
-        vals['vals']['injected_dict'] = node
-
-    def add_invoice_line_optional_nodes(self, line_node, vals, optional_line_fields):
-        line_node_dict = {}
-        item_node_dict = {}
-
-        if (move_line := line_node.pop('__temp_id', False)):
-            move_line_optional_fields = {
-                key: move_line[key]
-                for key in move_line._fields
-                if key.startswith("x_studio_peppol") and move_line[key] and key in optional_line_fields
-            }
-
-            for field in move_line_optional_fields:
-                config = optional_line_fields[field]
-                path = config["path"]
-                attrs = config["attrs"](move_line)
-                target = config.get("target", "line")
-
-                current = item_node_dict if target == "item" else line_node_dict
-                for tag in path:
-                    if tag not in current:
-                        current[tag] = {}
-                    current = current[tag]
-                current.update(attrs)
-            line_node['injected_dict'] = line_node_dict
-            line_node['injected_item_dict'] = item_node_dict
-        else:
-            line_node['injected_dict'] = {}
-            line_node['injected_item_dict'] = {}
-
-    def _inject_optional_nodes(self, vals):
-        def _element_to_markup(element):
-            xml_string = etree.tostring(element, encoding='unicode')
-            xml_string = re.sub(r'\s+xmlns(?::\w+)?="[^"]*"', '', xml_string)
-            return Markup(xml_string)
-
-        def _process_injected_dict(data_dict, dict_key, xml_key, nsmap):
-            injected_dict = data_dict.pop(dict_key, None)
-            if injected_dict:
-                root = dict_to_xml(injected_dict, nsmap=nsmap, tag='_root')
-                data_dict[xml_key] = [
-                    _element_to_markup(child)
-                    for child in (root if root is not None else [])
-                ]
-            else:
-                data_dict[xml_key] = []
-
-        nsmap = self._get_document_nsmap(vals)
-        self._add_invoice_optional_nodes(vals)
-
-        _process_injected_dict(vals['vals'], 'injected_dict', 'injected_xml', nsmap)
-
-        for line_val in vals['vals']['line_vals']:
-            self._add_invoice_line_optional_nodes(line_val, vals)
-            _process_injected_dict(line_val, 'injected_dict', 'injected_xml', nsmap)
-            _process_injected_dict(line_val, 'injected_item_dict', 'injected_item_xml', nsmap)
-
     def _export_invoice(self, invoice):
         vals = self._export_invoice_vals(invoice.with_context(lang=invoice.partner_id.lang))
-        self._inject_optional_nodes(vals)
         errors = [constraint for constraint in self._export_invoice_constraints(invoice, vals).values() if constraint]
         xml_content = self.env['ir.qweb']._render(vals['main_template'], vals)
         return etree.tostring(cleanup_xml_node(xml_content), xml_declaration=True, encoding='UTF-8'), set(errors)
