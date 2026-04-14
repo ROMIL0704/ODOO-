@@ -566,6 +566,7 @@ class AccountMove(models.Model):
             ('draft', "Draft"),
             ('cancel', "Cancelled"),
         ],
+        search='_search_status_in_payment',
         compute='_compute_status_in_payment',
         copy=False,
     )
@@ -1273,6 +1274,11 @@ class AccountMove(models.Model):
     def _compute_status_in_payment(self):
         for move in self:
             move.status_in_payment = move.state if move.state in ('draft', 'cancel') else move.payment_state
+
+    def _search_status_in_payment(self, operator, value):
+        if value in ('draft', 'cancel'):
+            return [('state', operator, value)]
+        return [('state', 'not in', ('draft', 'cancel')), ('payment_state', operator, value)]
 
     def _field_to_sql(self, alias: str, fname: str, query=None, flush: bool = True) -> SQL:
         if fname == 'status_in_payment':

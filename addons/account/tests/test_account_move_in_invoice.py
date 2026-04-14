@@ -2823,3 +2823,16 @@ class TestAccountMoveInInvoiceOnchanges(AccountTestInvoicingCommon):
         action = credit_note_wizard.reverse_moves()
         credit_note = self.env['account.move'].browse(action['res_id'])
         self.assertEqual(credit_note.amount_total, invoice.amount_total)
+
+    def test_search_status_in_payment(self):
+        def get_ids(status):
+            return self.env['account.move'].search([('status_in_payment', '=', status)]).ids
+
+        # Before posting
+        self.assertIn(self.invoice.id, get_ids("draft"))
+        self.assertNotIn(self.invoice.id, get_ids("not_paid"))
+
+        # After posting
+        self.invoice.action_post()
+        self.assertNotIn(self.invoice.id, get_ids("draft"))
+        self.assertIn(self.invoice.id, get_ids("not_paid"))
