@@ -7,6 +7,7 @@ from lxml import objectify
 
 from odoo.fields import Command, Domain
 from odoo.tools.misc import hmac as hmac_tool
+from odoo.tools.misc import mute_logger
 
 from odoo.addons.base.tests.common import BaseCommon
 
@@ -225,6 +226,30 @@ class PaymentCommon(BaseCommon):
             "inputs": inputs,
         }
 
+    @mute_logger("odoo.addons.base.models.ir_cron")
+    def _run_processing(self):
+        """Run the processing of all transactions with pending payment data.
+
+        Use this method to apply updates sent to a controller, or after passing them to `_record()`.
+
+        By running the process through the cron, this method bypasses the write guard.
+
+        :rtype: None
+        """
+        IrCron = self.registry["ir.cron"]  # Use registry[] to patch the class
+        with patch.object(IrCron, "_commit_progress"), patch.object(IrCron, "_rollback_progress"):
+            self.env["ir.cron"]._run_payment_processing()  # Use env[] to call a model method
+
+    def _run_post_processing(self, transaction):
+        """Run the post-processing of the given transaction while bypassing the write guard.
+
+        Use this method instead of calling `_post_process()` directly in tests.
+
+        :param payment.transaction transaction: The transaction to post-process.
+        :rtype: None
+        """
+        transaction.with_context(payment_trusted_write=True)._post_process()
+
     def _assert_does_not_raise(self, exception_class, func, *args, **kwargs):
         """Fail if an exception of the provided class is raised when calling the function.
 
@@ -245,12 +270,6 @@ class PaymentCommon(BaseCommon):
             self.fail(f"{func.__name__} should not raise error of class {exception_class.__name__}")
         except Exception:  # noqa: BLE001
             pass  # Any exception whose class is not monitored is caught and ignored.
-
-    def _process_payment_data(self):
-        """Run the processing cron to immediately process any new payment data record."""
-        IrCron = self.registry["ir.cron"]
-        with patch.object(IrCron, "_commit_progress"), patch.object(IrCron, "_rollback_progress"):
-            self.env["payment.data"]._cron_process()
 
     def _skip_if_account_payment_is_not_installed(self):
         """Skip current test if `account_payment` module is not installed."""
