@@ -13,6 +13,7 @@ import {
     defineWebsiteModels,
     setupWebsiteBuilder,
 } from "@website/../tests/builder/website_helpers";
+import { getWebsiteId } from "../get_website_id.hoot";
 
 defineWebsiteModels();
 
@@ -21,21 +22,21 @@ class BlogPost extends models.Model {
 }
 defineModels([BlogPost]);
 
-const websiteServiceWithUserModelName = {
-    async getUserModelName() {
-        return "Blog Post";
-    },
-    // Minimal context to avoid crashes.
-    context: {},
-    websites: [
-        {
-            id: 1,
-            metadata: {},
-        },
-    ],
-};
-
 test("Add image as cover", async () => {
+    const websiteServiceWithUserModelName = {
+        async getUserModelName() {
+            return "Blog Post";
+        },
+        // Minimal context to avoid crashes.
+        context: {},
+        websites: [
+            {
+                id: await getWebsiteId(),
+                metadata: {},
+            },
+        ],
+    };
+
     patchWithCleanup(Builder.prototype, {
         setup() {
             super.setup();

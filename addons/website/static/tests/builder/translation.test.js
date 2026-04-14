@@ -16,13 +16,17 @@ import { expectElementCount } from "@html_editor/../tests/_helpers/ui_expectatio
 import { uniqueId } from "@web/core/utils/functions";
 import { TranslationPlugin } from "@website/builder/plugins/translation/translation_plugin";
 import { dummyBase64Img } from "@html_builder/../tests/helpers";
+import { getWebsiteId } from "./get_website_id.hoot";
+
 
 defineWebsiteModels();
 
 test("systray in translate mode", async () => {
+    const websiteId = await getWebsiteId();
     mockService("website", {
         get currentWebsite() {
             return {
+                id: websiteId,
                 metadata: {
                     lang: "fr_BE",
                     langName: " Français (BE)",
@@ -186,6 +190,8 @@ test("cascade of [data-oe-model] in translation", async () => {
 });
 
 test("404 page in translate mode", async () => {
+    websiteServiceInTranslateMode.websites[0].id = await getWebsiteId();
+
     patchWithCleanup(EditWebsiteSystrayItem.prototype, {
         setup() {
             websiteServiceInTranslateMode.is404 = () => true;

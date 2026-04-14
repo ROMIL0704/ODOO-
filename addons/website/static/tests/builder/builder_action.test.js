@@ -26,6 +26,8 @@ import {
     toggleMobilePreview,
 } from "./website_helpers";
 import { WebsiteBuilderClientAction } from "@website/client_actions/website_preview/website_builder_action";
+import { getWebsiteId } from "./get_website_id.hoot";
+
 
 beforeEach(defineWebsiteModels);
 
@@ -37,6 +39,7 @@ test("trigger mobile view", async () => {
 });
 
 test("top window url in action context parameter", async () => {
+    const websiteId = await getWebsiteId();
     let websiteBuilder;
     patchWithCleanup(WebsiteBuilderClientAction.prototype, {
         setup() {
@@ -50,7 +53,7 @@ test("top window url in action context parameter", async () => {
         },
     });
     await setupWebsiteBuilder(`<h1> Homepage </h1>`);
-    expect(websiteBuilder.initialUrl).toBe("/website/force/1?path=%2F");
+    expect(websiteBuilder.initialUrl).toBe("/website/force/" + websiteId + "?path=%2F");
 });
 
 test("getRecordInfo retrieves the info from the #wrap element", async () => {

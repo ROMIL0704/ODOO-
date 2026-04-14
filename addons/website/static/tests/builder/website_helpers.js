@@ -38,11 +38,12 @@ import { WebsiteBuilder } from "@website/builder/website_builder";
 import { session } from "@web/session";
 import { getTranslatedElements } from "./translated_elements_getter.hoot";
 import { BackgroundShapeOptionPlugin } from "@html_builder/plugins/background_option/background_shape_option_plugin";
+import { getWebsiteId } from "./get_website_id.hoot";
 
 class Website extends models.Model {
     _name = "website";
-    get_current_website() {
-        return [1];  // When we try to retrieve the assets, they do not correspond to this website, which may not even exist.
+    async get_current_website() {
+        return [await getWebsiteId()];
     }
 }
 
@@ -63,11 +64,11 @@ export function defineWebsiteModels() {
     defineMailModels();
     defineModels([Website, IrUiView]);
     onRpc("/website/theme_customize_data_get", () => []);
-    onRpc("website", "web_search_read", () => ({
+    onRpc("website", "web_search_read", async () => ({
         length: 1,
         records: [
             {
-                id: 1,
+                id: await getWebsiteId(),
                 default_lang_id: {
                     code: "en_US",
                 },
@@ -119,10 +120,12 @@ export async function setupWebsiteBuilder(
         delayReload = async () => {},
     } = {}
 ) {
+    const websiteId = await getWebsiteId();
     // TODO: fix when the iframe is reloaded and become empty (e.g. discard button)
     if (hasToCreateWebsite) {
         const pyEnv = await startServer();
-        pyEnv["website"].create({});
+        const id = pyEnv["website"].create({});
+        pyEnv["website"].write([id], {id: websiteId});
     }
     mockImageRequests();
     registry.category("services").remove("website_edit");
@@ -200,7 +203,7 @@ export async function setupWebsiteBuilder(
 
             if (loadIframeBundles) {
                 await loadBundle("website.assets_inside_builder_iframe", {
-                    targetDoc: queryOne("iframe[data-src^='/website/force/1']").contentDocument,
+                    targetDoc: queryOne("iframe[data-src^='/website/force/" + websiteId + "']").contentDocument,
                     js: false,
                 });
             }
@@ -306,7 +309,7 @@ export async function setupWebsiteBuilder(
 
     patchWithCleanupImg();
 
-    const iframe = queryOne("iframe[data-src^='/website/force/1']");
+    const iframe = queryOne("iframe[data-src^='/website/force/" + websiteId + "']");
     if (isBrowserFirefox() && !(iframe?.contentDocument.readyState === "complete")) {
         await originalIframeLoaded;
     }
@@ -338,10 +341,11 @@ export async function setupWebsiteBuilder(
 }
 
 async function openBuilderSidebar(editAssetsLoaded) {
+    const websiteId = await getWebsiteId();
     // The next line allow us to await asynchronous fetches and cache them before it is used
     await Promise.all([
         getWebsiteSnippets(),
-        loadBundle("website.website_builder_assets?website_id=1"),  // We use id 1 for get_current_website.
+        loadBundle("website.website_builder_assets?website_id=" + websiteId),
         loadBundle("html_editor.assets_image_cropper"),
     ]);
 
@@ -441,6 +445,7 @@ export async function waitForSnippetDialog() {
  * @param {string | string[]} snippetName
  */
 export async function setupWebsiteBuilderWithSnippet(snippetName, options = {}) {
+    const websiteId = await getWebsiteId();
     patchDOMParser();
     mockService("website", {
         get currentWebsite() {
@@ -448,7 +453,7 @@ export async function setupWebsiteBuilderWithSnippet(snippetName, options = {}) 
                 metadata: {
                     defaultLangName: "English (US)",
                 },
-                id: 1,
+                id: websiteId,
                 default_lang_id: {
                     code: "en_US",
                 },
@@ -482,13 +487,15 @@ export const websiteServiceInTranslateMode = {
     context: {},
     websites: [
         {
-            id: 1,
+            id: false,
             metadata: {},
         },
     ],
 };
 
 export async function setupSidebarBuilderForTranslation(options) {
+    websiteServiceInTranslateMode.websites[0].id = await getWebsiteId();
+
     const { websiteContent } = options;
     // Hack: configure the snippets menu as in translate mode when clicking
     // on the "Edit" button of the systray. The goal of this hack is to avoid

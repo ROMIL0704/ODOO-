@@ -11,6 +11,8 @@ import {
 } from "@html_builder/../tests/helpers";
 import { ensureDistinctHistoryStep } from "@html_editor/../tests/_helpers/user_actions";
 import { click, queryOne, animationFrame, edit, waitFor } from "@odoo/hoot-dom";
+import { getWebsiteId } from "../get_website_id.hoot";
+
 
 defineWebsiteModels();
 
@@ -34,13 +36,14 @@ async function setDropdownOption(
 }
 
 async function testSocialSnippetOptions(snippetName, containerTitle, iconName) {
+    const websiteId = await getWebsiteId();
     const snippetSelector = `:iframe .${snippetName}`;
     onRpc("website", "read", ({ args }) => {
-        expect(args[0]).toEqual([1]);
+        expect(args[0]).toEqual([websiteId]);
         expect(args[1]).toInclude(`social_${iconName}`);
         return [
             {
-                id: 1,
+                id: websiteId,
                 social_github: `https://${iconName}.com/odoo`,
             },
         ];
@@ -117,11 +120,13 @@ async function testSocialSnippetOptions(snippetName, containerTitle, iconName) {
 }
 
 test("add social medias", async () => {
-    onRpc("website", "read", ({ args }) => {
-        expect(args[0]).toEqual([1]);
+    const websiteId = await getWebsiteId();
+
+    onRpc("website", "read", async ({ args }) => {
+        expect(args[0]).toEqual([websiteId]);
         expect(args[1]).toInclude("social_facebook");
         expect(args[1]).toInclude("social_twitter");
-        return [{ id: 1, social_facebook: "https://fb.com/odoo", social_twitter: false }];
+        return [{ id: websiteId, social_facebook: "https://fb.com/odoo", social_twitter: false }];
     });
 
     await setupEmptySocialMedia();
@@ -148,8 +153,9 @@ test("add social medias", async () => {
 });
 
 test("reorder social medias", async () => {
+    const websiteId = await getWebsiteId();
     onRpc("website", "read", ({ args }) => [
-        { id: 1, social_facebook: "https://fb.com/odoo", social_twitter: "https://x.com/odoo" },
+        { id: websiteId, social_facebook: "https://fb.com/odoo", social_twitter: "https://x.com/odoo" },
     ]);
 
     await setupEmptySocialMedia();
@@ -261,8 +267,10 @@ test("reorder social medias", async () => {
 });
 
 test("save social medias", async () => {
+    const websiteId = await getWebsiteId();
+
     onRpc("website", "read", ({ args }) => [
-        { id: 1, social_facebook: "https://fb.com/odoo", social_twitter: "https://x.com/odoo" },
+        { id: websiteId, social_facebook: "https://fb.com/odoo", social_twitter: "https://x.com/odoo" },
     ]);
     await setupEmptySocialMedia();
 
@@ -272,7 +280,7 @@ test("save social medias", async () => {
 
     let writeCalled = false;
     onRpc("website", "write", ({ args }) => {
-        expect(args[0]).toEqual([1]);
+        expect(args[0]).toEqual([websiteId]);
         expect(args[1]).toInclude(["social_facebook", "https://facebook.com/Odoo"]);
         expect(args[1]).toInclude(["social_twitter", "https://x.com/odoo"]);
         writeCalled = true;

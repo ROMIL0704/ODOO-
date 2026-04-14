@@ -14,6 +14,7 @@ import { MenuDialog } from "@website/components/dialog/edit_menu";
 import { SavePlugin } from "@html_builder/core/save_plugin";
 import { insertText } from "@html_editor/../tests/_helpers/user_actions";
 import { browser } from "@web/core/browser/browser";
+import { getWebsiteId } from "../get_website_id.hoot";
 
 defineWebsiteModels();
 
@@ -203,11 +204,12 @@ describe("EditMenuDialog", () => {
         is_homepage: false,
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
+        const websiteId = await getWebsiteId();
         mockService("website", {
             get currentWebsite() {
                 return {
-                    id: 1,
+                    id: websiteId,
                     default_lang_id: {
                         code: "en_US",
                     },
@@ -219,6 +221,8 @@ describe("EditMenuDialog", () => {
         });
     });
     test("after clicking on edit menu button, an EditMenuDialog should appear", async () => {
+        const websiteId = await getWebsiteId();
+
         const { el } = await setupEditor(
             `<ul class="top_menu">
                 <li>
@@ -235,7 +239,7 @@ describe("EditMenuDialog", () => {
         onRpc(({ model, method, args }) => {
             expect(model).toBe("website.menu");
             expect(method).toBe("get_tree");
-            expect(args[0]).toBe(1);
+            expect(args[0]).toBe(websiteId);
             expect(args[1]).toBe(null);
             expect.step("get_tree");
             return sampleMenuData;
@@ -261,6 +265,8 @@ describe("EditMenuDialog", () => {
     });
 
     test("after clicking on edit menu button in a sub-menu, an EditMenuDialog should appear", async () => {
+        const websiteId = await getWebsiteId();
+
         await setupEditor(
             `<ul class="nav" data-content_menu_id="4">
                 <li>
@@ -277,7 +283,7 @@ describe("EditMenuDialog", () => {
         onRpc(({ model, method, args }) => {
             expect(model).toBe("website.menu");
             expect(method).toBe("get_tree");
-            expect(args[0]).toBe(1);
+            expect(args[0]).toBe(websiteId);
             expect(args[1]).toBe(4);
             expect.step("get_tree");
             return sampleMenuData;
