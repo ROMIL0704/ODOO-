@@ -1012,6 +1012,11 @@ class TestCRMLead(TestCrmCommon):
         self.assertEqual(lead.phone, self.test_phone_data[1])
         self.assertFalse(lead.phone_sanitized)
 
+    def test_action_open_unassigned_opportunities(self):
+        action = self.sales_team_1.action_open_unassigned_opportunities()
+        self.assertEqual(action['context']['search_default_team_id'], [self.sales_team_1.id])
+        self.assertEqual(action['context']['default_team_id'], self.sales_team_1.id)
+
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
 class TestCRMLeadRotting(TestCrmCommon):
