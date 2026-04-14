@@ -50,12 +50,14 @@ export class ClickAndCollectAvailability extends Component {
      * @param {Object} combinationInfo - The information on the current product variant.
      * @return {void}
      */
-    _updateStateWithCombinationInfo (combinationInfo) {
+    _updateStateWithCombinationInfo(combinationInfo) {
         this.state.productId = combinationInfo.product_id;
         this.state.inStoreStockData = combinationInfo.in_store_stock_data;
         this.state.deliveryStockData = combinationInfo.delivery_stock_data;
         this.state.active = combinationInfo.is_combination_possible;
         this.state.uomId = combinationInfo.uom_id;
+        this.state.hasOutOfStockMessage = combinationInfo.has_out_of_stock_message;
+        this.state.outOfStockMessage = combinationInfo.out_of_stock_message;
     }
 
     /**
