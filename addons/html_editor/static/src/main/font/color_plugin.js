@@ -9,6 +9,7 @@ import {
 import { fillEmpty, unwrapContents } from "@html_editor/utils/dom";
 import {
     isEmptyBlock,
+    isIconElement,
     isRedundantElement,
     isTextNode,
     isWhitespace,
@@ -238,6 +239,7 @@ export class ColorPlugin extends Plugin {
                         .filter(
                             (n) =>
                                 isTextNode(n) ||
+                                isIconElement(n) ||
                                 (mode === "backgroundColor" &&
                                     n.classList.contains("o_selected_td"))
                         );
@@ -354,7 +356,7 @@ export class ColorPlugin extends Plugin {
                     ) ||
                     closestElement(node, "span");
 
-                const faNodes = font?.querySelectorAll(".fa");
+                const faNodes = font ? [...selectElements(font, ".fa")] : [];
                 if (faNodes && Array.from(faNodes).some((faNode) => faNode.contains(node))) {
                     return font;
                 }
