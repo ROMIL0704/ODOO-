@@ -1,13 +1,11 @@
 import { expect, test } from "@web/../lib/hoot/hoot";
 import { mountView } from "@web/../tests/_framework/view_test_helpers";
 import { defineResourceModels } from "../../resource_test_helpers";
-import { onRpc } from "@web/../tests/web_test_helpers";
 
 defineResourceModels();
 
 test.tags("desktop");
 test(`variable resource calendar visible in the form`, async () => {
-    onRpc("resource.calendar.attendance", "get_attendances", () => ({}))
     await mountView({
         resId: 1,
         resModel: "resource.calendar",

@@ -56,7 +56,7 @@
                     </group>
                     <group name="resource_details">
                         <group style="grid-template-columns: fit-content(50%) minmax(0, 1fr);" col="2">
-                            <field name="calendar_type" widget="calendar_type_confirm_radio" options="{'horizontal': true}" class="o_field_radio"/>
+                            <field name="calendar_type" widget="calendar_type_confirm_radio" options="{'horizontal': true}"/>
                             <field name="days_per_week" style="width: 10ch;" widget="float" options="{'hide_trailing_zeros': true}" readonly="calendar_type == 'fixed'"/>
                         </group>
                         <group col="2">

@@ -1,4 +1,3 @@
-/** @odoo-module **/
 import { radioField, RadioField } from "@web/views/fields/radio/radio_field";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
@@ -47,6 +46,7 @@ export class CalendarTypeConfirmRadioField extends RadioField {
 
 export const calendarTypeConfirmRadioField = {
     ...radioField,
+    additionalClasses: ["o_field_radio"],
     component: CalendarTypeConfirmRadioField,
     displayName: _t("Confirm the calendar type change"),
 };
