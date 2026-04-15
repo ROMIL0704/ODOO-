@@ -448,7 +448,7 @@ class PaymentTransaction(models.Model):
         )._post_process()
         return {"type": "ir.actions.client", "tag": "soft_reload"}
 
-    # === LIFECYCLE METHODS - INITIALIZATION === #
+    # === LIFECYCLE METHODS - CREATION === #
 
     @api.model
     def _compute_reference(self, provider_code, prefix=None, separator="-", **kwargs):  # noqa: ARG002
@@ -549,6 +549,8 @@ class PaymentTransaction(models.Model):
         """
         return ""
 
+    # === LIFECYCLE METHODS - PAYMENT FORM === #
+
     def _get_processing_values(self):
         """Return the values used to process the transaction.
 
@@ -641,6 +643,8 @@ class PaymentTransaction(models.Model):
         """
         self.ensure_one()
         return dict()
+
+    # === LIFECYCLE METHODS - OUTBOUND REQUESTS === #
 
     def _charge_with_token(self):
         """Pay the transaction with the given token.
@@ -828,7 +832,7 @@ class PaymentTransaction(models.Model):
             **custom_create_values,
         })
 
-    # === LIFECYCLE METHODS - RECORDING === #  # TODO ANV rename?
+    # === LIFECYCLE METHODS - PAYLOAD RECEPTION === #
 
     @api.model
     def _search_by_reference(self, provider_code, payment_data):
@@ -1307,8 +1311,6 @@ class PaymentTransaction(models.Model):
         """
         self.ensure_one()
 
-    # === GETTERS === #
-
     def _get_sent_message(self):
         """Return the message to log to state that the transaction has been created.
 
@@ -1387,6 +1389,8 @@ class PaymentTransaction(models.Model):
             received_message += Markup("<br/>") + self.state_message
 
         return received_message
+
+    # === GETTERS === #
 
     def _get_last(self):
         """Return the last transaction of the recordset.
