@@ -505,8 +505,11 @@ class HrVersion(models.Model):
                 merged_vals[key]['duration'] += vals.get('duration', 0.0)
                 source_fields = self._get_work_entry_source_fields()
                 for field in source_fields:
-                    if field in merged_vals[key] and field in vals:
-                        merged_vals[key][field] |= vals[field]
+                    if field in vals:
+                        if field in merged_vals[key]:
+                            merged_vals[key][field] += vals[field]
+                        else:
+                            merged_vals[key][field] = vals[field]
             else:
                 merged_vals[key] = vals.copy()
         return list(merged_vals.values())
