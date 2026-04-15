@@ -211,7 +211,7 @@
         </field>
     </record>
 
-    <record id="product_normal_website_form_view" model="ir.ui.view">
+    <record id="product_normal_form_view" model="ir.ui.view">
         <field name="name">product.normal.view.website</field>
         <field name="model">product.product</field>
         <field name="inherit_id" ref="product.product_normal_form_view"/>
