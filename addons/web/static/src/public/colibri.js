@@ -10,6 +10,15 @@ export const INITIAL_VALUE = Symbol("initial value");
 // Return this from event handlers to skip updateContent.
 export const SKIP_IMPLICIT_UPDATE = Symbol();
 
+const PROP_MAP = {
+    INPUT: new Set(["checked", "indeterminate", "value", "readonly", "readOnly", "disabled"]),
+    OPTION: new Set(["selected", "disabled"]),
+    TEXTAREA: new Set(["value", "readonly", "readOnly", "disabled"]),
+    SELECT: new Set(["value", "disabled"]),
+    BUTTON: new Set(["disabled"]),
+    OPTGROUP: new Set(["disabled"]),
+};
+
 export class Colibri {
     constructor(core, I, el) {
         this.el = el;
@@ -197,6 +206,11 @@ export class Colibri {
         }
     }
 
+    isProp(el, key) {
+        const set = PROP_MAP[el.tagName];
+        return set ? set.has(key) : false;
+    }
+
     applyAttr(el, attr, value, initialValue) {
         if (attr === "class") {
             if (typeof value !== "object") {
@@ -239,13 +253,18 @@ export class Colibri {
             if (value === INITIAL_VALUE) {
                 value = initialValue;
             }
-            if ([false, undefined, null].includes(value)) {
+            const isAttrProp = this.isProp(el, attr);
+            if (!isAttrProp && [false, undefined, null].includes(value)) {
                 el.removeAttribute(attr);
             } else {
                 if (value === true) {
                     value = attr;
                 }
-                el.setAttribute(attr, value);
+                if (isAttrProp) {
+                    el[attr] = value;
+                } else {
+                    el.setAttribute(attr, value);
+                }
             }
         }
     }
