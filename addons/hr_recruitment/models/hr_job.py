@@ -49,7 +49,10 @@ class HrJob(models.Model):
     user_id = fields.Many2one(
         "res.users",
         "Recruiter",
-        domain="[('share', '=', False), ('company_ids', '=?', company_id)]",
+        domain=lambda self: [
+            ('share', '=', False),
+            ('company_ids', '=?', self.company_id.id if self.company_id else None)
+        ],
         default=lambda self: self.env.user,
         tracking=True,
         help="The Recruiter will be the default value for all Applicants Recruiter's field in this job position. The Recruiter is automatically added to all meetings with the Applicant.",
@@ -64,7 +67,10 @@ class HrJob(models.Model):
     favorite_user_ids = fields.Many2many('res.users', 'job_favorite_user_rel', 'job_id', 'user_id', default=_get_default_favorite_user_ids)
     interviewer_ids = fields.Many2many(
         "res.users",
-        domain="[('share', '=', False), ('company_ids', '=?', company_id)]",
+        domain=lambda self: [
+            ('share', '=', False),
+            ('company_ids', '=?', self.company_id.id if self.company_id else None)
+        ],
         string="Interviewers",
         help="The Interviewers set on the job position can see all Applicants in it. They have access to the information, the attachments, the meeting management and they can refuse him. You don't need to have Recruitment rights to be set as an interviewer.",
     )
