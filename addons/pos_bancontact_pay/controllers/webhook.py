@@ -1,5 +1,12 @@
+import io
+
+import requests
+from PIL import Image
+
 from odoo import http
+from odoo.exceptions import ValidationError
 from odoo.http import request
+from odoo.tools.misc import file_path
 
 from odoo.addons.pos_bancontact_pay.controllers.signature import (
     BancontactSignatureValidation,
@@ -10,6 +17,49 @@ from odoo.addons.pos_bancontact_pay.errors.exceptions import (
 
 
 class BancontactPayController(http.Controller):
+
+    @http.route('/bancontact_pay/sticker/<int:payment_method_id>', type='http', auth='user')
+    def download_sticker(self, payment_method_id):
+        payment_method = request.env['pos.payment.method'].browse(payment_method_id)
+
+        lang = request.env.context.get('lang')
+        frame_lang = lang.split('_')[0] if lang else 'fr'
+        supported_frames = ['fr', 'nl']
+        if frame_lang not in supported_frames:
+            frame_lang = 'fr'
+
+        # load frame
+        frame_path = file_path(f'pos_bancontact_pay/static/img/frames/frame_{frame_lang}.png')
+        frame = Image.open(frame_path).convert("RGBA")
+
+        # fetch qr code
+        try:
+            qr_url = payment_method._generate_bancontact_sticker_url()
+        except ValidationError as e:
+            return http.Response(f"Error generating Bancontact sticker URL: {e}", status=400)
+        qr_response = requests.get(qr_url, timeout=10)
+        qr = Image.open(io.BytesIO(qr_response.content)).convert("RGBA")
+
+        # resize QR
+        qr_size = int(frame.width * 0.6)
+        qr = qr.resize((qr_size, qr_size))
+
+        # center QR
+        x = (frame.width - qr.width) // 2
+        y = (frame.height - qr.height) // 2
+        frame.paste(qr, (x, y), qr)
+
+        buffer = io.BytesIO()
+        frame.save(buffer, format="PNG")
+        content = buffer.getvalue()
+
+        filename = f"{payment_method.name}.png"
+        headers = [
+            ('Content-Type', 'image/png'),
+            ('Content-Disposition', f'attachment; filename="{filename}"'),
+        ]
+
+        return request.make_response(content, headers)
 
     @http.route(["/bancontact_pay/webhook"], type="http", auth="public", methods=["POST"], csrf=False)
     def bancontact_pay_webhook(self, config_id=None, ppid=None, mode=None):
