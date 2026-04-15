@@ -326,6 +326,17 @@ export class ProductPage extends Interaction {
     }
 
     /**
+     * Update the documents section of the product page.
+     */
+    _updateDocumentsSection(productContainer, newDocumentsSection) {
+        const documentsSection = productContainer.querySelector('#product_documents');
+        if (documentsSection && newDocumentsSection) {
+            documentsSection.insertAdjacentHTML('beforebegin', markup(newDocumentsSection));
+            documentsSection.remove();
+        }
+    }
+
+    /**
      * Toggles the disabled class on the parent element and the "add to cart" and "buy now" buttons
      * depending on whether the current combination is possible.
      *
@@ -673,6 +684,7 @@ export class ProductPage extends Interaction {
         // Only update the images, tags and packaging selector if the product has changed.
         if (!combination.no_product_change) {
             this._updateProductImages(parent.closest('#product_detail_main'), combination.carousel);
+            this._updateDocumentsSection(parent.closest('#product_detail_main'), combination.documents);
             const productTags = parent.querySelector('.o_product_tags');
             productTags?.insertAdjacentHTML('beforebegin', htmlEscape(combination.product_tags));
             productTags?.remove();

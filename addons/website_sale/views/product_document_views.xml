@@ -7,7 +7,7 @@
         <field name="inherit_id" ref="sale.product_document_form"/>
         <field name="arch" type="xml">
             <sheet position="inside">
-                <group name="website_sale" string="E-commerce" invisible="res_model == 'product.product'">
+                <group name="website_sale" string="E-commerce">
                     <field name="shown_on_product_page"/>
                 </group>
             </sheet>
@@ -20,7 +20,7 @@
         <field name="inherit_id" ref="sale.product_document_kanban"/>
         <field name="arch" type="xml">
             <xpath expr="//main/div" position="inside">
-                <div class="d-flex mt-2" invisible="res_model == 'product.product'">
+                <div class="d-flex mt-2">
                     <span>Publish on website</span>
                     <field name="shown_on_product_page" class="ms-2" widget="boolean_toggle"/>
                 </div>
