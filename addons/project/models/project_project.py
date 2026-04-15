@@ -232,6 +232,7 @@ class ProjectProject(models.Model):
             project.google_map_iframe = Markup("""
                 <iframe
                     loading="lazy"
+                    class="o_project_map_iframe"
                     src="https://www.google.com/maps?{query_params}">
                 </iframe>
             """).format(query_params=query_params)
