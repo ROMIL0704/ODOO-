@@ -27,8 +27,10 @@ export class ResourceCalendarAttendancePopover extends Component {
         recordProps: { type: Object },
         archInfo: { type: Object },
         context: { type: Object },
-        delta: { type: Number, optional: true },
+        delta: { type: Object, optional: true },
+        isAllDay: { type: Boolean, optional: true },
     };
+
     static additionalFieldsToFetch = [
         { name: "calendar_id", type: "many2one", readonly: false },
         { name: "display_name", type: "char", readonly: false },
@@ -70,12 +72,19 @@ export class ResourceCalendarAttendancePopover extends Component {
                     root.canSaveOnUpdate = false;
                     if (this.props.delta) {
                         const start = this.getDateWithDelta(this.props.startOcurrenceDateTime)
-                        const end = this.getDateWithDelta(this.props.endOcurrenceDateTime)
-                        root.update({
-                            date: start,
-                            hour_from: start.hour + start.minute / 60,
-                            hour_to: end.hour + end.minute / 60,
-                        });
+                        if (this.props.isAllDay) {
+                            root.update({
+                                date: start,
+                                duration_based: true,
+                            });
+                        } else {
+                            const end = this.getDateWithDelta(this.props.endOcurrenceDateTime)
+                            root.update({
+                                date: start,
+                                hour_from: start.hour + start.minute / 60,
+                                hour_to: end.hour + end.minute / 60,
+                            });
+                        }
                     }
                 },
                 onRecordChanged: (record, changes) => {

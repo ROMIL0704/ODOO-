@@ -80,7 +80,9 @@ export class ResourceCalendarAttendanceCalendarCommonRenderer extends CalendarCo
             );
             dropTarget.fcSeg = info.el.fcSeg
             record.delta = info.delta;
+            record.isAllDay = info.event.allDay;
             this.openPopover(dropTarget, record);
+            this.highlightEvent(info.event, "fc-event-mirror");
             this.popoverPromise.promise.then(() => {
                 this.props.model.load()
             });
@@ -145,6 +147,16 @@ export class ResourceCalendarAttendanceCalendarCommonRenderer extends CalendarCo
         return res;
     }
 
+    fcEventToRecord(event) {
+        const { allDay, extendedProps } = event;
+        const res = super.fcEventToRecord(...arguments)
+        if (allDay) {
+            res.isAllDay = allDay;
+            res.end = res.start.plus({ hour: extendedProps.forcedDuration });
+        }
+        return res;
+    }
+
     /**
      * @override
      */
@@ -158,6 +170,7 @@ export class ResourceCalendarAttendanceCalendarCommonRenderer extends CalendarCo
             archInfo: this.resourceCalendarAttendancePopoverService.archInfo,
             context: this.props.model.meta.context,
             delta: record?.delta,
+            isAllDay: record?.isAllDay,
         };
     }
 

@@ -17,7 +17,7 @@ export class ResourceCalendarAttendancePopoverService {
     }
 
     /**
-     * Load the work entry popover view and extract the recordProps and archInfo.
+     * Load the resource popover view and extract the recordProps and archInfo.
      * @param additionalFieldsToFetch
      */
     async loadPopoverView(additionalFieldsToFetch) {

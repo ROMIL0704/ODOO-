@@ -26,6 +26,7 @@ beforeEach(async () => {
 
 test.tags("desktop");
 test(`resource calendar week multi select creation`, async () => {
+    onRpc("resource.calendar.attendance", "get_attendances", () => ({}))
     await mountView({
         resModel: "resource.calendar.attendance",
         type: "calendar",

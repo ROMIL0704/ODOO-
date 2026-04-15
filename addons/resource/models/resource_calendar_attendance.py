@@ -54,10 +54,12 @@ class ResourceCalendarAttendance(models.Model):
     _description = "Work Detail"
     _order = 'sequence, date, dayofweek, hour_from'
 
-    hour_from = fields.Float(string='Work from', default=0, required=True, index=True,
+    hour_from = fields.Float(string='Work from', compute="_compute_hours", store=True, default=0,
+        readonly=False, required=True, index=True, precompute=True,
         help="Start and End time of working.\n"
              "A specific value of 24:00 is interpreted as 23:59:59.999999.")
-    hour_to = fields.Float(string='Work to', default=0, required=True)
+    hour_to = fields.Float(string='Work to', compute="_compute_hours", store=True, default=0,
+        readonly=False, required=True, precompute=True)
     # For the hour duration, the compute function is used to compute the value
     # unambiguously, while the duration in days is computed for the default
     # value but can be manually overridden.
@@ -302,10 +304,17 @@ class ResourceCalendarAttendance(models.Model):
             elif not attendance.dayofweek:  # default value
                 attendance.dayofweek = '0'
 
-    @api.depends('hour_from', 'hour_to')
+    @api.depends('hour_from', 'hour_to', 'duration_based')
     def _compute_duration_hours(self):
         for attendance in self:
-            attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
+            if not attendance.duration_based:
+                attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
+
+    @api.depends('duration_based')
+    def _compute_hours(self):
+        for attendance in self:
+            if attendance.duration_based:
+                attendance.hour_from = attendance.hour_to = 0
 
     @api.depends('recurrency', 'recurrency_end_type', 'recurrency_type', 'recurrency_interval', 'recurrency_count', 'date')
     def _compute_recurrency_until(self):

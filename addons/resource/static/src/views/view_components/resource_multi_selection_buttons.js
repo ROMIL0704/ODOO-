@@ -16,6 +16,7 @@ export class ResourceMultiSelectionButtons extends MultiSelectionButtons {
         this.multiCreateRecordProps.hooks = {
             onRootLoaded: (root) => {
                 root.canSaveOnUpdate = false;
+                // To force the recompute of the recurrency_until
                 if (root.data.recurrency && root.data.recurrency_end_type !== 'date') {
                     root.update({ recurrency_end_type: root.data.recurrency_end_type });
                 }

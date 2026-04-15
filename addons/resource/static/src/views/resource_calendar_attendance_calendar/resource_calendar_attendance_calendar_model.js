@@ -50,7 +50,7 @@ export class ResourceCalendarAttendanceCalendarModel extends CalendarModel {
         try {
             await super.updateRecord(...arguments);
         } catch (error) {
-            this.notification.add(_t(error.data.message), { type: "danger" });
+            this.notification.add(_t(error.data?.message ?? error), { type: "danger" });
             await this.load();
         }
     }
@@ -99,13 +99,14 @@ export class ResourceCalendarAttendanceCalendarModel extends CalendarModel {
             data["hour_to"] = end.hour + end.minute / 60;
         } else {
             data["duration_based"] = true;
+            data["duration_hours"] = (end-start)/36e5;
             data["hour_from"] = 0;
             data["hour_to"] = 0;
         }
         delete data.name;
         return data;
     }
-   
+
     /**
      * @override
      */

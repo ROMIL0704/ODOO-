@@ -2,13 +2,14 @@ import { animationFrame, click, expect, test } from "@web/../lib/hoot/hoot";
 import { mountView } from "@web/../tests/_framework/view_test_helpers";
 import { defineResourceModels } from "../../resource_test_helpers";
 import { ResourceCalendar } from "../../mock_server/mock_models/resource_calendar";
-import { findComponent } from "@web/../tests/web_test_helpers";
+import { findComponent, onRpc } from "@web/../tests/web_test_helpers";
 import { CalendarTypeConfirmRadioField } from "@resource/views/fields/calendar_type_confirm_radio/calendar_type_confirm_radio_field";
 
 defineResourceModels();
 
 test.tags("desktop");
 test(`switch calendar_type of a used calendar`, async () => {
+    onRpc("resource.calendar.attendance", "get_attendances", () => ({}))
     ResourceCalendar.prototype.is_calendar_referenced = () => true;
     const view = await mountView({
         resId: 1,
