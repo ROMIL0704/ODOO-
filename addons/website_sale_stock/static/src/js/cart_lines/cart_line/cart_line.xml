@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates>
+    <t t-inherit="website_sale.CartLinesQuantity" t-inherit-mode="extension">
+        <button name="add_quantity" position="attributes">
+            <attribute name="t-on-click">
+                this.props.line.max_qunantity == this.props.line.displayed_quantity ? () => {} : () => this.updateQuantity(this.state.quantity + 1)
+            </attribute>
+        </button>
+    </t>
+</templates>
