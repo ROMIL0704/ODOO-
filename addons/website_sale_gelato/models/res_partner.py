@@ -1,3 +1,5 @@
+# Part of Odoo. See LICENSE file for full copyright and licensing details.
+
 from odoo import models
 from odoo.exceptions import ValidationError
 
@@ -13,7 +15,6 @@ class ResPartner(models.Model):
         :rtype: bool
         """
         res = super()._check_delivery_address(**kwargs)
-        # NOTE VFE: comes from _prepare_checkout_page_values => _prepare_address_data => here
         order_sudo = kwargs.get("order_sudo")
         if not res or not order_sudo:
             return res

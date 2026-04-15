@@ -17,7 +17,7 @@ export class ExpressCheckout extends Interaction {
         const expressCheckoutForm = this._getExpressCheckoutForm();
         if (expressCheckoutForm) {
             const providerData = expressCheckoutForm.dataset;
-            this._updatePaymentContext(providerData)
+            this._updatePaymentContext(providerData);
             await this._prepareExpressCheckoutForm(providerData);
         }
     }

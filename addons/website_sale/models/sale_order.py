@@ -1008,12 +1008,7 @@ class SaleOrder(models.Model):
         :rtype: bool
         """
         self.ensure_one()
-
-        if not self.order_line:
-            self._add_info_alert(self.env._("Your cart is empty!"))
-            return False  # Block the customer
-
-        return True
+        return self.order_line  # Empty cart => block the customer
 
     def _is_cart_ready_for_payment(self):
         """Whether the cart is ready to be confirmed and proceed to the checkout "Payment" step:
@@ -1097,14 +1092,10 @@ class SaleOrder(models.Model):
             return True
         return False
 
-    def _is_cart_ready(self):
-        """Whether the cart is free of errors or should the customer be blocked at the current
-        checkout step to fix them.
-
-        :return: True if the cart does not have a blocking alert, False otherwise.
-        :rtype: bool
-        """
-        return not any(alert.get("blocking") for alert in self._get_alerts())
+    def _has_blocking_alerts(self):
+        """Whether the cart has pending errors that should be resolved before proceeding further in
+        the checkout."""
+        return any(alert.get("blocking") for alert in self._get_alerts())
 
     def _add_blocking_alert(self, message: str, /, **kwargs):
         """Add an alert of 'danger' level blocking the navigation to the next checkout step."""

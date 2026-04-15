@@ -192,8 +192,6 @@ class SaleOrder(models.Model):
         :rtype: bool
         """
         self.ensure_one()
-        if not self._has_deliverable_products():
-            return True
 
         if delivery_method.delivery_type == "in_store":
             wh_ids = delivery_method.warehouse_ids.ids

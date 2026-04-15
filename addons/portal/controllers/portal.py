@@ -806,8 +806,6 @@ class CustomerPortal(Controller):
     def portal_address_country_info(self, country, address_type, **kw):
         address_fields = country.get_address_fields()
         if address_type == 'billing':
-            # NOTE VFE: kw wasn't fowarded before, however, it should be empty in standard code.
-            # not sure about overrides from partners. if unsafe, we remove kw forward
             required_fields = self.env["res.partner"]._get_mandatory_billing_address_fields(
                 country, **kw
             )

@@ -349,7 +349,7 @@ class Cart(PaymentPortal):
         IrUiView = request.env["ir.ui.view"]
 
         return {
-            "cart_ready": order_sudo._is_cart_ready(),
+            "cart_has_blocking_alerts": order_sudo._has_blocking_alerts(),
             "cart_quantity": order_sudo.cart_quantity,
             "amount": order_sudo.amount_total,
             "minor_amount": payment_utils.to_minor_currency_units(

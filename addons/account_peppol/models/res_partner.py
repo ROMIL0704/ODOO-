@@ -288,7 +288,6 @@ class ResPartner(models.Model):
     def _get_mandatory_billing_address_fields(self, country_sudo, **kwargs):
         mandatory_fields = super()._get_mandatory_billing_address_fields(country_sudo, **kwargs)
 
-        # NOTE VFE: Forwarded from /my/address/submit all the way here
         sending_method = kwargs.get('invoice_sending_method')
         if sending_method == 'peppol':
             mandatory_fields.update({'peppol_eas', 'peppol_endpoint', 'invoice_edi_format'})

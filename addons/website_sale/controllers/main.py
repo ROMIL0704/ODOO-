@@ -1651,7 +1651,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
         checkout_page_values = {
             "sale_order": order,
             "website_sale_order": order,
-            "cart_ready": order._is_cart_ready(),
+            "cart_has_blocking_alerts": order._has_blocking_alerts(),
             "partner": order.partner_invoice_id,
             "order": order,
             "only_services": order.only_services,
@@ -1666,7 +1666,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "landing_route": "/shop/payment/validate",
             "sale_order_id": order.id,  # Allow Stripe to check if tokenization is required.
         }
-        if not checkout_page_values["cart_ready"]:
+        if checkout_page_values["cart_has_blocking_alerts"]:
             payment_form_values.pop("payment_methods_sudo", "")
             payment_form_values.pop("tokens_sudo", "")
         return checkout_page_values | payment_form_values

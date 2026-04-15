@@ -32,7 +32,7 @@ function updateCartNavBar(data) {
 
     updateCartSummary(data);
 
-    if (data.cart_ready) {
+    if (!data.cart_has_blocking_alerts) {
         document.querySelector("a[name='website_sale_main_button']")?.classList.remove('disabled');
     } else {
         document.querySelector("a[name='website_sale_main_button']")?.classList.add('disabled');
