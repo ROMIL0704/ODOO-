@@ -702,7 +702,7 @@
         <t t-set="attrib_categories" t-value="product.valid_product_template_attribute_line_ids._prepare_categories_for_display()"/>
         <t t-set="extra_fields_by_category" t-value="website.get_extra_spec_fields_by_category()"/>
         <t t-set="has_extra_fields" t-value="any(
-            (product_variant.sudo()[ef.name] if ef.field_model == 'product.product' else product.sudo()[ef.name])
+            (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
             for fields in extra_fields_by_category.values()
             for ef in fields
         )"/>
@@ -1343,7 +1343,7 @@
         <t t-set="attrib_categories" t-value="product.valid_product_template_attribute_line_ids._prepare_categories_for_display()"/>
         <t t-set="extra_fields_by_category" t-value="website.get_extra_spec_fields_by_category()"/>
         <t t-set="has_extra_fields" t-value="any(
-            (product_variant.sudo()[ef.name] if ef.field_model == 'product.product' else product.sudo()[ef.name])
+            (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
             for fields in extra_fields_by_category.values()
             for ef in fields
         )"/>
@@ -1362,7 +1362,7 @@
                                         <t t-set="category_attrib_lines" t-value="attrib_categories[category]"/>
                                         <t t-set="category_extra_fields" t-value="extra_fields_by_category.get(category, website.env['website.sale.extra.field'])"/>
                                         <t t-set="has_visible_extra_fields" t-value="any(
-                                            (product_variant.sudo()[ef.name] if ef.field_model == 'product.product' else product.sudo()[ef.name])
+                                            (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
                                             for ef in category_extra_fields
                                         )"/>
                                         <div t-if="category_attrib_lines or has_visible_extra_fields" class="col-lg-6">
@@ -1373,7 +1373,7 @@
                                 <t t-foreach="extra_fields_by_category" t-as="ef_category">
                                     <t t-if="not attrib_categories or ef_category not in attrib_categories">
                                         <t t-set="has_visible_fields" t-value="any(
-                                            (product_variant.sudo()[ef.name] if ef.field_model == 'product.product' else product.sudo()[ef.name])
+                                            (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
                                             for ef in extra_fields_by_category[ef_category]
                                         )"/>
                                         <div t-if="has_visible_fields" class="col-lg-6">
@@ -1421,7 +1421,7 @@
                 <t t-set="category_attrib_lines" t-value="attrib_categories[category]"/>
                 <t t-set="category_extra_fields" t-value="extra_fields_by_category.get(category, website.env['website.sale.extra.field'])"/>
                 <t t-set="has_visible_extra_fields" t-value="any(
-                    ((product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name]) if ef.field_model == 'product.product' else product.sudo()[ef.name])
+                    (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
                     for ef in category_extra_fields
                 )"/>
                 <t t-if="category_attrib_lines or has_visible_extra_fields">
@@ -1455,7 +1455,7 @@
             <t t-foreach="extra_fields_by_category" t-as="ef_category">
                 <t t-if="ef_category not in attrib_categories">
                     <t t-set="has_visible_fields" t-value="any(
-                        ((product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name]) if ef.field_model == 'product.product' else product.sudo()[ef.name])
+                        (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
                         for ef in extra_fields_by_category[ef_category]
                     )"/>
                     <t t-if="has_visible_fields">
@@ -1489,7 +1489,7 @@
                 </t>
             </t>
             <t t-set="has_any_spec_content" t-value="attrib_categories or any(
-                ((product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name]) if ef.field_model == 'product.product' else product.sudo()[ef.name])
+                (product_variant.sudo()[ef.name] if product_variant else product.sudo()[ef.name])
                 for fields in extra_fields_by_category.values()
                 for ef in fields
             )"/>
@@ -1548,9 +1548,12 @@
             <!-- Extra fields -->
             <t t-if="category_extra_fields">
                 <t t-foreach="category_extra_fields" t-as="extra_field">
+                    <!-- Always read from variant first (handles proxy fields like weight/volume
+                         correctly for multi-variant products); fall back to template when no
+                         variant is resolved yet. -->
                     <t t-set="field_value" t-value="
-                        (product_variant.sudo()[extra_field.name] if product_variant else False)
-                        if extra_field.field_model == 'product.product'
+                        product_variant.sudo()[extra_field.name]
+                        if product_variant
                         else product.sudo()[extra_field.name]
                     "/>
                     <tr t-if="field_value" t-att-data-extra-field-id="extra_field.id">
@@ -1558,13 +1561,25 @@
                             <span t-out="extra_field.label"/>
                         </td>
                         <td t-attf-class="w-50 pe-0 text-muted text-end text-break {{extra_field_last and is_accordion and 'border-bottom-0' or ''}}">
-                            <t t-if="extra_field.field_id.ttype != 'binary'">
-                                <span t-out="field_value.name if extra_field.field_id.ttype == 'many2one' else field_value"/>
+                            <t t-if="extra_field.field_id.ttype == 'binary'">
+                                <!-- Use variant record for binary when a variant is available,
+                                     otherwise fall back to the template record. -->
+                                <t t-if="product_variant">
+                                    <a target="_blank" t-attf-href="/web/content/product.product/#{product_variant.id}/#{extra_field.name}?download=1">
+                                        <i class="fa fa-file"/>
+                                    </a>
+                                </t>
+                                <t t-else="">
+                                    <a target="_blank" t-attf-href="/web/content/product.template/#{product.id}/#{extra_field.name}?download=1">
+                                        <i class="fa fa-file"/>
+                                    </a>
+                                </t>
+                            </t>
+                            <t t-elif="extra_field.field_id.ttype == 'float'">
+                                <span t-out="'%.2f' % field_value"/>
                             </t>
                             <t t-else="">
-                                <a target="_blank" t-attf-href="/web/content/product.template/#{product.id}/#{extra_field.name}?download=1">
-                                    <i class="fa fa-file"/>
-                                </a>
+                                <span t-out="field_value.name if extra_field.field_id.ttype == 'many2one' else field_value"/>
                             </t>
                         </td>
                     </tr>

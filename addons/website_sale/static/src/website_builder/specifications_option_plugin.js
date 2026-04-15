@@ -114,18 +114,12 @@ class SpecificationsPlugin extends Plugin {
         if (!this._loadedSpecs) {
             const websiteId = this.services.website.currentWebsite.id;
 
-            const allowedFieldNames = await this.services.orm.call(
-                "website.sale.extra.field",
-                "get_allowed_field_names",
-                []
-            );
-
             const [rawFields, categories, extraFields] = await Promise.all([
                 this.services.orm.searchRead(
                     "ir.model.fields",
                     [
-                        ["model", "in", ["product.template", "product.product"]],
-                        ["name", "in", allowedFieldNames],
+                        ["model", "=", "product.template"],
+                        ["ttype", "in", ["char", "binary", "float"]],
                     ],
                     ["id", "name", "field_description", "model"]
                 ),
@@ -141,13 +135,7 @@ class SpecificationsPlugin extends Plugin {
                 ),
             ]);
 
-            const fieldsByName = {};
-            for (const field of rawFields) {
-                if (!fieldsByName[field.name] || field.model === "product.product") {
-                    fieldsByName[field.name] = field;
-                }
-            }
-            const fields = Object.values(fieldsByName);
+            const fields = rawFields;
 
             this._categories.splice(0, this._categories.length, ...categories);
             this._extraFields.splice(0, this._extraFields.length, ...extraFields);
