@@ -33,7 +33,7 @@ declare module "plugins" {
     import { apply_custom_css_style_overrides } from "@html_builder/core/core_builder_action_plugin";
     import { on_bg_color_updated_handlers } from "@html_builder/core/color_style_plugin";
     import { reload_context_processors } from "@html_builder/core/utils";
-    import { uncrossable_element_selector, restricted_to_paragraph_blocks_selector, ignore_ctrl_a_predicates } from "@html_builder/core/builder_selection_restriction_plugin";
+    import { uncrossable_element_selector, ignore_ctrl_a_predicates } from "@html_builder/core/builder_selection_restriction_plugin";
 
     interface SharedMethods {
         // Main
@@ -156,6 +156,5 @@ declare module "plugins" {
         snippet_preview_dialog_bundles: snippet_preview_dialog_bundles;
         builder_options_render_context: builder_options_render_context;
         uncrossable_element_selector: uncrossable_element_selector;
-        restricted_to_paragraph_blocks_selector: restricted_to_paragraph_blocks_selector;
     }
 }

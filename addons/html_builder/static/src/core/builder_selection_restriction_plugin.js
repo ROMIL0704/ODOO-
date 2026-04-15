@@ -7,9 +7,10 @@ import { closestElement } from "@html_editor/utils/dom_traversal";
 /** @typedef {import("plugins").CSSSelector} CSSSelector */
 /**
  * @typedef {CSSSelector[]} uncrossable_element_selector
- * @typedef {CSSSelector[]} restricted_to_paragraph_blocks_selector
+ * CSS selectors of elements that should not be crossed by the selection.
  *
  * @typedef {((selection: EditorSelection) => boolean)[]} ignore_ctrl_a_predicates
+ *  Cases where nothing should be done when pressing ctrl + a.
  */
 
 export class BuilderSelectionRestrictionPlugin extends Plugin {
@@ -18,45 +19,29 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
 
     /** @type {import("plugins").BuilderResources} */
     resources = {
-        // uncrossable_element_selector: CSS selectors of elements that should
-        // not be crossed by the selection.
-        uncrossable_element_selector: [
-            "blockquote",
-            "figcaption",
-            "form",
-            "div",
-            "section",
-            ".alert",
-            ".row",
-        ],
+        uncrossable_element_selector: ["blockquote", "form", "div", "section", ".row"],
     };
 
     setup() {
-        this.uncrossableSelectors = [
-            ...new Set(this.getResource("uncrossable_element_selector")),
-        ].join(", ");
-        this.restrictedToPSelectors = [
-            ...new Set(this.getResource("restricted_to_paragraph_blocks_selector")),
-        ].join(", ");
-        this.isCtrlAIgnoredPredicate = (selection) =>
-            this.getResource("ignore_ctrl_a_predicates").some((fn) => fn(selection));
+        this.uncrossableSelectors = this.getResource("uncrossable_element_selector").join(", ");
+        this.isCtrlAIgnored = (selection) =>
+            this.checkPredicates("ignore_ctrl_a_predicates", selection) ?? false;
 
         // Check if the selection has been corrected to avoid multiple
         // corrections.
-        this.isSelectionCorrected = false;
+        this.shouldUpdateContainers = false;
 
         this.addDomListener(this.editable.ownerDocument, "keydown", (ev) => {
-            if (getActiveHotkey(ev) !== "control+a") {
-                return;
+            if (getActiveHotkey(ev) === "control+a") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.onCtrlAKeydown();
             }
-            ev.preventDefault();
-            ev.stopPropagation();
-            this.onCtrlAKeydown();
         });
         this.addDomListener(this.document, "mouseup", this.restrictMouseSelection);
         this.addDomListener(this.document, "touchend", this.restrictMouseSelection);
 
-        // doing this manually instead of using addDomListener. This is because
+        // Doing this manually instead of using addDomListener. This is because
         // addDomListener will ignore all events from protected targets. But in
         // our case, we still want to update the containers.
         this.onClick = this.onClick.bind(this);
@@ -77,8 +62,8 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
      */
     onClick(ev) {
         this.dependencies.operation.next(() => {
-            if (this.isSelectionCorrected) {
-                this.isSelectionCorrected = false;
+            if (this.shouldUpdateContainers) {
+                this.shouldUpdateContainers = false;
                 return;
             }
             this.dependencies.builderOptions.updateContainers(ev.target);
@@ -94,16 +79,23 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
         const currentSelectionIsInEditable =
             documentSelectionIsInEditable && this.dependencies.selection.editableDocumentHasFocus();
         const { anchorNode } = editableSelection;
-        if (!currentSelectionIsInEditable || this.isCtrlAIgnoredPredicate(editableSelection)) {
+        if (!currentSelectionIsInEditable || this.isCtrlAIgnored(editableSelection)) {
             return;
         }
 
+        // Restrict the selection to not select the whole document.
         const restrictingEl = this.getRestrictingElement(anchorNode);
         this.selectAllInElement(restrictingEl);
+        if (this.shouldUpdateContainers) {
+            const selection = this.dependencies.selection.getEditableSelection();
+            this.dependencies.builderOptions.updateContainers(
+                closestElement(selection.commonAncestorContainer)
+            );
+        }
     }
 
     /**
-     * Restricts the mouse selection inside paragraph or div.
+     * Restricts the mouse selection inside the closest paragraph or div.
      *
      * @param {Event} ev
      */
@@ -119,17 +111,22 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
 
         const restrictingEl = this.getRestrictingElement(anchorNode);
         this.restrictSelectionInElement(editableSelection, restrictingEl);
+        if (this.shouldUpdateContainers) {
+            const selection = this.dependencies.selection.getEditableSelection();
+            this.dependencies.builderOptions.updateContainers(
+                closestElement(selection.commonAncestorContainer)
+            );
+        }
     }
 
     /**
-     * Extend the selection to the whole element side by aide to properly
-     * handle uncrossable elements, see uncrossable_element_selector.
+     * Extends the selection to the whole element, while properly handling
+     * the uncrossable elements.
      *
      * @param {Element} element
      */
     selectAllInElement(element) {
         let selection = this.dependencies.selection.getEditableSelection();
-        const { focusNode, focusOffset } = selection;
 
         const [newAnchorNode, newAnchorOffset] = getDeepestPosition(element, 0);
         const [newFocusNode, newFocusOffset] = getDeepestPosition(element, nodeSize(element));
@@ -137,8 +134,8 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
         // First extend the selection to the start of the element from the
         // focusNode.
         this.dependencies.selection.setSelection({
-            anchorNode: focusNode,
-            anchorOffset: focusOffset,
+            anchorNode: selection.focusNode,
+            anchorOffset: selection.focusOffset,
             focusNode: newAnchorNode,
             focusOffset: newAnchorOffset,
         });
@@ -172,20 +169,6 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
         // restrict to paragraph blocks.
         const closestDivEl = closestElement(anchorNode, "div");
 
-        if (this.restrictedToPSelectors) {
-            const closestPRestrictedEl = closestElement(anchorNode, this.restrictedToPSelectors);
-            if (closestPRestrictedEl && !closestPRestrictedEl.contains(closestDivEl)) {
-                const closestPEl = closestElement(anchorNode, "p");
-                if (!closestPEl) {
-                    console.warn(
-                        "The anchordeNode of the selection is not inside a <p> element, the selection restriction plugin might not work properly",
-                        anchorNode
-                    );
-                    return closestElement(anchorNode);
-                }
-                return closestElement(anchorNode, "p");
-            }
-        }
         if (!closestDivEl) {
             console.warn(
                 "The anchordeNode of the selection is not inside a <div> element, the selection restriction plugin might not work properly",
@@ -246,7 +229,7 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
     }
 
     /**
-     * Corrects the current editablale selection if any uncrossable element is
+     * Corrects the current editable selection if any uncrossable element is
      * crossed, see uncrossable_element_selector.
      */
     correctSelectionOnUncrossable() {
@@ -271,10 +254,7 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
         // If no uncrossable element is selected, no need to correct the
         // selection.
         if (selectedNodes.every((node) => !node.matches(this.uncrossableSelectors))) {
-            this.dependencies.builderOptions.updateContainers(
-                closestElement(selection.commonAncestorContainer)
-            );
-            this.isSelectionCorrected = true;
+            this.shouldUpdateContainers = true;
             return;
         }
 
@@ -286,59 +266,64 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
         let tempFocusNode;
         for (const node of selectedNodes) {
             if (this.isNodeSelectionUncrossable(node, selectedNodes)) {
-                let newfocusNode, newfocusOffset;
-                // the selection is inside one uncrossable node, no need to
-                // correct it
-                if (node.contains(anchorNode) && node.contains(focusNode)) {
-                    break;
-                } else if (!node.contains(anchorNode)) {
-                    // the node is not the first selected node and it's
-                    // uncrossable, we need to move the focusNode
-                    // before/after this uncrossable node
+                let newFocusNode, newFocusOffset;
+                if (!node.contains(anchorNode)) {
+                    // If the anchor is inside the same uncrossable ancestor as
+                    // this node, no boundary is being crossed, both anchor and
+                    // node are on the same side, so we skip it.
+                    const closestUncrossable = closestElement(node, this.uncrossableSelectors);
+                    if (
+                        closestUncrossable &&
+                        closestUncrossable !== node &&
+                        closestUncrossable.contains(anchorNode)
+                    ) {
+                        tempFocusNode = node;
+                        continue;
+                    }
+                    // The node is not the first selected node and it's
+                    // uncrossable, we need to move the focusNode before
+                    // this uncrossable node (or after if we are selecting to
+                    // the left).
                     if (direction === DIRECTIONS.RIGHT) {
                         tempFocusNode = node.previousElementSibling || tempFocusNode;
-                        [newfocusNode, newfocusOffset] = getDeepestPosition(
+                        [newFocusNode, newFocusOffset] = getDeepestPosition(
                             tempFocusNode,
                             nodeSize(tempFocusNode)
                         );
                     } else {
                         tempFocusNode = node.nextElementSibling || tempFocusNode;
-                        [newfocusNode, newfocusOffset] = getDeepestPosition(tempFocusNode, 0);
+                        [newFocusNode, newFocusOffset] = getDeepestPosition(tempFocusNode, 0);
                     }
 
                     selection = this.dependencies.selection.setSelection({
                         anchorNode,
                         anchorOffset,
-                        focusNode: newfocusNode,
-                        focusOffset: newfocusOffset,
+                        focusNode: newFocusNode,
+                        focusOffset: newFocusOffset,
                     });
-                    break;
-                } else {
-                    // the node is the first selected node and it's uncrossable,
-                    // we need to move the focusNode to the end/start of the
-                    // uncrossable node
+                } else if (!node.contains(focusNode)) {
+                    // The node is the first selected node and it's uncrossable,
+                    // we need to move the focusNode to the end of the uncrossable
+                    // node (or to the start if we are selecting to the left).
                     if (direction === DIRECTIONS.RIGHT) {
-                        [newfocusNode, newfocusOffset] = getDeepestPosition(node, nodeSize(node));
+                        [newFocusNode, newFocusOffset] = getDeepestPosition(node, nodeSize(node));
                     } else {
-                        [newfocusNode, newfocusOffset] = getDeepestPosition(node, 0);
+                        [newFocusNode, newFocusOffset] = getDeepestPosition(node, 0);
                     }
 
                     selection = this.dependencies.selection.setSelection({
                         anchorNode,
                         anchorOffset,
-                        focusNode: newfocusNode,
-                        focusOffset: newfocusOffset,
+                        focusNode: newFocusNode,
+                        focusOffset: newFocusOffset,
                     });
-                    break;
                 }
+                break;
             } else {
                 tempFocusNode = node;
             }
         }
 
-        this.dependencies.builderOptions.updateContainers(
-            closestElement(selection.commonAncestorContainer)
-        );
-        this.isSelectionCorrected = true;
+        this.shouldUpdateContainers = true;
     }
 }
