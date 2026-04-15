@@ -50,7 +50,7 @@ class PaymentProvider(models.Model):
     # === BUSINESS METHODS === #
 
     def _redsys_get_api_url(self):
-        if self.state == "enabled":
+        if not self.is_test:
             api_url = "https://sis.redsys.es/sis/realizarPago"
         else:  # 'test'
             api_url = "https://sis-t.redsys.es:25443/sis/realizarPago"
@@ -71,9 +71,7 @@ class PaymentProvider(models.Model):
         decoded_key = base64.b64decode(secret_key)
         # 2. Derive the signature key by 3DES-encrypting the transaction (Ds_Merchant_Order).
         encoded_order = reference.encode().ljust(16, b"\x00")
-        cipher = Cipher(
-            TripleDES(decoded_key), modes.CBC(b"\x00" * 8), backend=default_backend()
-        )
+        cipher = Cipher(TripleDES(decoded_key), modes.CBC(b"\x00" * 8), backend=default_backend())
         derived_key = cipher.encryptor().update(encoded_order) + cipher.encryptor().finalize()
         # 3. Create HMAC-SHA256 using the derived key and merchant parameters.
         hmac_obj = hmac.new(derived_key, merchant_parameters.encode(), hashlib.sha256)
