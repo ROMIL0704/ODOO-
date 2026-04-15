@@ -7,6 +7,7 @@ import {
 } from "@html_editor/../tests/_helpers/user_actions";
 import { expect, test } from "@odoo/hoot";
 import {
+    advanceTime,
     animationFrame,
     click,
     manuallyDispatchProgrammaticEvent,
@@ -264,4 +265,25 @@ test("create anchor links for sections", async () => {
         "#Intuitive-system"
     );
     expect(":iframe #Intuitive-system").toHaveCount(1);
+});
+
+test("toc headings are excluded from anchor autocomplete", async () => {
+    await setupWebsiteBuilderWithSnippet("s_table_of_content");
+    expect(":iframe .s_table_of_content").toHaveCount(1);
+
+    const text = queryAll(":iframe .s_table_of_content_main h2:contains('Intuitive system')")[0];
+    setSelection({
+        anchorNode: text.childNodes[0],
+        anchorOffset: 2,
+        focusOffset: text.childNodes[0].length,
+    });
+
+    await waitFor(".o-we-toolbar");
+    await click(".o-we-toolbar .btn[name=link]");
+    await animationFrame();
+    await contains(".o-we-linkpopover input.o_we_href_input_link").fill("#", { confirm: false });
+    await advanceTime(250);
+
+    const els = document.querySelectorAll(".ui-autocomplete > li a");
+    expect(els).toHaveLength(2); // Our anchors, #top and #bottom
 });
