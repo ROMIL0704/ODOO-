@@ -260,24 +260,45 @@ test("toolbar list buttons react to selection change", async () => {
 
     // Toggle to numbered list
     await click(".btn[name='numbered_list']");
-    await waitFor(".btn[name='numbered_list'].active");
+    // Make sure dropdown is closed
+    await waitForNone(".btn[name='list_selector'].dropdown-toggle.show");
+    expectElementCount(".btn[name='bulleted_list']", 0);
+    expectElementCount(".btn[name='numbered_list']", 0);
+    expectElementCount(".btn[name='checklist']", 0);
     expect(getContent(el)).toBe("<ol><li>[abc]</li></ol>");
+    // If opened, correct list type must be active
+    click(".btn[name='list_selector'].dropdown-toggle");
+    await waitFor(".btn[name='list_selector'].dropdown-toggle.show");
     expect(".btn[name='bulleted_list']").not.toHaveClass("active");
     expect(".btn[name='numbered_list']").toHaveClass("active");
     expect(".btn[name='checklist']").not.toHaveClass("active");
 
     // Toggle to checklist
     await click(".btn[name='checklist']");
-    await waitFor(".btn[name='checklist'].active");
+    // Make sure dropdown is closed
+    await waitForNone(".btn[name='list_selector'].dropdown-toggle.show");
+    expectElementCount(".btn[name='bulleted_list']", 0);
+    expectElementCount(".btn[name='numbered_list']", 0);
+    expectElementCount(".btn[name='checklist']", 0);
     expect(getContent(el)).toBe('<ul class="o_checklist"><li>[abc]</li></ul>');
+    // If opened, correct list type must be active
+    click(".btn[name='list_selector'].dropdown-toggle");
+    await waitFor(".btn[name='list_selector'].dropdown-toggle.show");
     expect(".btn[name='bulleted_list']").not.toHaveClass("active");
     expect(".btn[name='numbered_list']").not.toHaveClass("active");
     expect(".btn[name='checklist']").toHaveClass("active");
 
     // Toggle list off
     await click(".btn[name='checklist']");
-    await waitFor(".btn[name='checklist']:not(.active)");
+    // Make sure dropdown is closed
+    await waitForNone(".btn[name='list_selector'].dropdown-toggle.show");
+    expectElementCount(".btn[name='bulleted_list']", 0);
+    expectElementCount(".btn[name='numbered_list']", 0);
+    expectElementCount(".btn[name='checklist']", 0);
     expect(getContent(el)).toBe("<p>[abc]</p>");
+    // If opened, no list type must be active
+    click(".btn[name='list_selector'].dropdown-toggle");
+    await waitFor(".btn[name='list_selector'].dropdown-toggle.show");
     expect(".btn[name='bulleted_list']").not.toHaveClass("active");
     expect(".btn[name='numbered_list']").not.toHaveClass("active");
     expect(".btn[name='checklist']").not.toHaveClass("active");
