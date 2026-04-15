@@ -104,7 +104,8 @@ export class HintPlugin extends Plugin {
                         nodeHint &&
                         isEmptyBlock(target) &&
                         !isProtected(target) &&
-                        !descendants(target).some(isEditorTab)
+                        !descendants(target).some(isEditorTab) &&
+                        (this.checkPredicates("should_show_hint_predicates", target) ?? true)
                     ) {
                         this.makeHint(target, nodeHint);
                     }
