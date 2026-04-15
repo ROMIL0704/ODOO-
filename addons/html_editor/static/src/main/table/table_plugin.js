@@ -1,11 +1,7 @@
 import { Plugin } from "@html_editor/plugin";
 import { baseContainerGlobalSelector } from "@html_editor/utils/base_container";
 import { isBlock } from "@html_editor/utils/blocks";
-import {
-    fillEmpty,
-    fillShrunkPhrasingParent,
-    removeClass,
-} from "@html_editor/utils/dom";
+import { fillEmpty, fillShrunkPhrasingParent, removeClass } from "@html_editor/utils/dom";
 import {
     getDeepestPosition,
     isProtected,
@@ -886,7 +882,10 @@ export class TablePlugin extends Plugin {
             delete this._isTripleClickInTable;
             return;
         }
-        if (!selectionData.documentSelectionIsInEditable) {
+        if (
+            !selectionData.documentSelectionIsInEditable &&
+            !this.document.activeElement.closest(".o-overlay-item")
+        ) {
             this.deselectTable();
             return;
         }
