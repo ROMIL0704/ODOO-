@@ -230,6 +230,17 @@ class ProductTemplate(models.Model):
 
     # === BUSINESS METHODS ===#
 
+    def _get_reference_price_data(self, price, uom):
+        """Compute base unit price and name for a given price and UoM."""
+        self.ensure_one()
+
+        price_per_product_uom = uom._compute_price(price=price, to_unit=self.uom_id)
+
+        return {
+            "base_unit_name": self.base_unit_name,
+            "base_unit_price": self._get_base_unit_price(price_per_product_uom),
+        }
+
     def _get_website_accessory_product(self):
         domain = Domain(self.env["website"].sale_product_domain())
         if not self.env.user._is_internal():
@@ -401,7 +412,7 @@ class ProductTemplate(models.Model):
 
             if product_reference_price_enabled:
                 template_price_vals["base_unit_price"] = (
-                    template._create_first_product_variant()._get_base_unit_price(
+                    template.product_variant_id._get_base_unit_price(
                         template_price_vals["price_reduce"]
                     )
                 )

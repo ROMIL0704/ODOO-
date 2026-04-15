@@ -352,13 +352,8 @@ class SaleProductConfiguratorController(Controller):
         )
 
         if request.env["res.groups"]._is_feature_enabled("product.group_show_uom_price"):
-            price_per_product_uom = uom._compute_price(
-                price=values["price"], to_unit=product_or_template.uom_id
-            )
-            values.update({
-                "base_unit_name": product_or_template.base_unit_name,
-                "base_unit_price": product_or_template._get_base_unit_price(price_per_product_uom),
-            })
+            values.update(product_or_template._get_reference_price_data(values["price"], uom))
+
         # Shouldn't be sent client-side
         values.pop("pricelist_rule_id", None)
         return values

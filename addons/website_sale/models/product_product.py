@@ -39,6 +39,17 @@ class ProductProduct(models.Model):
 
     # === BUSINESS METHODS ===#
 
+    def _get_reference_price_data(self, price, uom):
+        """Compute base unit price and name for a given price and UoM."""
+        self.ensure_one()
+
+        price_per_product_uom = uom._compute_price(price=price, to_unit=self.uom_id)
+
+        return {
+            "base_unit_name": self.base_unit_name,
+            "base_unit_price": self._get_base_unit_price(price_per_product_uom),
+        }
+
     def website_publish_button(self):
         self.ensure_one()
         return self.product_tmpl_id.website_publish_button()
