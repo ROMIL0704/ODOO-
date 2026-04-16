@@ -2,7 +2,7 @@ import { Plugin } from "@html_editor/plugin";
 import { cleanEmptyAncestors, cleanTextNode } from "@html_editor/utils/dom";
 import { isTextNode, isZwnbsp } from "@html_editor/utils/dom_info";
 import { prepareUpdate } from "@html_editor/utils/dom_state";
-import { descendants, selectElements } from "@html_editor/utils/dom_traversal";
+import { closestElement, descendants, selectElements } from "@html_editor/utils/dom_traversal";
 import { leftPos, rightPos } from "@html_editor/utils/position";
 import { callbacksForCursorUpdate } from "@html_editor/utils/selection";
 import { withSequence } from "../utils/resource";
@@ -36,7 +36,11 @@ export class FeffPlugin extends Plugin {
     /** @type {import("plugins").EditorResources} */
     resources = {
         normalize_processors: withSequence(Infinity, this.updateFeffs.bind(this)),
-        clean_for_save_processors: this.cleanForSave.bind(this),
+        // Must be after link selection plugin's clean for save
+        clean_for_save_processors: withSequence(20, this.cleanForSave.bind(this)),
+        on_will_merge_adjacent_siblings_handlers:
+            this.onWillMergeAdjacentSiblingsHandler.bind(this),
+        on_merged_adjacent_siblings_handlers: this.onMergedAdjacentSiblingsHandler.bind(this),
         is_char_tangible_for_keyboard_navigation_predicates: (ev, char, lastSkipped) => {
             // Skip first FEFF, but not the second one (unless shift is pressed).
             if (char === "\uFEFF" && (ev.shiftKey || lastSkipped !== "\uFEFF")) {
@@ -57,6 +61,15 @@ export class FeffPlugin extends Plugin {
         }
     }
 
+    onWillMergeAdjacentSiblingsHandler(root) {
+        const cursors = this.getCursors();
+        this.removeFeffs(root, cursors);
+        cursors.restore();
+    }
+    onMergedAdjacentSiblingsHandler(root) {
+        this.updateFeffs(root);
+    }
+
     /**
      * @param {Element} root
      * @param {Cursors} [cursors]
@@ -65,7 +78,9 @@ export class FeffPlugin extends Plugin {
     removeFeffs(root, cursors, { exclude = () => false } = {}) {
         const hasFeff = (node) => isTextNode(node) && node.textContent.includes("\ufeff");
         const isEditable = (node) => node.parentElement.isContentEditable;
-        const composedFilter = (node) => hasFeff(node) && isEditable(node) && !exclude(node);
+        const isFocusedLink = (node) => closestElement(node, "A.o_link_in_selection");
+        const composedFilter = (node) =>
+            hasFeff(node) && isEditable(node) && !exclude(node) && !isFocusedLink(node);
 
         for (const node of descendants(root).filter(composedFilter)) {
             // Remove all FEFF within a `prepareUpdate` to make sure to make <br>
