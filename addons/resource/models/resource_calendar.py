@@ -530,7 +530,7 @@ class ResourceCalendar(models.Model):
             for resource in resources_list:
                 if leave_resource.id not in [False, resource.id] or (not leave_resource and resource and resource.company_id != leave_company):
                     continue
-                tz = tz if tz else timezone((resource or self).tz)
+                tz = tz if tz else timezone((resource or self).tz or 'UTC')
                 if (tz, start_dt) in tz_dates:
                     start = tz_dates[tz, start_dt]
                 else:
