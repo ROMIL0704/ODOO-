@@ -292,6 +292,7 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
             amount_total = invoice.amount_total_signed * -invoice.direction_sign
             amount_residual = invoice.amount_residual_signed * -invoice.direction_sign
 
+        tax_withholding_amount = vals['_ubl_values']['tax_withholding_amount']
         node['cbc:PayableAmount']['_text'] = FloatFmt(
             amount_residual,
             min_dp=currency.decimal_places,
@@ -304,9 +305,25 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
             # Suppose an invoice of 1000 with a tax 21% +100 -100.
             # The super will compute a PrepaidAmount or 0.0 and a PayableAmount or 1000.
             # This extension is there to increase PrepaidAmount to 210 and PayableAmount to 1210.
-            + vals['_ubl_values']['tax_withholding_amount'],
+            + tax_withholding_amount,
             min_dp=currency.decimal_places,
         )
+
+        # Re-derive PayableRoundingAmount from amount_total so Peppol BR-CO-16
+        # (PayableAmount = TaxInclusive - Prepaid + Rounding) holds by
+        # construction. The super derives Rounding from an independent
+        # aggregation of base lines, which can diverge from amount_total by
+        # one cent when the tax-smoothing engine applies (e.g. global
+        # discount or down payment with manual_tax_amounts).
+        tax_inclusive_amount = float(node['cbc:TaxInclusiveAmount']['_text'])
+        payable_rounding_amount = amount_total - tax_inclusive_amount + tax_withholding_amount
+        if not currency.is_zero(payable_rounding_amount):
+            node['cbc:PayableRoundingAmount'] = {
+                '_text': FloatFmt(payable_rounding_amount, min_dp=currency.decimal_places),
+                'currencyID': currency.name,
+            }
+        else:
+            node.pop('cbc:PayableRoundingAmount', None)
 
     def _add_invoice_monetary_total_nodes(self, document_node, vals):
         # OVERRIDE
