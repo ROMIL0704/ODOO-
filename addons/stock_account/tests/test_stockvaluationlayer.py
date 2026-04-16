@@ -465,10 +465,16 @@ class TestStockValuationAVCO(TestStockValuationCommon):
 
     def test_multicompany(self):
         """AVCO: standard_price auto-updates per company; total_value is isolated."""
+        child_location = self.env['stock.location'].create({
+            'name': 'Shell',
+            'location_id': self.warehouse.lot_stock_id.id,
+        })
         self.category_avco.with_company(self.other_company).property_cost_method = 'average'
 
         # Company 1: receive 15 units at 10$ → AVCO = 10, value = 150$
         self._make_in_move(self.product, 15, unit_cost=10)
+        self._make_in_move(self.product, 5, location_dest_id=child_location.id, unit_cost=10)
+        child_location.location_id = None
         # Company 2: receive 100 units at 50$ → AVCO = 50, value = 5000$
         self._make_in_move(self.product, 100, unit_cost=50, company=self.other_company)
 
