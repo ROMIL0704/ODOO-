@@ -9,6 +9,11 @@ import {
     unfoldOptionsGroup,
 } from "@website/js/tours/tour_utils";
 
+/** Matches `updateInvisibleEls` in edit mode when not in mobile preview. */
+const INVISIBLE_SELECTOR_DESKTOP = ".o_snippet_invisible, .o_snippet_desktop_invisible";
+const INVISIBLE_ROOT_NAMES_UNDER_TEST = ["Popup", "Banner", "Text - Image"];
+const INVISIBLE_ROOT_NAMES_UNDER_TEST_SET = new Set(INVISIBLE_ROOT_NAMES_UNDER_TEST);
+
 const snippets = [
     {
         id: "s_text_image",
@@ -53,6 +58,76 @@ function checkEyesIconAfterSave(footerIsHidden = true) {
     }
     return eyeIconChecks;
 }
+
+/**
+ * Root invisible elements in document order, same filtering as `InvisibleElementsPanel`.
+ * Scoped to `#wrapwrap` like `updateInvisibleEls` (`editor.editable`).
+ * @param {Document} doc
+ * @returns {string[]}
+ */
+function getRootInvisibleElementNamesDesktop(doc) {
+    const editable = doc.querySelector("#wrapwrap");
+    if (!editable) {
+        return [];
+    }
+    const invisibleEls = [...editable.querySelectorAll(INVISIBLE_SELECTOR_DESKTOP)];
+    return invisibleEls
+        .filter((el) => !el.parentElement?.closest(INVISIBLE_SELECTOR_DESKTOP))
+        .map((el) => el.dataset.name)
+        .filter((name) => INVISIBLE_ROOT_NAMES_UNDER_TEST_SET.has(name));
+}
+
+/**
+ * Asserts the three invisible snippet roots covered by this tour keep the same
+ * top-level order in the page DOM and in the Invisible Elements panel.
+ */
+function checkInvisiblePanelOrderMatchesWebsite() {
+    return {
+        content:
+            "Invisible Elements panel order should match top-level invisible order in the page (desktop)",
+        trigger: ".o_we_invisible_el_panel .o_we_invisible_entry:contains('Popup')",
+        run: () => {
+            const iframe = document.querySelector(".o_website_preview iframe");
+            const doc = iframe?.contentDocument;
+            if (!doc) {
+                console.error("error Website preview iframe document not found");
+                return;
+            }
+            const panelTitles = [
+                ...document.querySelectorAll(
+                    ".o_we_invisible_el_panel > .o_we_invisible_entry > .o_title"
+                ),
+            ]
+                .map((el) => el.textContent.trim())
+                .filter((name) => INVISIBLE_ROOT_NAMES_UNDER_TEST_SET.has(name));
+            const domRootNames = getRootInvisibleElementNamesDesktop(doc);
+            if (panelTitles.length !== INVISIBLE_ROOT_NAMES_UNDER_TEST.length) {
+                console.error(
+                    `error Expected panel to list all of [${INVISIBLE_ROOT_NAMES_UNDER_TEST.join(
+                        ", "
+                    )}]; got [${panelTitles.join(", ")}]`
+                );
+                return;
+            }
+            if (domRootNames.length !== INVISIBLE_ROOT_NAMES_UNDER_TEST.length) {
+                console.error(
+                    `error Expected DOM roots to include all of [${INVISIBLE_ROOT_NAMES_UNDER_TEST.join(
+                        ", "
+                    )}]; got [${domRootNames.join(", ")}]`
+                );
+                return;
+            }
+            if (panelTitles.join("\0") !== domRootNames.join("\0")) {
+                console.error(
+                    `error Invisible panel order does not match website DOM order for [${INVISIBLE_ROOT_NAMES_UNDER_TEST.join(
+                        ", "
+                    )}]. Panel: [${panelTitles.join(", ")}] vs DOM: [${domRootNames.join(", ")}]`
+                );
+            }
+        },
+    };
+}
+
 registerWebsitePreviewTour(
     "conditional_visibility_1",
     {
@@ -185,10 +260,7 @@ registerWebsitePreviewTour(
             run: "click",
         },
         ...checkEyesIconAfterSave(),
-        {
-            content: "Check the order on the 'Invisible Elements' panel",
-            trigger: ".o_we_invisible_el_panel div:nth-child(3):contains('Banner')",
-        },
+        checkInvisiblePanelOrderMatchesWebsite(),
         {
             content: "Toggle the visibility of the Footer",
             trigger: ".o_we_invisible_el_panel .o_we_invisible_entry:contains('Footer')",
@@ -206,10 +278,7 @@ registerWebsitePreviewTour(
             run: "drag_and_drop :iframe #wrapwrap footer",
         },
         ...checkEyesIconAfterSave(false),
-        {
-            content: "Check the order on the 'Invisible Elements' panel",
-            trigger: ".o_we_invisible_el_panel div:nth-child(3):contains('Text - Image')",
-        },
+        checkInvisiblePanelOrderMatchesWebsite(),
     ]
 );
 

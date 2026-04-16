@@ -63,6 +63,21 @@ describe("Popup options: empty page before edit", () => {
         });
     });
 });
+
+test("dropping the popup snippet inserts it as a direct child of the page savable container", async () => {
+    // `setupWebsiteBuilder` places `#wrap` between `headerContent` and `footerContent`.
+    await setupWebsiteBuilder("", {
+        headerContent: "<main>",
+        footerContent: "</main>",
+        loadIframeBundles: true,
+        loadAssetsFrontendJS: true,
+    });
+
+    await insertCategorySnippet({ group: "content", snippet: "s_popup" });
+
+    expect(":iframe main .oe_structure.o_savable > .s_popup").toHaveCount(1);
+});
+
 describe("Popup options: popup in page before edit", () => {
     let builder;
     // Done in `beforeEach` because frontend JS takes too much time to load.
