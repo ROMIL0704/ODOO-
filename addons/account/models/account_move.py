@@ -6418,11 +6418,25 @@ class AccountMove(models.Model):
     def _get_invoice_report_filename(self, extension='pdf'):
         """ Get the filename of the generated invoice report with extension file. """
         self.ensure_one()
+<<<<<<< 04bbf2957d881d9a89f3c057873d525e82af1751
         report_id = self.partner_id.invoice_template_pdf_report_id or self.env.ref('account.account_invoices')
         if report_id.print_report_name and isinstance(report_id.print_report_name, str):
             file_name = safe_eval(report_id.print_report_name, {'object': self})
         else:
             file_name = self.name
+||||||| 5c648bb914788f95a5f9cddbf1b0fe2ae9eb2ea1
+        report_id = self.partner_id.invoice_template_pdf_report_id or self.env.ref('account.account_invoices')
+        file_name = safe_eval(report_id.print_report_name, {'object': self})
+=======
+        report_id = (
+            self.env.context.get('invoice_report')
+            or self.partner_id.invoice_template_pdf_report_id
+            or self.env.ref('account.account_invoices')
+        )
+        if not report_id.print_report_name:
+            return False
+        file_name = safe_eval(report_id.print_report_name, {'object': self})
+>>>>>>> b49255574d8bc4de386748489421a627e5c31246
         return f"{file_name.replace('/', '_')}.{extension}"
 
     def _get_invoice_proforma_pdf_report_filename(self):
