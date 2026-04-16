@@ -12,6 +12,23 @@ export class DataCleaningCommonListController extends ListController {
     }
 
     /**
+     * Intercept and modify the Action menu items to delete the archive, and unarchive actions
+     * @override
+     */
+    getStaticActionMenuItems() {
+        const menuItems = super.getStaticActionMenuItems();
+
+        if (menuItems.archive) {
+            delete menuItems.archive;
+        }
+        if (menuItems.unarchive) {
+            delete menuItems.unarchive;
+        }
+
+        return menuItems;
+    }
+
+    /**
      * Open the form view of the original record, and not the data_merge.record view
      * @override
      */
