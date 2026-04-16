@@ -18,7 +18,9 @@ const chatWindowModelPatch = {
         rpc("/im_livechat/visitor_leave_session", { channel_id: this.channel.id });
         this.channel.chatbot?.stop();
         this.feedbackDoneResolver = Promise.withResolvers();
-        await this.feedbackDoneResolver.promise.finally(() => (this.feedbackDoneResolver = null));
+        return await this.feedbackDoneResolver.promise.finally(
+            () => (this.feedbackDoneResolver = null)
+        );
     },
 };
 patch(ChatWindow.prototype, chatWindowModelPatch);
