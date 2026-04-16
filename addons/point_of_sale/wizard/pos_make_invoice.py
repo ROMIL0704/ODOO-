@@ -69,7 +69,8 @@ class PosMakeInvoice(models.TransientModel):
                             grouped_orders.append(((config, partner, user, fiscal_position), fiscal_position_orders))
 
             for _key, orders in grouped_orders:
-                invoices |= orders._generate_pos_order_invoice()
+                for order in orders:
+                    invoices |= order._generate_pos_order_invoice()
                 # Commit after each invoice because a failure on one group of POS Orders would rollback all previously created invoices,
                 # which is not desirable since some of the invoice send & print web services may already be triggered, and those are already committing.
                 if not tools.config['test_enable'] and not modules.module.current_test:

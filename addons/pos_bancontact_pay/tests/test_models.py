@@ -110,6 +110,7 @@ class TestModels(TestBancontactPay, CommonPosTest):
                 "payment_provider": "bancontact_pay",
                 "bancontact_usage": "sticker",
                 "bancontact_sticker_size": "L",
+                "type": "bank",
                 "company_id": self.company.id,
                 "journal_id": self.bancontact_journal.id,
                 "bancontact_api_key": "sticker_api_key",

@@ -51,15 +51,14 @@ class TestFrontendCommon(TestPointOfSaleHttpCommon):
             'iface_tipproduct': False,
             'company_id': cls.env.company.id,
             'journal_id': test_sale_journal_2.id,
-            'invoice_journal_id': test_sale_journal_2.id,
             'payment_method_ids': [
                 (4, cls.bank_payment_method.id),
                 (0, 0, {
                     'name': 'Cash',
-                    'split_transactions': False,
                     'receivable_account_id': cls.account_receivable.id,
                     'journal_id': cash_journal_2.id,
-                })
+                    'type': 'cash',
+                }),
             ],
         })
         cls.main_pos_config = cls.pos_config
@@ -771,7 +770,7 @@ class TestFrontend(TestFrontendCommon):
 
         self.customer_account_payment_method = self.env['pos.payment.method'].create({
             'name': 'Customer Account',
-            'split_transactions': True,
+            'type': 'pay_later',
         })
         self.pos_config.write({'payment_method_ids': [(4, self.customer_account_payment_method.id)]})
         self.pos_config.with_user(self.pos_admin).open_ui()

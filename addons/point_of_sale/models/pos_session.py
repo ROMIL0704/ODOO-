@@ -1,15 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from collections import defaultdict
-from datetime import timedelta
-from itertools import groupby, starmap
-from markupsafe import Markup
 import logging
+from datetime import timedelta
 
-from odoo import api, fields, models, _
+from markupsafe import Markup
+
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.fields import Command, Domain
-from odoo.tools import float_is_zero, float_compare, frozendict, plaintext2html, split_every
-from odoo.tools.constants import PREFETCH_MAX
+from odoo.tools import float_is_zero, plaintext2html
 
 _logger = logging.getLogger(__name__)
 
@@ -21,9 +18,9 @@ class PosSession(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin', "pos.bus.mixin", 'pos.load.mixin']
 
     POS_SESSION_STATE = [
-        ('opening_control', 'Opening Control'),  # method action_pos_session_open
-        ('opened', 'In Progress'),               # method action_pos_session_closing_control
-        ('closing_control', 'Closing Control'),  # method action_pos_session_close
+        ('opening_control', 'Opening Control'),
+        ('opened', 'In Progress'),
+        ('closing_control', 'Closing Control'),
         ('closed', 'Closed & Posted'),
     ]
 
@@ -52,29 +49,37 @@ class PosSession(models.Model):
 
     opening_notes = fields.Text(string="Opening Notes")
     closing_notes = fields.Text(string="Closing Notes")
-    cash_control = fields.Boolean(compute='_compute_cash_control', string='Has Cash Control')
-    cash_journal_id = fields.Many2one('account.journal', compute='_compute_cash_journal', string='Cash Journal', store=True)
 
-    cash_register_balance_end_real = fields.Monetary(
-        string="Ending Balance",
+    # Cash control fields
+    bank_statement_id = fields.Many2one(
+        'account.bank.statement',
+        string='Bank Statement',
         readonly=True)
-    cash_register_balance_start = fields.Monetary(
-        string="Starting Balance",
+    bank_statement_line_ids = fields.One2many(
+        'account.bank.statement.line',
+        related='bank_statement_id.line_ids',
+        string='Bank Statement Lines',
         readonly=True)
-    cash_register_balance_end = fields.Monetary(
-        compute='_compute_cash_balance',
-        string="Theoretical Closing Balance",
-        help="Opening balance summed to all cash transactions.",
+    opening_balance = fields.Monetary(
+        string='Opening Balance',
+        related='bank_statement_id.balance_start',
         readonly=True)
-    cash_register_difference = fields.Monetary(
-        compute='_compute_cash_balance',
-        string='Before Closing Difference',
-        help="Difference between the theoretical closing balance and the real closing balance.",
-        readonly=True)
+    closing_balance = fields.Monetary(
+        string='Closing Balance',
+        related='bank_statement_id.balance_end_real',
+        readonly=True,
+    )
+    closing_difference = fields.Monetary(
+        string='Closing Difference',
+        compute='_compute_closing_difference',
+    )
+    cash_control = fields.Boolean(
+        related='config_id.cash_control',
+        string='Cash Control',
+        readonly=True,
+        store=True)  # Need to be stored in case of change of config
 
     # Total Cash In/Out
-    cash_real_transaction = fields.Monetary(string='Transaction', readonly=True)
-
     order_ids = fields.One2many('pos.order', 'session_id', string='Orders')
     order_count = fields.Integer(compute='_compute_order_count')
     statement_line_ids = fields.One2many('account.bank.statement.line', 'pos_session_id', string='Cash Lines', readonly=True)
@@ -85,19 +90,30 @@ class PosSession(models.Model):
         help="Auto-generated session for orphan orders, ignored in constraints",
         readonly=True,
         copy=False)
-    move_id = fields.Many2one('account.move', string='Journal Entry', index=True)
+    sales_move_id = fields.Many2one('account.move', string='Sales Journal', index=True)
+    refunds_move_id = fields.Many2one('account.move', string='Refunds Journal', index=True)
+    move_ids = fields.Many2many(
+        'account.move',
+        string='Related Journal Entries',
+        compute='_compute_move_ids',
+        search='_search_move_ids')
     payment_method_ids = fields.Many2many('pos.payment.method', related='config_id.payment_method_ids', string='Payment Methods')
     total_payments_amount = fields.Float(compute='_compute_total_payments_amount', string='Total Payments Amount')
     is_in_company_currency = fields.Boolean('Is Using Company Currency', compute='_compute_is_in_company_currency')
     update_stock_at_closing = fields.Boolean('Stock should be updated at closing')
     bank_payment_ids = fields.One2many('account.payment', 'pos_session_id', 'Bank Payments', help='Account payments representing aggregated and bank split payments.')
 
+    @api.depends('closing_balance', 'opening_balance')
+    def _compute_closing_difference(self):
+        for record in self:
+            record.closing_difference = record.closing_balance - record.opening_balance
+
     def write(self, vals):
         if vals.get('state') == 'closed':
             for record in self:
                 record.config_id._notify(('CLOSING_SESSION', {
                     'device_identifier': self.env.context.get('device_identifier', False),
-                    'session_id': record.id
+                    'session_id': record.id,
                 }))
         return super().write(vals)
 
@@ -151,7 +167,7 @@ class PosSession(models.Model):
     def _load_pos_data_fields(self, config):
         return [
             'id', 'name', 'user_id', 'config_id', 'start_at', 'stop_at',
-            'payment_method_ids', 'state', 'update_stock_at_closing', 'cash_register_balance_start', 'access_token'
+            'payment_method_ids', 'state', 'update_stock_at_closing', 'access_token',
         ]
 
     def load_data(self, models_to_load):
@@ -175,14 +191,14 @@ class PosSession(models.Model):
         fields = self._load_pos_data_fields(self.config_id)
         response['pos.session'] = {
             'fields': fields,
-            'relations': self._load_pos_data_relations('pos.session', fields)
+            'relations': self._load_pos_data_relations('pos.session', fields),
         }
 
         for model in self._load_pos_data_models(self.config_id):
             fields = self.env[model]._load_pos_data_fields(self.config_id)
             response[model] = {
                 'fields': fields,
-                'relations': self._load_pos_data_relations(model, fields)
+                'relations': self._load_pos_data_relations(model, fields),
             }
 
         return response
@@ -231,7 +247,7 @@ class PosSession(models.Model):
 
         return {
             'product.pricelist.item': pricelist_item.read(pricelist_item_fields, load=False),
-            'product.pricelist': pricelist.read(pricelist_fields, load=False)
+            'product.pricelist': pricelist.read(pricelist_fields, load=False),
         }
 
     @api.depends('currency_id', 'company_id.currency_id')
@@ -239,32 +255,28 @@ class PosSession(models.Model):
         for session in self:
             session.is_in_company_currency = session.currency_id == session.company_id.currency_id
 
-    @api.depends('payment_method_ids', 'order_ids', 'cash_register_balance_start')
-    def _compute_cash_balance(self):
-        for session in self:
-            cash_payment_method = session.payment_method_ids.filtered('is_cash_count')[:1]
-            if cash_payment_method:
-                total_cash_payment = 0.0
-                captured_cash_payments_domain = Domain.AND([session._get_captured_payments_domain(), [('payment_method_id', '=', cash_payment_method.id)]])
-                result = self.env['pos.payment']._read_group(captured_cash_payments_domain, aggregates=['amount:sum'])
-                total_cash_payment = result[0][0] or 0.0
-                if session.state == 'closed':
-                    total_cash = session.cash_real_transaction + total_cash_payment
-                else:
-                    total_cash = sum(session.statement_line_ids.mapped('amount')) + total_cash_payment
-
-                session.cash_register_balance_end = session.cash_register_balance_start + total_cash
-                session.cash_register_difference = session.cash_register_balance_end_real - session.cash_register_balance_end
-            else:
-                session.cash_register_balance_end = 0.0
-                session.cash_register_difference = 0.0
-
     @api.depends('order_ids.payment_ids.amount')
     def _compute_total_payments_amount(self):
         result = self.env['pos.payment']._read_group(self._get_captured_payments_domain(), ['session_id'], ['amount:sum'])
         session_amount_map = {session.id: amount for session, amount in result}
         for session in self:
             session.total_payments_amount = session_amount_map.get(session.id) or 0
+
+    def _search_move_ids(self, operator, value):
+        moves = self.env['account.move'].search([('id', operator, value)])
+        pickings = self.env['stock.picking'].search([('move_ids.account_move_id', 'in', moves.ids)])
+        return [
+            '|',
+            ('sales_move_id', 'in', moves.ids),
+            ('refunds_move_id', 'in', moves.ids),
+            ('picking_ids', 'in', pickings.ids),
+        ]
+
+    @api.depends('sales_move_id', 'refunds_move_id', 'picking_ids.move_ids.account_move_id')
+    def _compute_move_ids(self):
+        for session in self:
+            stock_account_moves = session.picking_ids.move_ids.account_move_id
+            session.move_ids = session.sales_move_id | session.refunds_move_id | stock_account_moves
 
     def _compute_order_count(self):
         orders_data = self.env['pos.order']._read_group([('session_id', 'in', self.ids)], ['session_id'], ['__count'])
@@ -286,29 +298,13 @@ class PosSession(models.Model):
         action['domain'] = [('id', 'in', self.picking_ids.ids)]
         return action
 
-    @api.depends('cash_journal_id')
-    def _compute_cash_control(self):
-        # Only one cash register is supported by point_of_sale.
-        for session in self:
-            if session.cash_journal_id:
-                session.cash_control = session.config_id.cash_control
-            else:
-                session.cash_control = False
-
-    @api.depends('config_id', 'payment_method_ids')
-    def _compute_cash_journal(self):
-        # Only one cash register is supported by point_of_sale.
-        for session in self:
-            cash_journal = session.payment_method_ids.filtered('is_cash_count')[:1].journal_id
-            session.cash_journal_id = cash_journal
-
     @api.constrains('config_id')
     def _check_pos_config(self):
         onboarding_creation = self.env.context.get('onboarding_creation', False)
         if not onboarding_creation and self.search_count([
                 ('state', '!=', 'closed'),
                 ('config_id', '=', self.config_id.id),
-                ('rescue', '=', False)
+                ('rescue', '=', False),
             ]) > 1:
             raise ValidationError(_("Another session is already opened for this point of sale."))
 
@@ -323,204 +319,35 @@ class PosSession(models.Model):
                 raise ValidationError(_("You cannot create a session starting before: %(lock_date_info)s",
                                         lock_date_info=self.env['res.company']._format_lock_dates(violated_lock_dates)))
 
-    def _check_invoices_are_posted(self):
-        unposted_invoices = self._get_closed_orders().sudo().with_company(self.company_id).account_move.filtered(lambda x: x.state != 'posted')
-        if unposted_invoices:
-            raise UserError(_(
-                'You cannot close the POS when invoices are not posted.\nInvoices: %s',
-                '\n'.join(f'{invoice.name} - {invoice.state}' for invoice in unposted_invoices)
-            ))
-
     @api.model_create_multi
     def create(self, vals_list):
-        for vals in vals_list:
-            config_id = vals.get('config_id') or self.env.context.get('default_config_id')
-            if not config_id:
-                raise UserError(_("You should assign a Point of Sale to your session."))
-
-            # journal_id is not required on the pos_config because it does not
-            # exists at the installation. If nothing is configured at the
-            # installation we do the minimal configuration. Impossible to do in
-            # the .xml files as the CoA is not yet installed.
-            pos_config = self.env['pos.config'].browse(config_id)
-
-            update_stock_at_closing = pos_config.company_id.point_of_sale_update_stock_quantities == "closing"
-
-            vals.update({
-                'config_id': config_id,
-                'update_stock_at_closing': update_stock_at_closing,
+        sessions = super().create(vals_list)
+        for session in sessions:
+            closing = session.config_id.company_id.point_of_sale_update_stock_quantities == "closing"
+            session.write({
+                'update_stock_at_closing': closing,
             })
-
-        if self.env.user.has_group('point_of_sale.group_pos_user'):
-            sessions = super(PosSession, self.sudo()).create(vals_list)
-        else:
-            sessions = super().create(vals_list)
-
-        sessions.action_pos_session_open()
         return sessions
-
-    def unlink(self):
-        self.statement_line_ids.unlink()
-        return super().unlink()
-
-    def action_pos_session_open(self):
-        # we only open sessions that haven't already been opened
-        for session in self.filtered(lambda session: session.state == 'opening_control'):
-            values = {}
-            if session.config_id.cash_control and not session.rescue:
-                last_session = self.search([('config_id', '=', session.config_id.id), ('id', '!=', session.id)], limit=1)
-                session.cash_register_balance_start = last_session.cash_register_balance_end_real  # defaults to 0 if lastsession is empty
-            session.write(values)
-        return True
 
     def get_session_orders(self):
         return self.order_ids.filtered(lambda o:
-            not (o.preset_time and o.preset_time.date() > fields.Date.today())
+            not (o.preset_time and o.preset_time.date() > fields.Date.today()),
         )
 
-    def action_pos_session_closing_control(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
-        bank_payment_method_diffs = bank_payment_method_diffs or {}
-        for session in self:
-            if any(order.state == 'draft' for order in self.get_session_orders()):
-                raise UserError(_("You cannot close the POS while there are still draft orders for the day."))
-            if session.state == 'closed':
-                raise UserError(_('This session is already closed.'))
-            stop_at = self.stop_at or fields.Datetime.now()
-            session.write({'state': 'closing_control', 'stop_at': stop_at})
-            if not session.config_id.cash_control:
-                return session.action_pos_session_close(balancing_account, amount_to_balance, bank_payment_method_diffs)
-            # If the session is in rescue, we only compute the payments in the cash register
-            # It is not yet possible to close a rescue session through the front end, see `close_session_from_ui`
-            if session.rescue and session.config_id.cash_control:
-                default_cash_payment_method_id = self.payment_method_ids.filtered(lambda pm: pm.type == 'cash')[0]
-                orders = self._get_closed_orders()
-                total_cash = sum(
-                    orders.payment_ids.filtered(lambda p: p.payment_method_id == default_cash_payment_method_id).mapped('amount')
-                ) + self.cash_register_balance_start
+    def _close_session_action(self):
+        amount_residual = self._validate_session_accounting(check_validity=False)
+        # Rollback the transaction to avoid any change in the database
+        # as we just want to check the residual amount to balance
+        self.env.cr.rollback()
 
-                session.cash_register_balance_end_real = total_cash
-
-            return session.action_pos_session_validate(balancing_account, amount_to_balance, bank_payment_method_diffs)
-
-
-    def action_pos_session_validate(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
-        bank_payment_method_diffs = bank_payment_method_diffs or {}
-        return self.action_pos_session_close(balancing_account, amount_to_balance, bank_payment_method_diffs)
-
-    def action_pos_session_close(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
-        bank_payment_method_diffs = bank_payment_method_diffs or {}
-        # Session without cash payment method will not have a cash register.
-        # However, there could be other payment methods, thus, session still
-        # needs to be validated.
-        return self._validate_session(balancing_account, amount_to_balance, bank_payment_method_diffs)
-
-    def _validate_session(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
-        bank_payment_method_diffs = bank_payment_method_diffs or {}
-        record = self.ensure_one()
-        if self.env.user.has_group('point_of_sale.group_pos_user'):
-            record = record.sudo()
-        data = {}
-        if self.get_session_orders().filtered(lambda o: o.state != 'cancel') or self.sudo().statement_line_ids:
-            self.cash_real_transaction = sum(self.sudo().statement_line_ids.mapped('amount'))
-            if self.state == 'closed':
-                raise UserError(_('This session is already closed.'))
-            self._check_if_no_draft_orders()
-            self._check_invoices_are_posted()
-            cash_difference_before_statements = self.cash_register_difference
-            if self.update_stock_at_closing:
-                self._create_picking_at_end_of_session()
-                self._get_closed_orders().filtered(lambda o: not o.is_total_cost_computed)._compute_total_cost_at_session_closing(self.picking_ids.move_ids)
-            # when the user is POS, update the record in sudo
-            data = record.with_company(record.company_id).with_context(
-                check_move_validity=False, skip_invoice_sync=True
-            )._create_account_move(balancing_account, amount_to_balance, bank_payment_method_diffs)
-
-            balance = sum(record.move_id.line_ids.mapped('balance'))
-            try:
-                with self.move_id._check_balanced({'records': self.move_id.sudo()}):
-                    pass
-            except UserError:
-                # Creating the account move is just part of a big database transaction
-                # when closing a session. There are other database changes that will happen
-                # before attempting to create the account move, such as, creating the picking
-                # records.
-                # We don't, however, want them to be committed when the account move creation
-                # failed; therefore, we need to roll back this transaction before showing the
-                # close session wizard.
-                self.env.cr.rollback()
-                return self._close_session_action(balance)
-
-            self.sudo()._post_statement_difference(cash_difference_before_statements)
-            if record.move_id.line_ids:
-                record.move_id.with_company(self.company_id)._post()
-                # Set the uninvoiced orders' state to 'done'
-                self.env['pos.order'].search([('session_id', '=', self.id), ('state', '=', 'paid')]).write({'state': 'done'})
-            else:
-                record.move_id.sudo().unlink()
-            self.sudo().with_company(self.company_id)._reconcile_account_move_lines(data)
-        else:
-            self.sudo()._post_statement_difference(self.cash_register_difference)
-
-        if self.config_id.order_edit_tracking:
-            edited_orders = self.get_session_orders().filtered(lambda o: o.is_edited)
-            if len(edited_orders) > 0:
-                body = _("Edited order(s) during the session:%s",
-                    Markup("<br/><ul>%s</ul>") % Markup().join(Markup("<li>%s</li>") % order._get_html_link() for order in edited_orders)
-                )
-                self.message_post(body=body)
-
-        # Make sure to trigger reordering rules
-        self.picking_ids.move_ids.sudo()._trigger_scheduler()
-
-        self.write({'state': 'closed'})
-        self.env.flush_all()  # ensure sale.report is up to date
-        return True
-
-    def _post_statement_difference(self, amount):
-        if amount:
-            if self.config_id.cash_control:
-                st_line_vals = {
-                    'journal_id': self.cash_journal_id.id,
-                    'amount': amount,
-                    'date': self.statement_line_ids.sorted()[-1:].date or fields.Date.context_today(self),
-                    'pos_session_id': self.id,
-                }
-
-            if amount < 0.0:
-                if not self.cash_journal_id.loss_account_id:
-                    raise UserError(
-                        _('Please go on the %s journal and define a Loss Account. This account will be used to record cash difference.',
-                          self.cash_journal_id.name))
-
-                st_line_vals['payment_ref'] = _("Cash difference observed during the counting (Loss) - closing")
-                st_line_vals['counterpart_account_id'] = self.cash_journal_id.loss_account_id.id
-            else:
-                # self.cash_register_difference  > 0.0
-                if not self.cash_journal_id.profit_account_id:
-                    raise UserError(
-                        _('Please go on the %s journal and define a Profit Account. This account will be used to record cash difference.',
-                          self.cash_journal_id.name))
-
-                st_line_vals['payment_ref'] = _("Cash difference observed during the counting (Profit) - closing")
-                st_line_vals['counterpart_account_id'] = self.cash_journal_id.profit_account_id.id
-
-            created_line = self.env['account.bank.statement.line'].with_context(no_retrieve_partner=True).create(st_line_vals)
-
-            if created_line:
-                created_line.move_id.message_post(body=_(
-                    "Related Session: %(link)s",
-                    link=self._get_html_link()
-                ))
-
-    def _close_session_action(self, amount_to_balance):
-        # NOTE This can't handle `bank_payment_method_diffs` because there is no field in the wizard that can carry it.
         default_account = self._get_balancing_account()
         wizard = self.env['pos.close.session.wizard'].create({
-            'amount_to_balance': amount_to_balance,
+            'amount_to_balance': amount_residual,
             'account_id': default_account.id,
             'account_readonly': not self.env.user.has_group('account.group_account_readonly'),
-            'message': _("There is a difference between the amounts to post and the amounts of the orders, it is probably caused by taxes or accounting configurations changes.")
+            'message': _("There is a difference between the amounts to post and the amounts of the orders, it is probably caused by taxes or accounting configurations changes."),
         })
+
         return {
             'name': _("Force Close Session"),
             'type': 'ir.actions.act_window',
@@ -531,162 +358,125 @@ class PosSession(models.Model):
             'context': {**self.env.context, 'active_ids': self.ids, 'active_model': 'pos.session'},
         }
 
-    def close_session_from_ui(self, bank_payment_method_diff_pairs=None):
-        """Calling this method will try to close the session.
-
-        param bank_payment_method_diff_pairs: list[(int, float)]
-            Pairs of payment_method_id and diff_amount which will be used to post
-            loss/profit when closing the session.
-
-        If successful, it returns {'successful': True}
-        Otherwise, it returns {'successful': False, 'message': str, 'redirect': bool}.
-        'redirect' is a boolean used to know whether we redirect the user to the back end or not.
-        When necessary, error (i.e. UserError, AccessError) is raised which should redirect the user to the back end.
+    def action_pos_session_closing_control(self):
         """
-        bank_payment_method_diffs = dict(bank_payment_method_diff_pairs or [])
-        self.ensure_one()
-        # Even if this is called in `post_closing_cash_details`, we need to call this here too for case
-        # where cash_control = False
-        open_order_ids = self.get_session_orders().filtered(lambda o: o.state == 'draft').ids
-        check_closing_session = self._cannot_close_session(bank_payment_method_diffs)
+        This method is called in pos.session form view by clicking on
+        close session button, this happen when an error occurs during
+        the closing of the session from the UI.
 
-        if check_closing_session:
-            check_closing_session['open_order_ids'] = open_order_ids
-            return check_closing_session
+        DO NOT CALL THIS METHOD FROM THE UI !
+        """
+        self.ensure_one()
+        result = self.close_session_from_ui()
+        if not result['status'] and result['type'] == 'accounting_error':
+            self.env.cr.rollback()
+            # Rollback to avoid any change in the database as we just
+            # want to show the error message and maybe open the reconciliation widget
+            return self._close_session_action()
+        return True
+
+    def close_session_from_ui(self, counted_cash=0):
+        """
+        Main entry point for closing a session from the UI. It will
+        perform all necessary checks and operations to close the session
+        """
+        self.ensure_one()
+        if any(order.state == 'draft' for order in self.get_session_orders()):
+            return {
+                'status': False,
+                'type': 'draft_orders',
+                'message': _("You cannot close the POS while there are still draft orders for the day."),
+                'redirect': False,
+            }
+
+        if self.state == 'closed':
+            return {
+                'status': False,
+                'type': 'session_already_closed',
+                'message': _("This session is already closed."),
+                'redirect': True,
+            }
 
         self.config_id.close_session_snoozes()
-
-        future_orders = self.order_ids.filtered(lambda order: order.preset_time and order.preset_time.date() > fields.Date.today() and order.state == 'draft')
+        future_orders = self.order_ids.filtered_domain([
+            ('preset_time', '!=', False),
+            ('preset_time', '>', fields.Datetime.now()),
+            ('state', '=', 'draft'),
+        ])
         future_orders.session_id = False
-        validate_result = self.action_pos_session_closing_control(bank_payment_method_diffs=bank_payment_method_diffs)
+        self.write({
+            'state': 'closing_control',
+            'stop_at': fields.Datetime.now(),
+        })
 
-        # If an error is raised, the user will still be redirected to the back end to manually close the session.
-        # If the return result is a dict, this means that normally we have a redirection or a wizard => we redirect the user
-        if isinstance(validate_result, dict):
-            # imbalance accounting entry
+        try:
+            amount_residual = self._validate_session_accounting()
+        except UserError as e:
             return {
-                'open_order_ids': open_order_ids,
-                'successful': False,
-                'message': validate_result.get('name'),
-                'redirect': True
+                'status': False,
+                'type': 'accounting_error',
+                'redirect': True,
+                'data': {},
+                'message': str(e),
             }
+
+        self._handle_cash_statement_entries(counted_cash)
+        statement = self.bank_statement_id
+        if statement:
+            statement._compute_balance_end_real()
+
+        if not float_is_zero(amount_residual, precision_rounding=self.currency_id.rounding):
+            formatted = self.currency_id.format(amount_residual)
+            return {
+                'status': False,
+                'type': 'accounting_error',
+                'redirect': True,
+                'data': {
+                    'amount_residual': amount_residual,
+                },
+                'message': _(
+                    "The session cannot be closed due to an accounting"
+                    " difference of %s. Please review the journal entries"
+                    " and try again.", formatted),
+            }
+
+        if self.update_stock_at_closing:
+            self._create_picking_at_end_of_session()
+            order_to_compute = self._get_closed_orders().filtered(
+                lambda o: not o.is_total_cost_computed,
+            )
+            order_to_compute._compute_total_cost_at_session_closing(
+                self.picking_ids.move_ids,
+            )
+
+        if self.config_id.order_edit_tracking:
+            edited_orders = self.get_session_orders().filtered(lambda o: o.is_edited)
+            if len(edited_orders) > 0:
+                order_links = Markup().join(
+                    Markup("<li>%s</li>") % order._get_html_link() for order in edited_orders
+                )
+                body = _(
+                    "Edited order(s) during the session:%s",
+                    Markup("<br/><ul>%s</ul>") % order_links,
+                )
+                self.message_post(body=body)
 
         if self.env.user.email:
             self.post_close_register_message()
-        return {'successful': True}
+
+        # Make sure to trigger reordering rules
+        self.picking_ids.move_ids.sudo()._trigger_scheduler()
+        self.write({'state': 'closed'})
+        self.order_ids.write({'state': 'done'})
+        self.env.flush_all()  # ensure sale.report is up to date
+
+        return {'status': True}
 
     def post_close_register_message(self):
         self.message_post(body=_('Closed Register'))
 
-    def update_closing_control_state_session(self, notes):
-        # Prevent closing the session again if it was already closed
-        if self.state == 'closed':
-            raise UserError(_('This session is already closed.'))
-        # Prevent the session to be opened again.
-        self.write({'state': 'closing_control', 'stop_at': fields.Datetime.now(), 'closing_notes': notes})
-        self._post_cash_details_message('Closing', self.cash_register_balance_end, self.cash_register_difference, notes)
-
-    def post_closing_cash_details(self, counted_cash):
-        """
-        Calling this method will try store the cash details during the session closing.
-
-        :param counted_cash: float, the total cash the user counted from its cash register
-
-        If successful, it returns ``{'successful': True}``.
-        Otherwise, it returns ``{'successful': False, 'message': str, 'redirect': bool}`` where
-        ``'redirect'`` is a boolean used to know whether we redirect the user to the back end or not.
-        When necessary, error (i.e. UserError, AccessError) is raised which should redirect the user to the back end.
-        """
-        self.ensure_one()
-        check_closing_session = self._cannot_close_session()
-        if check_closing_session:
-            open_order_ids = self.get_session_orders().filtered(lambda o: o.state == 'draft').ids
-            check_closing_session['open_order_ids'] = open_order_ids
-            return check_closing_session
-
-        if not self.cash_journal_id:
-            # The user is blocked anyway, this user error is mostly for developers that try to call this function
-            raise UserError(_("There is no cash register in this session."))
-
-        self.cash_register_balance_end_real = counted_cash
-
-        return {'successful': True}
-
-    def _create_diff_account_move_for_split_payment_method(self, payment_method, diff_amount):
-        self.ensure_one()
-
-        get_diff_vals_result = self._get_diff_vals(payment_method.id, diff_amount)
-        if not get_diff_vals_result:
-            return
-
-        source_vals, dest_vals = get_diff_vals_result
-        diff_move = self.env['account.move'].create({
-            'journal_id': payment_method.journal_id.id,
-            'date': fields.Date.context_today(self),
-            'ref': self._get_diff_account_move_ref(payment_method),
-            'line_ids': [Command.create(source_vals), Command.create(dest_vals)]
-        })
-        diff_move._post()
-
     def _get_diff_account_move_ref(self, payment_method):
         return _('Closing difference in %(payment_method)s (%(session)s)', payment_method=payment_method.name, session=self.name)
-
-    def _get_diff_vals(self, payment_method_id, diff_amount, outstanding_account=False):
-        payment_method = self.env['pos.payment.method'].browse(payment_method_id)
-        diff_compare_to_zero = self.currency_id.compare_amounts(diff_amount, 0)
-        source_account = payment_method.outstanding_account_id or outstanding_account
-        destination_account = self.env['account.account']
-
-        if (diff_compare_to_zero > 0):
-            destination_account = payment_method.journal_id.profit_account_id
-        elif (diff_compare_to_zero < 0):
-            destination_account = payment_method.journal_id.loss_account_id
-
-        if (diff_compare_to_zero == 0 or not source_account):
-            return False
-
-        amounts = self._update_amounts({'amount': 0, 'amount_converted': 0}, {'amount': diff_amount}, self.stop_at)
-        source_vals = self._debit_amounts({'account_id': source_account.id}, amounts['amount'], amounts['amount_converted'])
-        dest_vals = self._credit_amounts({'account_id': destination_account.id}, amounts['amount'], amounts['amount_converted'])
-        return [source_vals, dest_vals]
-
-    def _cannot_close_session(self, bank_payment_method_diffs=None):
-        """
-        Add check in this method if you want to return or raise an error when trying to either post cash details
-        or close the session. Raising an error will always redirect the user to the back end.
-        It should return {'successful': False, 'message': str, 'redirect': bool} if we can't close the session
-        """
-        bank_payment_method_diffs = bank_payment_method_diffs or {}
-        if any(order.state == 'draft' for order in self.get_session_orders()):
-            return {'successful': False, 'message': _("You cannot close the POS while there are still draft orders for the day."), 'redirect': False}
-        if self.state == 'closed':
-            return {
-                'successful': False,
-                'type': 'alert',
-                'title': 'Session already closed',
-                'message': _("The session has been already closed by another User. "
-                            "All sales completed in the meantime have been saved in a "
-                            "Rescue Session, which can be reviewed anytime and posted "
-                            "to Accounting from Point of Sale's dashboard."),
-                'redirect': True
-            }
-        if bank_payment_method_diffs:
-            no_loss_account = self.env['account.journal']
-            no_profit_account = self.env['account.journal']
-            for payment_method in self.env['pos.payment.method'].browse(bank_payment_method_diffs.keys()):
-                journal = payment_method.journal_id
-                compare_to_zero = self.currency_id.compare_amounts(bank_payment_method_diffs.get(payment_method.id), 0)
-                if compare_to_zero == -1 and not journal.loss_account_id:
-                    no_loss_account |= journal
-                elif compare_to_zero == 1 and not journal.profit_account_id:
-                    no_profit_account |= journal
-            message = ''
-            if no_loss_account:
-                message += _("Need loss account for the following journals to post the lost amount: %s\n", ', '.join(no_loss_account.mapped('name')))
-            if no_profit_account:
-                message += _("Need profit account for the following journals to post the gained amount: %s", ', '.join(no_profit_account.mapped('name')))
-            if message:
-                return {'successful': False, 'message': message, 'redirect': False}
 
     def get_cash_in_out_list(self):
         if not self.env.user.has_group('point_of_sale.group_pos_user'):
@@ -716,31 +506,31 @@ class PosSession(models.Model):
         self.ensure_one()
         orders = self._get_closed_orders()
         payments = orders.payment_ids.filtered(lambda p: p.payment_method_id.type != "pay_later")
-        cash_payment_method_ids = self.payment_method_ids.filtered(lambda pm: pm.type == 'cash')
-        default_cash_payment_method_id = cash_payment_method_ids[0] if cash_payment_method_ids else None
-        default_cash_payments = payments.filtered(lambda p: p.payment_method_id == default_cash_payment_method_id) if default_cash_payment_method_id else []
-        total_default_cash_payment_amount = sum(default_cash_payments.mapped('amount')) if default_cash_payment_method_id else 0
-        non_cash_payment_method_ids = self.payment_method_ids - default_cash_payment_method_id if default_cash_payment_method_id else self.payment_method_ids
+        cash_pm = self.config_id._get_cash_payment_method()
+        cash_payments = payments.filtered_domain([
+            ('payment_method_id', '=', cash_pm.id),
+        ])
+        cash_payments_summary = sum(cash_payments.mapped('amount'))
+        non_cash_payment_method_ids = self.payment_method_ids - cash_pm
         non_cash_payments_grouped_by_method_id = {pm: orders.payment_ids.filtered(lambda p: p.payment_method_id == pm) for pm in non_cash_payment_method_ids}
-
+        ending_cash_balance = self.bank_statement_id.balance_end or 0
         cash_in_out_list = self.get_cash_in_out_list()
+        opening_amount = self.config_id._get_opening_balance()
 
         return {
             'orders_details': {
                 'quantity': len(orders),
-                'amount': sum(orders.mapped('amount_total'))
+                'amount': sum(orders.mapped('amount_total')),
             },
             'opening_notes': self.opening_notes,
             'default_cash_details': {
-                'name': default_cash_payment_method_id.name,
-                'amount': self.cash_register_balance_start
-                          + total_default_cash_payment_amount
-                          + sum(self.sudo().statement_line_ids.mapped('amount')),
-                'opening': self.cash_register_balance_start,
-                'payment_amount': total_default_cash_payment_amount,
+                'name': cash_pm.name,
+                'amount': ending_cash_balance + cash_payments_summary,
+                'opening': opening_amount,
+                'payment_amount': cash_payments_summary,
                 'moves': cash_in_out_list,
-                'id': default_cash_payment_method_id.id
-            } if default_cash_payment_method_id else {},
+                'id': cash_pm.id,
+            } if cash_pm else {},
             'non_cash_payment_methods': [{
                 'name': pm.name,
                 'amount': sum(non_cash_payments_grouped_by_method_id[pm].mapped('amount')),
@@ -749,7 +539,7 @@ class PosSession(models.Model):
                 'type': pm.type,
             } for pm in non_cash_payment_method_ids],
             'is_manager': self.env.user.has_group("point_of_sale.group_pos_manager"),
-            'amount_authorized_diff': self.config_id.amount_authorized_diff if self.config_id.set_maximum_difference else None
+            'amount_authorized_diff': self.config_id.amount_authorized_diff if self.config_id.set_maximum_difference else None,
         }
 
     def _create_picking_at_end_of_session(self):
@@ -775,823 +565,12 @@ class PosSession(models.Model):
             pickings = self.env['stock.picking']._create_picking_from_pos_order_lines(location_dest_id, lines, picking_type)
             pickings.write({'pos_session_id': self.id, 'origin': self.name})
 
-    def _create_balancing_line(self, data, balancing_account, amount_to_balance):
-        if not self.company_id.currency_id.is_zero(amount_to_balance):
-            balancing_vals = self._prepare_balancing_line_vals(amount_to_balance, self.move_id, balancing_account)
-            MoveLine = data.get('MoveLine')
-            MoveLine.create(balancing_vals)
-        return data
-
-    def _prepare_balancing_line_vals(self, imbalance_amount, move, balancing_account):
-        partial_vals = {
-            'name': _('Difference at closing PoS session'),
-            'account_id': balancing_account.id,
-            'move_id': move.id,
-            'partner_id': False,
-        }
-        # `imbalance_amount` is already in terms of company currency so it is the amount_converted
-        # param when calling `_credit_amounts`. amount param will be the converted value of
-        # `imbalance_amount` from company currency to the session currency.
-        imbalance_amount_session = 0
-        if (not self.is_in_company_currency):
-            imbalance_amount_session = self.company_id.currency_id._convert(imbalance_amount, self.currency_id, self.company_id, fields.Date.context_today(self))
-        return self._credit_amounts(partial_vals, imbalance_amount_session, imbalance_amount)
-
     def _get_balancing_account(self):
-        return (
-            self.company_id.account_default_pos_receivable_account_id
-            or self.env['res.partner']._fields['property_account_receivable_id'].get_company_dependent_fallback(self.env['res.partner'])
-            or self.env['account.account']
-        )
-
-    def _create_account_move(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
-        """ Create account.move and account.move.line records for this session.
-
-        Side-effects include:
-            - setting self.move_id to the created account.move record
-            - reconciling cash receivable lines, invoice receivable lines and stock output lines
-        """
-        account_move = self.env['account.move'].create({
-            'journal_id': self.config_id.journal_id.id,
-            'date': fields.Date.context_today(self),
-            'ref': self.name,
-        })
-        self.write({'move_id': account_move.id})
-
-        data = {'bank_payment_method_diffs': bank_payment_method_diffs or {}}
-        data = self._accumulate_amounts(data)
-        data = self._create_non_reconciliable_move_lines(data)
-        data = self._create_bank_payment_moves(data)
-        data = self._create_pay_later_receivable_lines(data)
-        data = self._create_cash_statement_lines_and_cash_move_lines(data)
-        data = self._create_invoice_receivable_lines(data)
-        data = self._create_stock_valuation_lines(data)
-        if balancing_account and amount_to_balance:
-            data = self._create_balancing_line(data, balancing_account, amount_to_balance)
-
-        return data
-
-    def _accumulate_amounts(self, data):
-        # Accumulate the amounts for each accounting lines group
-        # Each dict maps `key` -> `amounts`, where `key` is the group key.
-        # E.g. `combine_receivables_bank` is derived from pos.payment records
-        # in the self.order_ids with group key of the `payment_method_id`
-        # field of the pos.payment record.
-        AccountTax = self.env['account.tax']
-        amounts = lambda: {'amount': 0.0, 'amount_converted': 0.0}
-        tax_amounts = lambda: {'amount': 0.0, 'amount_converted': 0.0, 'base_amount': 0.0, 'base_amount_converted': 0.0}
-        split_receivables_bank = defaultdict(amounts)
-        split_receivables_cash = defaultdict(amounts)
-        split_receivables_pay_later = defaultdict(amounts)
-        combine_receivables_bank = defaultdict(amounts)
-        combine_receivables_cash = defaultdict(amounts)
-        combine_receivables_pay_later = defaultdict(amounts)
-        combine_invoice_receivables = defaultdict(amounts)
-        split_invoice_receivables = defaultdict(amounts)
-        sales = defaultdict(amounts)
-        taxes = defaultdict(tax_amounts)
-        stock_expense = defaultdict(amounts)
-        stock_return = defaultdict(amounts)
-        stock_valuation = defaultdict(amounts)
-        rounding_difference = {'amount': 0.0, 'amount_converted': 0.0}
-        # Track the receivable lines of the order's invoice payment moves for reconciliation
-        # These receivable lines are reconciled to the corresponding invoice receivable lines
-        # of this session's move_id.
-        combine_inv_payment_receivable_lines = defaultdict(lambda: self.env['account.move.line'])
-        split_inv_payment_receivable_lines = defaultdict(lambda: self.env['account.move.line'])
-        pos_receivable_account = self.company_id.account_default_pos_receivable_account_id
-        currency_rounding = self.currency_id.rounding
-        closed_orders = self._get_closed_orders()
-        for order in closed_orders:
-            order_is_invoiced = order.is_invoiced
-            for payment in order.payment_ids:
-                amount = payment.amount
-                if float_is_zero(amount, precision_rounding=currency_rounding):
-                    continue
-                date = payment.payment_date
-                payment_method = payment.payment_method_id
-                is_split_payment = payment.payment_method_id.split_transactions
-                payment_type = payment_method.type
-
-                # If not pay_later, we create the receivable vals for both invoiced and uninvoiced orders.
-                #   Separate the split and aggregated payments.
-                # Moreover, if the order is invoiced, we create the pos receivable vals that will balance the
-                # pos receivable lines from the invoice payments.
-                if payment_type != 'pay_later':
-                    if is_split_payment and payment_type == 'cash':
-                        split_receivables_cash[payment] = self._update_amounts(split_receivables_cash[payment], {'amount': amount}, date)
-                    elif not is_split_payment and payment_type == 'cash':
-                        combine_receivables_cash[payment_method] = self._update_amounts(combine_receivables_cash[payment_method], {'amount': amount}, date)
-                    elif is_split_payment and payment_type == 'bank':
-                        split_receivables_bank[payment] = self._update_amounts(split_receivables_bank[payment], {'amount': amount}, date)
-                    elif not is_split_payment and payment_type == 'bank':
-                        combine_receivables_bank[payment_method] = self._update_amounts(combine_receivables_bank[payment_method], {'amount': amount}, date)
-
-                    # Create the vals to create the pos receivables that will balance the pos receivables from invoice payment moves.
-                    if order_is_invoiced:
-                        if is_split_payment:
-                            split_inv_payment_receivable_lines[payment] |= payment.account_move_id.line_ids.filtered(lambda line: line.account_id == pos_receivable_account)
-                            split_invoice_receivables[payment] = self._update_amounts(split_invoice_receivables[payment], {'amount': payment.amount}, order.date_order)
-                        else:
-                            combine_inv_payment_receivable_lines[payment_method] |= payment.account_move_id.line_ids.filtered(lambda line: line.account_id == pos_receivable_account)
-                            combine_invoice_receivables[payment_method] = self._update_amounts(combine_invoice_receivables[payment_method], {'amount': payment.amount}, order.date_order)
-
-                # If pay_later, we create the receivable lines.
-                #   if split, with partner
-                #   Otherwise, it's aggregated (combined)
-                # But only do if order is *not* invoiced because no account move is created for pay later invoice payments.
-                if payment_type == 'pay_later' and not order_is_invoiced:
-                    if is_split_payment:
-                        split_receivables_pay_later[payment] = self._update_amounts(split_receivables_pay_later[payment], {'amount': amount}, date)
-                    elif not is_split_payment:
-                        combine_receivables_pay_later[payment_method] = self._update_amounts(combine_receivables_pay_later[payment_method], {'amount': amount}, date)
-
-            if not order_is_invoiced:
-                base_lines = order.with_context(linked_to_pos=True)._prepare_tax_base_line_values()
-                AccountTax._add_tax_details_in_base_lines(base_lines, order.company_id)
-                AccountTax._round_base_lines_tax_details(base_lines, order.company_id)
-                AccountTax._add_accounting_data_in_base_lines_tax_details(base_lines, order.company_id, include_caba_tags=True)
-                tax_results = AccountTax._prepare_tax_lines(base_lines, order.company_id)
-                total_amount_currency = 0.0
-                for base_line, to_update in tax_results['base_lines_to_update']:
-                    # Combine sales/refund lines
-                    sale_vals_dict = self._get_sale_key(base_line)
-                    sale_key = frozendict(sale_vals_dict)
-                    total_amount_currency += to_update['amount_currency']
-                    sales[sale_key] = self._update_amounts(
-                        sales[sale_key],
-                        {
-                            'amount': to_update['amount_currency'],
-                            'amount_converted': to_update['balance'],
-                        },
-                        order.date_order,
-                    )
-                    if self.config_id._is_quantities_set():
-                        sales[sale_key].setdefault('quantity', 0)
-                        sales[sale_key]['quantity'] += base_line['quantity']
-
-                # Combine tax lines
-                for tax_line in tax_results['tax_lines_to_add']:
-                    tax_key = (
-                        tax_line['account_id'],
-                        tax_line['tax_repartition_line_id'],
-                        tuple(tax_line['tax_tag_ids'][0][2]),
-                    )
-                    total_amount_currency += tax_line['amount_currency']
-                    taxes[tax_key] = self._update_amounts(
-                        taxes[tax_key],
-                        {
-                            'amount': tax_line['amount_currency'],
-                            'amount_converted': tax_line['balance'],
-                            'base_amount': tax_line['tax_base_amount']
-                        },
-                        order.date_order,
-                    )
-
-                if self.config_id.cash_rounding:
-                    diff = order.amount_paid + total_amount_currency
-                    rounding_difference = self._update_amounts(rounding_difference, {'amount': diff}, order.date_order)
-
-                # Increasing current partner's customer_rank
-                partners = (order.partner_id | order.partner_id.commercial_partner_id)
-                partners._increase_rank('customer_rank')
-
-        all_picking_ids = self.order_ids.filtered(lambda p: not p.is_invoiced and not p.shipping_date).picking_ids.ids + self.picking_ids.filtered(lambda p: not p.pos_order_id).ids
-        if all_picking_ids:
-            # Combine stock lines
-            stock_move_sudo = self.env['stock.move'].sudo()
-            stock_moves = stock_move_sudo.search([
-                ('picking_id', 'in', all_picking_ids),
-                ('product_id.valuation', '=', 'real_time'),
-                ('product_id.is_storable', '=', True),
-            ])
-            for stock_moves_batch in split_every(PREFETCH_MAX, stock_moves._ids, stock_moves.browse):
-                for move in stock_moves_batch:
-                    product_accounts = move.with_company(move.company_id).product_id._get_product_accounts()
-                    exp_key = product_accounts['expense']
-                    stock_key = product_accounts['stock_valuation']
-                    signed_product_qty = move.uom_id._compute_quantity(move.product_uom_qty, move.product_id.uom_id, round=False)
-                    if move._is_in():
-                        signed_product_qty *= -1
-                    amount = signed_product_qty * move._get_price_unit()
-                    stock_expense[exp_key] = self._update_amounts(stock_expense[exp_key], {'amount': amount}, move.picking_id.date_done, force_company_currency=True)
-                    if move._is_in():
-                        stock_return[stock_key] = self._update_amounts(stock_return[stock_key], {'amount': amount}, move.picking_id.date_done, force_company_currency=True)
-                    else:
-                        stock_valuation[stock_key] = self._update_amounts(stock_valuation[stock_key], {'amount': amount}, move.picking_id.date_done, force_company_currency=True)
-
-        MoveLine = self.env['account.move.line'].with_context(check_move_validity=False, skip_invoice_sync=True)
-
-        data.update({
-            'taxes':                               taxes,
-            'sales':                               sales,
-            'stock_expense':                       stock_expense,
-            'split_receivables_bank':              split_receivables_bank,
-            'combine_receivables_bank':            combine_receivables_bank,
-            'split_receivables_cash':              split_receivables_cash,
-            'combine_receivables_cash':            combine_receivables_cash,
-            'combine_invoice_receivables':         combine_invoice_receivables,
-            'split_receivables_pay_later':         split_receivables_pay_later,
-            'combine_receivables_pay_later':       combine_receivables_pay_later,
-            'stock_return':                        stock_return,
-            'stock_valuation':                     stock_valuation,
-            'combine_inv_payment_receivable_lines': combine_inv_payment_receivable_lines,
-            'rounding_difference':                 rounding_difference,
-            'MoveLine':                            MoveLine,
-            'split_invoice_receivables': split_invoice_receivables,
-            'split_inv_payment_receivable_lines': split_inv_payment_receivable_lines,
-        })
-        return data
-
-    def _create_non_reconciliable_move_lines(self, data):
-        # Create account.move.line records for
-        #   - sales
-        #   - taxes
-        #   - stock expense
-        #   - non-cash split receivables (not for automatic reconciliation)
-        #   - non-cash combine receivables (not for automatic reconciliation)
-        taxes = data.get('taxes')
-        sales = data.get('sales')
-        stock_expense = data.get('stock_expense')
-        rounding_difference = data.get('rounding_difference')
-        MoveLine = data.get('MoveLine')
-
-        tax_vals = [self._get_tax_vals(key, amounts['amount'], amounts['amount_converted'], amounts['base_amount_converted']) for key, amounts in taxes.items()]
-        # Check if all taxes lines have account_id assigned. If not, there are repartition lines of the tax that have no account_id.
-        tax_names_no_account = [line['name'] for line in tax_vals if not line['account_id']]
-        if tax_names_no_account:
-            raise UserError(_(
-                'Unable to close and validate the session.\n'
-                'Please set corresponding tax account in each repartition line of the following taxes: \n%s',
-                ', '.join(tax_names_no_account)
-            ))
-        rounding_vals = []
-
-        if not float_is_zero(rounding_difference['amount'], precision_rounding=self.currency_id.rounding) or not float_is_zero(rounding_difference['amount_converted'], precision_rounding=self.currency_id.rounding):
-            rounding_vals = [self._get_rounding_difference_vals(rounding_difference['amount'], rounding_difference['amount_converted'])]
-
-        MoveLine.create(tax_vals)
-        move_line_ids = MoveLine.create(list(starmap(self._get_sale_vals, sales.items())))
-        for key, ml_id in zip(sales.keys(), move_line_ids.ids):
-            sales[key]['move_line_id'] = ml_id
-        MoveLine.create(
-            [self._get_stock_expense_vals(key, amounts['amount'], amounts['amount_converted']) for key, amounts in stock_expense.items()]
-            + rounding_vals
-        )
-
-        return data
-
-    def _create_bank_payment_moves(self, data):
-        combine_receivables_bank = data.get('combine_receivables_bank')
-        split_receivables_bank = data.get('split_receivables_bank')
-        bank_payment_method_diffs = data.get('bank_payment_method_diffs')
-        MoveLine = data.get('MoveLine')
-        payment_method_to_receivable_lines = {}
-        payment_to_receivable_lines = {}
-        for payment_method, amounts in combine_receivables_bank.items():
-            combine_receivable_line = MoveLine.create(self._get_combine_receivable_vals(payment_method, amounts['amount'], amounts['amount_converted']))
-            payment_receivable_line = self._create_combine_account_payment(payment_method, amounts, diff_amount=bank_payment_method_diffs.get(payment_method.id) or 0)
-            payment_method_to_receivable_lines[payment_method] = combine_receivable_line | payment_receivable_line
-
-        for payment, amounts in split_receivables_bank.items():
-            split_receivable_line = MoveLine.create(self._get_split_receivable_vals(payment, amounts['amount'], amounts['amount_converted']))
-            payment_receivable_line = self._create_split_account_payment(payment, amounts)
-            payment_to_receivable_lines[payment] = split_receivable_line | payment_receivable_line
-
-        for bank_payment_method in self.payment_method_ids.filtered(lambda pm: pm.type == 'bank' and pm.split_transactions):
-            self._create_diff_account_move_for_split_payment_method(bank_payment_method, bank_payment_method_diffs.get(bank_payment_method.id) or 0)
-
-        data['payment_method_to_receivable_lines'] = payment_method_to_receivable_lines
-        data['payment_to_receivable_lines'] = payment_to_receivable_lines
-        return data
-
-    def _create_pay_later_receivable_lines(self, data):
-        MoveLine = data.get('MoveLine')
-        combine_receivables_pay_later = data.get('combine_receivables_pay_later')
-        split_receivables_pay_later = data.get('split_receivables_pay_later')
-        vals = []
-        for payment_method, amounts in combine_receivables_pay_later.items():
-            vals.append(self._get_combine_receivable_vals(payment_method, amounts['amount'], amounts['amount_converted']))
-        for payment, amounts in split_receivables_pay_later.items():
-            vals.append(self._get_split_receivable_vals(payment, amounts['amount'], amounts['amount_converted']))
-        for val in vals:
-            # Entries related to a `pay_later` payment method should not be excluded from follow-ups.
-            val['no_followup'] = False
-        data['pay_later_move_lines'] = MoveLine.create(vals)
-        return data
-
-    def _ensure_payment_outstanding_account(self, payment, payment_amount):
-        # In community the outstanding account is computed on the creation of account.payment records
-        if not payment.outstanding_account_id and self.env['account.move']._get_invoice_in_payment_state() == 'in_payment':
-            payment.outstanding_account_id = payment._get_outstanding_account(payment.payment_type)
-
-        if float_compare(payment_amount, 0, precision_rounding=self.currency_id.rounding) < 0:
-            payment.write({
-                'force_outstanding_account_id': payment.destination_account_id,
-                'destination_account_id': payment.outstanding_account_id,
-                'payment_type': 'outbound',
-            })
-
-    def _create_combine_account_payment(self, payment_method, amounts, diff_amount):
-        outstanding_account = payment_method.outstanding_account_id
-        destination_account = self._get_receivable_account(payment_method)
-
-        account_payment = self.env['account.payment'].with_context(pos_payment=True).create({
-            'amount': abs(amounts['amount']),
-            'journal_id': payment_method.journal_id.id,
-            'force_outstanding_account_id': outstanding_account.id,
-            'destination_account_id': destination_account.id,
-            'memo': _('Combine %(payment_method)s POS payments from %(session)s', payment_method=payment_method.name, session=self.name),
-            'pos_payment_method_id': payment_method.id,
-            'pos_session_id': self.id,
-            'company_id': self.company_id.id,
-        })
-
-        self._ensure_payment_outstanding_account(account_payment, amounts['amount'])
-        account_payment.action_post()
-
-        diff_amount_compare_to_zero = self.currency_id.compare_amounts(diff_amount, 0)
-        if diff_amount_compare_to_zero != 0:
-            self._apply_diff_on_account_payment_move(account_payment, payment_method, diff_amount)
-
-        return account_payment.move_id.line_ids.filtered(lambda line: line.account_id == self._get_receivable_account(payment_method))
-
-    def _apply_diff_on_account_payment_move(self, account_payment, payment_method, diff_amount):
-        diff_vals = self._get_diff_vals(payment_method.id, diff_amount, account_payment.outstanding_account_id)
-        if not diff_vals:
-            return
-        source_vals, dest_vals = diff_vals
-        outstanding_line = account_payment.move_id.line_ids.filtered(lambda line: line.account_id.id == source_vals['account_id'])
-        new_balance = outstanding_line.balance + self._amount_converter(diff_amount, self.stop_at, False)
-        new_balance_compare_to_zero = self.currency_id.compare_amounts(new_balance, 0)
-        account_payment.move_id.button_draft()
-        account_payment.move_id.write({
-            'line_ids': [
-                Command.create(dest_vals),
-                Command.update(outstanding_line.id, {
-                    'debit': new_balance_compare_to_zero > 0 and new_balance or 0.0,
-                    'credit': new_balance_compare_to_zero < 0 and -new_balance or 0.0
-                })
-            ]
-        })
-        account_payment.write({
-            'amount': abs(new_balance),
-        })
-        account_payment.move_id.action_post()
-
-    def _create_split_account_payment(self, payment, amounts):
-        payment_method = payment.payment_method_id
-        if not payment_method.journal_id:
-            return self.env['account.move.line']
-        outstanding_account = payment_method.outstanding_account_id
-        accounting_partner = self.env["res.partner"]._find_accounting_partner(payment.partner_id)
-        destination_account = accounting_partner.property_account_receivable_id
-
-        account_payment = self.env['account.payment'].create({
-            'amount': abs(amounts['amount']),
-            'partner_id': accounting_partner.id,
-            'journal_id': payment_method.journal_id.id,
-            'force_outstanding_account_id': outstanding_account.id,
-            'destination_account_id': destination_account.id,
-            'memo': _('%(payment_method)s POS payment of %(partner)s in %(session)s', payment_method=payment_method.name, partner=payment.partner_id.display_name, session=self.name),
-            'pos_payment_method_id': payment_method.id,
-            'pos_session_id': self.id,
-        })
-
-        self._ensure_payment_outstanding_account(account_payment, amounts['amount'])
-        account_payment.action_post()
-        return account_payment.move_id.line_ids.filtered(lambda line: line.account_id == accounting_partner.property_account_receivable_id)
-
-    def _create_cash_statement_lines_and_cash_move_lines(self, data):
-        # Create the split and combine cash statement lines and account move lines.
-        # `split_cash_statement_lines` maps `journal` -> split cash statement lines
-        # `combine_cash_statement_lines` maps `journal` -> combine cash statement lines
-        # `split_cash_receivable_lines` maps `journal` -> split cash receivable lines
-        # `combine_cash_receivable_lines` maps `journal` -> combine cash receivable lines
-        MoveLine = data.get('MoveLine')
-        split_receivables_cash = data.get('split_receivables_cash')
-        combine_receivables_cash = data.get('combine_receivables_cash')
-
-        # handle split cash payments
-        split_cash_statement_line_vals = []
-        split_cash_receivable_vals = []
-        for payment, amounts in split_receivables_cash.items():
-            journal_id = payment.payment_method_id.journal_id
-            split_cash_statement_line_vals.append(
-                self._get_split_statement_line_vals(
-                    journal_id,
-                    amounts['amount'],
-                    payment
-                )
-            )
-            split_cash_receivable_vals.append(
-                self._get_split_receivable_vals(
-                    payment,
-                    amounts['amount'],
-                    amounts['amount_converted']
-                )
-            )
-        # handle combine cash payments
-        combine_cash_statement_line_vals = []
-        combine_cash_receivable_vals = []
-        for payment_method, amounts in combine_receivables_cash.items():
-            if not float_is_zero(amounts['amount'] , precision_rounding=self.currency_id.rounding):
-                combine_cash_statement_line_vals.append(
-                    self._get_combine_statement_line_vals(
-                        payment_method.journal_id,
-                        amounts['amount'],
-                        payment_method
-                    )
-                )
-                combine_cash_receivable_vals.append(
-                    self._get_combine_receivable_vals(
-                        payment_method,
-                        amounts['amount'],
-                        amounts['amount_converted']
-                    )
-                )
-
-        # create the statement lines and account move lines
-        BankStatementLine = self.env['account.bank.statement.line'].with_context(no_retrieve_partner=True)
-        split_cash_statement_lines = {}
-        combine_cash_statement_lines = {}
-        split_cash_receivable_lines = {}
-        combine_cash_receivable_lines = {}
-        split_cash_statement_lines = BankStatementLine.create(split_cash_statement_line_vals).mapped('move_id.line_ids').filtered(lambda line: line.account_id.account_type == 'asset_receivable')
-        combine_cash_statement_lines = BankStatementLine.create(combine_cash_statement_line_vals).mapped('move_id.line_ids').filtered(lambda line: line.account_id.account_type == 'asset_receivable')
-        split_cash_receivable_lines = MoveLine.create(split_cash_receivable_vals)
-        combine_cash_receivable_lines = MoveLine.create(combine_cash_receivable_vals)
-
-        data.update(
-            {'split_cash_statement_lines':    split_cash_statement_lines,
-             'combine_cash_statement_lines':  combine_cash_statement_lines,
-             'split_cash_receivable_lines':   split_cash_receivable_lines,
-             'combine_cash_receivable_lines': combine_cash_receivable_lines
-             })
-        return data
-
-    def _create_invoice_receivable_lines(self, data):
-        # Create invoice receivable lines for this session's move_id.
-        # Keep reference of the invoice receivable lines because
-        # they are reconciled with the lines in combine_inv_payment_receivable_lines
-        MoveLine = data.get('MoveLine')
-        combine_invoice_receivables = data.get('combine_invoice_receivables')
-        split_invoice_receivables = data.get('split_invoice_receivables')
-
-        combine_invoice_receivable_vals = defaultdict(list)
-        split_invoice_receivable_vals = defaultdict(list)
-        combine_invoice_receivable_lines = {}
-        split_invoice_receivable_lines = {}
-        for payment_method, amounts in combine_invoice_receivables.items():
-            combine_invoice_receivable_vals[payment_method].append(self._get_invoice_receivable_vals(amounts['amount'], amounts['amount_converted']))
-        for payment, amounts in split_invoice_receivables.items():
-            split_invoice_receivable_vals[payment].append(self._get_invoice_receivable_vals(amounts['amount'], amounts['amount_converted']))
-        for payment_method, vals in combine_invoice_receivable_vals.items():
-            receivable_lines = MoveLine.create(vals)
-            combine_invoice_receivable_lines[payment_method] = receivable_lines
-        for payment, vals in split_invoice_receivable_vals.items():
-            receivable_lines = MoveLine.create(vals)
-            split_invoice_receivable_lines[payment] = receivable_lines
-
-        data.update({'combine_invoice_receivable_lines': combine_invoice_receivable_lines})
-        data.update({'split_invoice_receivable_lines': split_invoice_receivable_lines})
-        return data
-
-    def _create_stock_valuation_lines(self, data):
-        MoveLine = data.get('MoveLine')
-        stock_valuation = data.get('stock_valuation')
-        stock_return = data.get('stock_return')
-
-        stock_valuation_vals = defaultdict(list)
-        stock_valuation_lines = {}
-        for stock_moves in [stock_valuation, stock_return]:
-            for account, amounts in stock_moves.items():
-                stock_valuation_vals[account].append(self._get_stock_valuation_vals(account, amounts['amount'], amounts['amount_converted']))
-
-        for stock_valuation_acc, vals in stock_valuation_vals.items():
-            stock_valuation_lines[stock_valuation_acc] = MoveLine.create(vals)
-
-        data.update({'stock_valuation_lines': stock_valuation_lines})
-        return data
-
-    def _reconcile_account_move_lines(self, data):
-        # reconcile cash receivable lines
-        split_cash_statement_lines = data.get('split_cash_statement_lines')
-        combine_cash_statement_lines = data.get('combine_cash_statement_lines')
-        split_cash_receivable_lines = data.get('split_cash_receivable_lines')
-        combine_cash_receivable_lines = data.get('combine_cash_receivable_lines')
-        combine_inv_payment_receivable_lines = data.get('combine_inv_payment_receivable_lines')
-        split_inv_payment_receivable_lines = data.get('split_inv_payment_receivable_lines')
-        combine_invoice_receivable_lines = data.get('combine_invoice_receivable_lines')
-        split_invoice_receivable_lines = data.get('split_invoice_receivable_lines')
-        stock_output_lines = data.get('stock_output_lines')
-        payment_method_to_receivable_lines = data.get('payment_method_to_receivable_lines')
-        payment_to_receivable_lines = data.get('payment_to_receivable_lines')
-
-
-        all_lines = (
-              split_cash_statement_lines
-            | combine_cash_statement_lines
-            | split_cash_receivable_lines
-            | combine_cash_receivable_lines
-        )
-        all_lines.filtered(lambda line: line.move_id.state != 'posted').move_id._post(soft=False)
-
-        lines_by_account = all_lines.filtered(lambda l: not l.reconciled).grouped('account_id')
-        for lines in lines_by_account.values():
-            lines.with_context(no_cash_basis=True).reconcile()
-
-        for payment_method, lines in payment_method_to_receivable_lines.items():
-            lines.filtered(lambda line: not line.reconciled).with_context(no_cash_basis=True).reconcile()
-
-        for payment, lines in payment_to_receivable_lines.items():
-            lines.filtered(lambda line: not line.reconciled).with_context(no_cash_basis=True).reconcile()
-
-        # Reconcile invoice payments' receivable lines.
-        for payment_method in combine_inv_payment_receivable_lines:
-            lines = combine_inv_payment_receivable_lines[payment_method] | combine_invoice_receivable_lines.get(payment_method, self.env['account.move.line'])
-            lines.filtered(lambda line: not line.reconciled).with_context(no_cash_basis=True).reconcile()
-
-        for payment in split_inv_payment_receivable_lines:
-            lines = split_inv_payment_receivable_lines[payment] | split_invoice_receivable_lines.get(payment, self.env['account.move.line'])
-            lines.filtered(lambda line: not line.reconciled).with_context(no_cash_basis=True).reconcile()
-
-        return data
-
-    def _get_rounding_difference_vals(self, amount, amount_converted):
-        if self.config_id.cash_rounding:
-            partial_args = {
-                'name': 'Rounding line',
-                'move_id': self.move_id.id,
-            }
-            if float_compare(0.0, amount, precision_rounding=self.currency_id.rounding) > 0:    # loss
-                partial_args['account_id'] = self.config_id.rounding_method.loss_account_id.id
-                return self._debit_amounts(partial_args, -amount, -amount_converted)
-
-            if float_compare(0.0, amount, precision_rounding=self.currency_id.rounding) < 0:   # profit
-                partial_args['account_id'] = self.config_id.rounding_method.profit_account_id.id
-                return self._credit_amounts(partial_args, amount, amount_converted)
-
-    def _get_split_receivable_vals(self, payment, amount, amount_converted):
-        accounting_partner = self.env["res.partner"]._find_accounting_partner(payment.partner_id)
-        if not accounting_partner:
-            raise UserError(_("You have enabled the \"Identify Customer\" option for %(payment_method)s payment method,"
-                              "but the order %(order)s does not contain a customer.",
-                              payment_method=payment.payment_method_id.name,
-                              order=payment.pos_order_id.name))
-        partial_vals = {
-            'account_id': accounting_partner.property_account_receivable_id.id,
-            'move_id': self.move_id.id,
-            'partner_id': accounting_partner.id,
-            'name': '%s - %s' % (self.name, payment.payment_method_id.name),
-        }
-        return self._debit_amounts(partial_vals, amount, amount_converted)
-
-    def _get_combine_receivable_vals(self, payment_method, amount, amount_converted):
-        partial_vals = {
-            'account_id': self._get_receivable_account(payment_method).id,
-            'move_id': self.move_id.id,
-            'name': '%s - %s' % (self.name, payment_method.name),
-            'display_type': 'payment_term',
-        }
-        return self._debit_amounts(partial_vals, amount, amount_converted)
-
-    def _get_invoice_receivable_vals(self, amount, amount_converted):
-        partial_vals = {
-            'account_id': self.company_id.account_default_pos_receivable_account_id.id,
-            'move_id': self.move_id.id,
-            'name': _('From invoice payments'),
-            'display_type': 'payment_term',
-        }
-        return self._credit_amounts(partial_vals, amount, amount_converted)
-
-    def _get_sale_key(self, base_line):
-        return {
-            # account
-            'account_id': base_line['account_id'].id,
-            # sign
-            'sign': -1 if base_line['is_refund'] else 1,
-            # for taxes
-            'tax_ids': tuple(base_line['record'].tax_ids_after_fiscal_position.flatten_taxes_hierarchy().ids),
-            'base_tag_ids': tuple(base_line['tax_tag_ids'].ids),
-            'product_id': base_line['product_id'].id if self.config_id.use_closing_entry_by_product else False,
-        }
-
-    def _get_sale_vals(self, key, sale_vals):
-        tax_ids = key['tax_ids']
-        product_id = key['product_id']
-        sign = key['sign']
-        applied_taxes = self.env['account.tax'].browse(tax_ids)
-        if product_id:
-            product = self.env['product.product'].browse(product_id)
-            product_name = product.display_name
-            product_uom = product.uom_id.id
-        else:
-            product_name = ""
-            product_uom = False
-        title = _('Sales') if sign == 1 else _('Refund')
-        name = _('%s untaxed', title)
-        if applied_taxes:
-            name = _('%(title)s %(product_name)s with %(taxes)s', title=title, product_name=product_name, taxes=', '.join([tax.name for tax in applied_taxes]))
-        partial_vals = {
-            'name': name,
-            'account_id': key['account_id'],
-            'move_id': self.move_id.id,
-            'tax_ids': [(6, 0, tax_ids)],
-            'tax_tag_ids': [(6, 0, key['base_tag_ids'])],
-            'product_id': product_id,
-            'display_type': 'product',
-            'product_uom_id': product_uom,
-            'currency_id': self.currency_id.id,
-            'amount_currency': sale_vals['amount'],
-            'balance': sale_vals['amount_converted'],
-            'quantity': sale_vals.get('quantity', 1.00) * key['sign'],
-        }
-        return partial_vals
-
-    def _get_tax_vals(self, key, amount, amount_converted, base_amount_converted):
-        account_id, repartition_line_id, tag_ids = key
-        tax_rep = self.env['account.tax.repartition.line'].browse(repartition_line_id)
-        tax = tax_rep.tax_id
-        return {
-            'name': tax.name,
-            'account_id': account_id,
-            'move_id': self.move_id.id,
-            'tax_base_amount': abs(base_amount_converted),
-            'tax_repartition_line_id': repartition_line_id,
-            'tax_tag_ids': [(6, 0, tag_ids)],
-            'display_type': 'tax',
-            'currency_id': self.currency_id.id,
-            'amount_currency': amount,
-            'balance': amount_converted,
-        }
-
-    def _get_stock_expense_vals(self, exp_account, amount, amount_converted):
-        partial_args = {'account_id': exp_account.id, 'move_id': self.move_id.id}
-        return self._debit_amounts(partial_args, amount, amount_converted, force_company_currency=True)
-
-    def _get_stock_valuation_vals(self, stock_val_account, amount, amount_converted):
-        partial_args = {'account_id': stock_val_account.id, 'move_id': self.move_id.id}
-        return self._credit_amounts(partial_args, amount, amount_converted, force_company_currency=True)
-
-    def _get_combine_statement_line_vals(self, journal, amount, payment_method):
-        amount_values = self._prepare_statement_line_amount_values(journal, amount)
-        return {
-            'date': fields.Date.context_today(self),
-            'payment_ref': self.name,
-            'pos_session_id': self.id,
-            'journal_id': journal.id,
-            'counterpart_account_id': self._get_receivable_account(payment_method).id,
-            **amount_values
-        }
-
-    def _get_split_statement_line_vals(self, journal, amount, payment):
-        accounting_partner = self.env["res.partner"]._find_accounting_partner(payment.partner_id)
-        amount_values = self._prepare_statement_line_amount_values(journal, amount)
-        return {
-            'date': fields.Date.context_today(self, timestamp=payment.payment_date),
-            'payment_ref': payment.name,
-            'pos_session_id': self.id,
-            'journal_id': journal.id,
-            'counterpart_account_id': accounting_partner.property_account_receivable_id.id,
-            'partner_id': accounting_partner.id,
-            **amount_values
-        }
-
-    def _prepare_statement_line_amount_values(self, journal, amount):
-        journal_currency = journal.currency_id or self.company_id.currency_id
-        if journal_currency == self.currency_id:
-            return {'amount': amount}
-        return {
-            'amount': self.currency_id._convert(amount, journal_currency, self.company_id, self.stop_at),
-            'amount_currency': amount,
-            'foreign_currency_id': self.currency_id.id,
-        }
-
-    def _update_amounts(self, old_amounts, amounts_to_add, date, round=True, force_company_currency=False):
-        """Responsible for adding `amounts_to_add` to `old_amounts` considering the currency of the session.
-
-            old_amounts {                                                       new_amounts {
-                amount                         amounts_to_add {                     amount
-                amount_converted        +          amount               ->          amount_converted
-               [base_amount                       [base_amount]                    [base_amount
-                base_amount_converted]        }                                     base_amount_converted]
-            }                                                                   }
-
-        NOTE:
-            - Notice that `amounts_to_add` does not have `amount_converted` field.
-                This function is responsible in calculating the `amount_converted` from the
-                `amount` of `amounts_to_add` which is used to update the values of `old_amounts`.
-            - Values of `amount` and/or `base_amount` should always be in session's currency [1].
-            - Value of `amount_converted` should be in company's currency
-
-        [1] Except when `force_company_currency` = True. It means that values in `amounts_to_add`
-            is in company currency.
-
-        :param dict old_amounts:
-            Amounts to update
-        :param dict amounts_to_add:
-            Amounts used to update the old_amounts
-        :param date date:
-            Date used for conversion
-        :param bool round:
-            Same as round parameter of `res.currency._convert`.
-            Defaults to True because that is the default of `res.currency._convert`.
-            We put it to False if we want to round globally.
-        :param bool force_company_currency:
-            If True, the values in amounts_to_add are in company's currency.
-            Defaults to False because it is only used to anglo-saxon lines.
-
-        :returns: new amounts combining the values of `old_amounts` and `amounts_to_add`.
-        :rtype: dict
-        """
-        # make a copy of the old amounts
-        new_amounts = { **old_amounts }
-
-        amount = amounts_to_add.get('amount')
-        if self.is_in_company_currency or force_company_currency:
-            amount_converted = amount
-        else:
-            amount_converted = self._amount_converter(amount, date, round)
-
-        # update amount and amount converted
-        new_amounts['amount'] += amount
-        new_amounts['amount_converted'] += amount_converted
-
-        # consider base_amount if present
-
-        if amounts_to_add.get('base_amount'):
-            base_amount = amounts_to_add.get('base_amount')
-
-            # update base_amount and base_amount_converted
-            new_amounts['base_amount'] += base_amount
-            new_amounts['base_amount_converted'] += base_amount
-
-        return new_amounts
-
-    def _credit_amounts(self, partial_move_line_vals, amount, amount_converted, force_company_currency=False):
-        """ `partial_move_line_vals` is completed by `credit`ing the given amounts.
-
-        NOTE Amounts in PoS are in the currency of journal_id in the session.config_id.
-        This means that amount fields in any pos record are actually equivalent to amount_currency
-        in account module. Understanding this basic is important in correctly assigning values for
-        'amount' and 'amount_currency' in the account.move.line record.
-
-        :param dict partial_move_line_vals:
-            initial values in creating account.move.line
-        :param float amount:
-            amount derived from pos.payment, pos.order, or pos.order.line records
-        :param float amount_converted:
-            converted value of `amount` from the given `session_currency` to company currency
-
-        :return: complete values for creating 'amount.move.line' record
-        :rtype: dict
-        """
-        if self.is_in_company_currency or force_company_currency:
-            additional_field = {}
-        else:
-            additional_field = {
-                'amount_currency': -amount,
-                'currency_id': self.currency_id.id,
-            }
-        return {
-            'debit': -amount_converted if amount_converted < 0.0 else 0.0,
-            'credit': amount_converted if amount_converted > 0.0 else 0.0,
-            **partial_move_line_vals,
-            **additional_field,
-        }
-
-    def _debit_amounts(self, partial_move_line_vals, amount, amount_converted, force_company_currency=False):
-        """ `partial_move_line_vals` is completed by `debit`ing the given amounts.
-
-        See _credit_amounts docs for more details.
-        """
-        if self.is_in_company_currency or force_company_currency:
-            additional_field = {}
-        else:
-            additional_field = {
-                'amount_currency': amount,
-                'currency_id': self.currency_id.id,
-            }
-        return {
-            'debit': amount_converted if amount_converted > 0.0 else 0.0,
-            'credit': -amount_converted if amount_converted < 0.0 else 0.0,
-            **partial_move_line_vals,
-            **additional_field,
-        }
+        return self.config_id.default_partner_id.property_account_receivable_id
 
     def _amount_converter(self, amount, date, round):
         # self should be single record as this method is only called in the subfunctions of self._validate_session
         return self.currency_id._convert(amount, self.company_id.currency_id, self.company_id, date, round=round)
-
-    def show_cash_register(self):
-        return {
-            'name': _('Cash register'),
-            'type': 'ir.actions.act_window',
-            'res_model': 'account.bank.statement.line',
-            'view_mode': 'list,kanban',
-            'domain': [('id', 'in', self.statement_line_ids.ids)],
-        }
 
     def show_journal_items(self):
         self.ensure_one()
@@ -1601,12 +580,12 @@ class PosSession(models.Model):
             'type': 'ir.actions.act_window',
             'res_model': 'account.move.line',
             'view_mode': 'list',
-            'view_id':self.env.ref('account.view_move_line_tree').id,
+            'view_id': self.env.ref('account.view_move_line_tree').id,
             'domain': [('id', 'in', all_related_moves.mapped('line_ids').ids)],
             'context': {
-                'journal_type':'general',
-                'search_default_group_by_move': 1,
-                'group_by':'move_id', 'search_default_posted':1,
+                'journal_type': 'general',
+                'search_default_group_by_sales_move': 1,
+                'group_by': 'sales_move_id', 'search_default_posted': 1,
             },
         }
 
@@ -1618,8 +597,8 @@ class PosSession(models.Model):
         # Unfortunately, the 'ref' of account.move is not indexed, so
         # we are querying over the account.move.line because its 'ref' is indexed.
         # And yes, we are only concern for split bank payment methods.
-        diff_lines_ref = [self._get_diff_account_move_ref(pm) for pm in self.payment_method_ids if pm.type == 'bank' and pm.split_transactions]
-        cost_move_lines = ['pos_order_'+str(rec.id) for rec in self._get_closed_orders()]
+        diff_lines_ref = [self._get_diff_account_move_ref(pm) for pm in self.payment_method_ids if pm.type == 'bank' and pm.type == 'pay_later']
+        cost_move_lines = ['pos_order_' + str(rec.id) for rec in self._get_closed_orders()]
         return self.env['account.move.line'].search([('ref', 'in', diff_lines_ref + cost_move_lines)]).mapped('move_id')
 
     def _get_related_account_moves(self):
@@ -1631,11 +610,7 @@ class PosSession(models.Model):
         bank_payment_moves = self.bank_payment_ids.mapped('move_id')
         reversal_moves = self.mapped('order_ids.reversed_move_ids')
         other_related_moves = self._get_other_related_moves()
-        return invoices | invoice_payments | self.move_id | stock_account_moves | cash_moves | bank_payment_moves | reversal_moves | other_related_moves
-
-    def _get_receivable_account(self, payment_method):
-        """Returns the default pos receivable account if no receivable_account_id is set on the payment method."""
-        return payment_method.receivable_account_id or self.company_id.account_default_pos_receivable_account_id
+        return invoices | invoice_payments | self.sales_move_id | self.refunds_move_id | stock_account_moves | cash_moves | bank_payment_moves | reversal_moves | other_related_moves
 
     def action_show_payments_list(self):
         return {
@@ -1644,7 +619,7 @@ class PosSession(models.Model):
             'res_model': 'pos.payment',
             'view_mode': 'list,form',
             'domain': self._get_captured_payments_domain(),
-            'context': {'search_default_group_by_payment_method': 1}
+            'context': {'search_default_group_by_payment_method': 1},
         }
 
     def _get_captured_payments_domain(self):
@@ -1669,14 +644,10 @@ class PosSession(models.Model):
         """
         self.state = 'opened'
         self.start_at = fields.Datetime.now()
-        cash_payment_method_ids = self.config_id.payment_method_ids.filtered(lambda pm: pm.is_cash_count)
+        self._handle_cash_statement_entries(cashbox_value)
+
         if notes:
             self.opening_notes = notes
-        if cash_payment_method_ids:
-            difference = cashbox_value - self.cash_register_balance_start
-            self._post_cash_details_message('Opening cash', self.cash_register_balance_start, difference, notes)
-            self.cash_register_balance_start = cashbox_value
-        elif notes:
             message = _('Opening control message: ')
             message += notes
             self.message_post(body=plaintext2html(message))
@@ -1691,33 +662,12 @@ class PosSession(models.Model):
         if self.state != 'opening_control':
             return
 
-        self._set_opening_control_data(cashbox_value, notes)
-
         sequence = self.env['ir.sequence'].with_context(
-            company_id=self.config_id.company_id.id
+            company_id=self.config_id.company_id.id,
         ).search([('code', '=', 'pos.session'), ('company_id', 'in', [self.config_id.company_id.id, False])], order='company_id', limit=1)
 
         self.name = (self.config_id.name if sequence.prefix == '/' else '') + sequence.next_by_code('pos.session') + (self.name if self.name != '/' else '')
-
-    def _post_cash_details_message(self, state, expected, difference, notes):
-        expected_formatted = self.currency_id.format(expected)
-        difference_formatted = self.currency_id.format(difference)
-        counted_formatted = self.currency_id.format(expected + difference)
-
-        if state == 'Opening cash':
-            message = _("Opening cash difference: %s \n", difference_formatted)
-            message += _("Opening cash expected: %s \n", expected_formatted)
-            message += _("Opening cash counted: %s \n", counted_formatted)
-        else:
-            message = _("Closing difference: %s \n", difference_formatted)
-            message += _("Closing expected: %s \n", expected_formatted)
-            message += _("Closing counted: %s \n", counted_formatted)
-
-        if notes:
-            message += _('Opening control message: ')
-            message += notes
-        if message:
-            self.message_post(body=plaintext2html(message), email_from=self.env.user.email or "admin@example.com")
+        self._set_opening_control_data(cashbox_value, notes)
 
     def action_view_order(self):
         return {
@@ -1745,7 +695,7 @@ class PosSession(models.Model):
                     note=_(
                         "Your PoS Session is open since %(date)s, we advise you to close it and to create a new one.",
                         date=session.start_at,
-                    )
+                    ),
                 )
 
     def _check_if_no_draft_orders(self):
@@ -1754,32 +704,24 @@ class PosSession(models.Model):
             raise UserError(_(
                     'There are still orders in draft state in the session. '
                     'Pay or cancel the following orders to validate the session:\n%s',
-                    ', '.join(draft_orders.mapped('name'))
+                    ', '.join(draft_orders.mapped('name')),
             ))
         return True
 
-    def _prepare_account_bank_statement_line_vals(self, session, sign, amount, reason, partner_id, extras):
-        return {
-            'pos_session_id': session.id,
-            'journal_id': session.cash_journal_id.id,
-            'amount': sign * amount,
-            'date': fields.Date.context_today(self),
-            'payment_ref': '-'.join([session.name, extras['translatedType'], reason]),
-            'partner_id': partner_id,
-        }
-
-    def try_cash_in_out(self, _type, amount, reason, partner_id, extras):
+    def try_cash_in_out(self, _type, amount, reason, partner_id):
         sign = 1 if _type == 'in' else -1
-        sessions = self.filtered('cash_journal_id')
-        if not sessions:
+        cash_pm = self.config_id._get_cash_payment_method()
+        if not cash_pm:
             raise UserError(_("There is no cash payment method for this PoS Session"))
 
-        vals_list = [
-            self._prepare_account_bank_statement_line_vals(session, sign, amount, reason, partner_id, extras)
-            for session in sessions
-        ]
-
-        self.env['account.bank.statement.line'].with_context(no_retrieve_partner=True).create(vals_list)
+        message = _(
+            'Cash move: "%(reason)s" from %(session)s',
+            reason=reason,
+            session=self.name,
+        )
+        signed_amount = amount * sign
+        partner = self.env['res.partner'].browse(partner_id)
+        cash_pm._create_cash_payment_line(self, signed_amount, partner, message)
 
     def delete_cash_in_out(self, absl_id, partner_id):
         if not self.env.user.has_group('account.group_account_basic'):
@@ -1825,17 +767,347 @@ class PosSession(models.Model):
     def _get_closed_orders(self):
         return self.order_ids.filtered(lambda o: o.state not in ['draft', 'cancel'])
 
+    ##############################################################
+    #                 Accounting related methods                 #
+    ##############################################################
+    def _handle_cash_statement_entries(self, cashbox_value=0):
+        cash_pm = self.config_id._get_cash_payment_method()
+        if not cash_pm:
+            return False
 
-class StockRule(models.Model):
-    _inherit = 'stock.rule'
+        if not self.bank_statement_id:
+            last_balance = self.config_id._get_opening_balance()
+            self.bank_statement_id = self.env['account.bank.statement'].sudo().create({
+                'journal_id': cash_pm.journal_id.id,
+                'balance_start': last_balance,
+                'name': _(
+                    'Cash Statement for %(method_name)s in %(session)s',
+                    method_name=cash_pm.name,
+                    session=self.name,
+                ),
+            })
+            difference = cashbox_value - last_balance
+        else:
+            end = self.bank_statement_id.balance_end
+            difference = cashbox_value - end
 
-    @api.model
-    def _run_scheduler_tasks(self, use_new_cursor=False, company_id=False):
-        super()._run_scheduler_tasks(use_new_cursor=use_new_cursor, company_id=company_id)
-        self.env['pos.session']._alert_old_session()
-        if use_new_cursor:
-            self.env['ir.cron']._commit_progress(1)
+        rounding = self.currency_id.rounding
+        if not float_is_zero(difference, precision_rounding=rounding):
+            message = _(
+                'Cash correction from %(session)s',
+                session=self.name,
+            )
+            partner = self.env.user.partner_id
+            cash_pm._create_cash_payment_line(
+                self,
+                difference,
+                partner,
+                message,
+            )
 
-    @api.model
-    def _get_scheduler_tasks_to_do(self):
-        return super()._get_scheduler_tasks_to_do() + 1
+        return True
+
+    def _get_receivable_account(self):
+        """
+        PoS session receivable account is now accessed through the linked
+        default partner of the linked config.
+        """
+        self.ensure_one()
+        return self.config_id.default_partner_id.property_account_receivable_id
+
+    def _validate_session_accounting(self, check_validity=True):
+        """
+        This method is the ONLY entry point for the session closing
+        process, and should contain all the necessary logic to create
+        the accounting entries of the session closing.
+        """
+        self.ensure_one()
+
+        # Get all paid and invoiced orders of the session
+        non_invoiced_orders, invoiced_orders = self._get_invoiced_and_non_invoiced_orders()
+        self._check_invoiced_orders_are_posted(invoiced_orders)
+
+        # Build the out_receipt lines. Returns pm_data_list so we can
+        # create the matching account.payment / statement line records after posting.
+        sale_orders = non_invoiced_orders.filtered(
+            lambda order: not order.is_refund and order.amount_total > 0,
+        )
+        refund_orders = non_invoiced_orders - sale_orders
+        sales_move = self._create_session_account_move(sale_orders, False, check_validity)
+        refunds_move = self._create_session_account_move(refund_orders, True, check_validity)
+        self.sales_move_id = sales_move
+        self.refunds_move_id = refunds_move
+
+        # Ensure tracking of pos orders in the account moves
+        sale_orders.account_move = sales_move
+        refund_orders.account_move = refunds_move
+        return 0
+        return abs(sales_move.amount_residual) + abs(refunds_move.amount_residual)
+
+    def _create_session_account_move(self, orders, refund=False, check_validity=True):
+        """
+        This method creates the receipt of the session closing, with all
+        the details of the session accounting. This will only take into
+        account the orders that were paid but not invoiced, as the ones
+        that were invoiced already have their details in the invoice.
+
+        We'll create following account.move.line:
+        - One line per (revenue account + VAT rate) group with net amount + tax_ids
+        - One tax line per (tax account + tax) combination
+        - One line per payment method with the total amount
+          (display_type='payment_term' on the POS receivable account,
+          so it can be reconciled with account.payment)
+
+        After posting, one account.payment is created per payment method
+        and reconciled against the matching payment_term line, marking
+        the receipt as fully paid via standard Odoo reconciliation.
+
+        Returns the pm_data_list (list of dicts) for payment creation
+        in _validate_session_accounting.
+        """
+        if not orders:
+            return self.env['account.move']
+
+        AccountJournal = self.env['account.journal']
+        journal = AccountJournal._ensure_company_account_journal()
+        if self.config_id.journal_id != journal:
+            self.config_id.journal_id = journal
+
+        move_type = 'out_refund' if refund else 'out_invoice'
+        payment_methods = orders.payment_ids.payment_method_id
+        cash_payment_method = payment_methods.filtered(
+            lambda pm: pm.type == 'cash',
+        )
+
+        if len(cash_payment_method) > 1:
+            raise UserError(_(
+                "Only one cash payment method can be used in a session.",
+            ))
+
+        # product_commands => invoice_line_ids (display_type=product, net price_unit)
+        lines = orders._prepare_account_move_line_data()
+        lines_commands = [Command.create(line['account.move.line']) for line in lines]
+
+        # tax_commands     => line_ids (display_type=tax, one per tax repartition key)
+        payments = orders._prepare_account_move_line_data_for_payments()
+        line_data = [pm['account.move.line'] for pm in payments]
+        payment_commands = [Command.create(pm_data) for pm_data in line_data]
+
+        # stock valuation commands for real-time valued products on non-invoiced orders
+        stock_valuation_commands = orders._prepare_stock_valuation_line_commands()
+
+        # Ensure rounding method record is set on the invoice if needed
+        rounding_method = self.env['account.cash.rounding']
+        only_cash = self.config_id.only_round_cash_method
+        available_type = ['cash'] if only_cash else ['cash', 'bank']
+        use_rounding = orders.payment_ids.filtered_domain([
+            ('payment_method_id.type', 'in', available_type),
+            ('pos_order_id.amount_difference', '!=', 0),
+        ])
+        if self.config_id.cash_rounding and use_rounding:
+            rounding_method = self.config_id.rounding_method
+
+        move_ctx = self.env['account.move'].sudo().with_context(
+            default_move_type=move_type,
+            check_move_validity=False,
+            linked_to_pos=True,
+        )
+        move = move_ctx.create({
+            'invoice_cash_rounding_id': rounding_method.id,
+            'move_type': move_type,
+            'company_id': self.company_id.id,
+            'journal_id': self.config_id.journal_id.id,
+            'date': fields.Date.context_today(self),
+            'ref': self.name,
+            'partner_id': self.config_id.default_partner_id.id,
+            'invoice_line_ids': lines_commands,
+            'line_ids': stock_valuation_commands + payment_commands,
+        })
+
+        move_ctx = move.with_context(
+            linked_to_pos=True,
+            skip_invoice_sync=True,
+            check_move_validity=check_validity,
+        )
+
+        with move_ctx._check_balanced({'records': move}):
+            if use_rounding:
+                data = orders._prepare_account_move_line_data_for_rounding(move)
+                move_ctx.line_ids = data
+
+        move_ctx.with_company(self.company_id)._post()
+        payment_lines = self.env['pos.order']._create_payment_moves(
+            self,
+            payments,
+        )
+        move_lines = move.line_ids
+        payment_term_lines = move_lines.filtered(
+            lambda line: line.display_type == 'payment_term',
+        )
+
+        to_reconcile = (payment_term_lines | payment_lines).filtered(
+            lambda line: not line.reconciled,
+        )
+        to_reconcile.with_context(skip_invoice_sync=True).reconcile()
+        return move
+
+    def _get_invoiced_and_non_invoiced_orders(self):
+        """ Return the paid orders of the session that are not invoiced. """
+        self.ensure_one()
+        orders = self._get_closed_orders()
+        invoiced_orders = orders.filtered(
+            lambda order: order.to_invoice or order.account_move,
+        )
+        non_invoiced_orders = orders - invoiced_orders
+        return non_invoiced_orders, invoiced_orders
+
+    def _check_invoiced_orders_are_posted(self, invoiced_orders):
+        account_move = invoiced_orders.account_move
+        unposted = account_move.filtered(lambda move: move.state != 'posted')
+        if unposted:
+            invoices = '\n'.join(f'{invoice.name} - {invoice.state}' for invoice in unposted)
+            raise UserError(_(
+                'You cannot close the POS when invoices are not posted.\nInvoices: %(invoices)s',
+                invoices=invoices,
+            ))
+
+    def _create_partial_reversal_move_from_session_closing(self, order):
+        """
+        Create a misc move to reverse POS orders and "remove" it from the
+        POS closing entry. This is done by taking data from the orders
+        and using it to somewhat replicate the resulting entry in orders
+        to reverse partially the movements done in the POS closing entry.
+        """
+        self.ensure_one()
+        order.ensure_one()
+        order.account_move.ensure_one()
+
+        reverse_moves = []
+        invoice_to_reverse = order.account_move
+        original_move = self.refunds_move_id if order.is_refund else self.sales_move_id
+
+        if order.picking_ids.ids:
+            commercial_partner = order.partner_id.commercial_partner_id
+            stock_moves = self.env['stock.move'].sudo().search([
+                ('picking_id', 'in', order.picking_ids.ids),
+                ('product_id.valuation', '=', 'real_time'),
+            ])
+
+            for stock_move in stock_moves:
+                product_ctx = stock_move.with_company(stock_move.company_id).product_id
+                product_accounts = product_ctx._get_product_accounts()
+                expense_account = product_accounts['expense']
+                stock_account = product_accounts['stock_valuation']
+                balance = stock_move.value if stock_move.is_out else -stock_move.value
+
+                reverse_moves.append(Command.create({
+                    'name': _("Stock variation for %s", stock_move.product_id.name),
+                    'account_id': expense_account.id,
+                    'partner_id': commercial_partner.id,
+                    'currency_id': order.company_id.currency_id.id,
+                    'amount_currency': balance,
+                    'balance': balance,
+                }))
+                reverse_moves.append(Command.create({
+                    'name': _("Stock variation for %s", stock_move.product_id.name),
+                    'account_id': stock_account.id,
+                    'partner_id': commercial_partner.id,
+                    'currency_id': order.company_id.currency_id.id,
+                    'amount_currency': -balance,
+                    'balance': -balance,
+                }))
+
+        product_lines = invoice_to_reverse.line_ids.filtered(
+            lambda line: line.display_type == 'product',
+        )
+
+        total_product_by_tax = {}
+        for line in product_lines:
+            line_tax_ids = line.tax_ids
+            total_product_by_tax.setdefault(line_tax_ids, 0.0)
+            total_product_by_tax[line_tax_ids] += line.amount_currency
+
+        for tax, amount in total_product_by_tax.items():
+            matching_line = original_move.line_ids.filtered(
+                lambda line: line.tax_ids == tax and line.display_type == 'product',
+            )
+            reverse_moves.append(Command.create({
+                'name': _("Partial reversal of %s", matching_line.name),
+                'account_id': matching_line.account_id.id,
+                'partner_id': matching_line.partner_id.id,
+                'currency_id': order.company_id.currency_id.id,
+                'amount_currency': -amount,
+                'balance': -amount,
+                'display_type': matching_line.display_type,
+                'tax_ids': [(6, 0, tax.ids)],
+            }))
+
+        tax_lines = invoice_to_reverse.line_ids.filtered(
+            lambda line: line.tax_line_id,
+        )
+        for tax_line in tax_lines:
+            matching_line = original_move.line_ids.filtered(
+                lambda line: line.tax_line_id == tax_line.tax_line_id and line.display_type == 'tax',
+            )
+            reverse_moves.append(Command.create({
+                'name': _("Partial reversal of %s", matching_line.name),
+                'account_id': matching_line.account_id.id,
+                'partner_id': matching_line.partner_id.id,
+                'currency_id': order.company_id.currency_id.id,
+                'amount_currency': -tax_line.amount_currency,
+                'balance': -tax_line.balance,
+                'display_type': matching_line.display_type,
+                'tax_ids': [(6, 0, tax_line.tax_ids.ids)],
+            }))
+
+        rounding_line = invoice_to_reverse.line_ids.filtered(
+            lambda line: line.display_type == 'rounding',
+        )
+        if rounding_line:
+            matching_line = original_move.line_ids.filtered(
+                lambda line: line.display_type == 'rounding',
+            )
+            reverse_moves.append(Command.create({
+                'name': _("Partial reversal of rounding: %s", matching_line.name),
+                'account_id': matching_line.account_id.id,
+                'partner_id': matching_line.partner_id.id,
+                'currency_id': order.company_id.currency_id.id,
+                'amount_currency': -rounding_line.amount_currency,
+                'balance': -rounding_line.balance,
+                'display_type': matching_line.display_type,
+            }))
+
+        payment_lines = invoice_to_reverse.line_ids.filtered(
+            lambda line: line.display_type == 'payment_term',
+        )
+        for idx, payment in enumerate(payment_lines):
+            matching_line = original_move.line_ids.filtered(
+                lambda line: line.display_type == 'payment_term',
+            )[idx]
+            receivable_line = Command.create({
+                'name': _("Reversal of payment: %s", matching_line.name),
+                'account_id': matching_line.account_id.id,
+                'partner_id': matching_line.partner_id.id,
+                'currency_id': order.company_id.currency_id.id,
+                'amount_currency': -payment.amount_currency,
+                'balance': -payment.balance,
+            })
+            reverse_moves.append(receivable_line)
+
+        Move = self.env['account.move'].sudo().with_company(order.company_id)
+        move_ctx = Move.with_context(
+            linked_to_pos=True,
+            skip_invoice_sync=True,
+        )
+
+        reversal_move = move_ctx.create({
+            'invoice_cash_rounding_id': invoice_to_reverse.invoice_cash_rounding_id.id,
+            'date': fields.Date.today(),
+            'ref': _("Partial reversal of %s", original_move.name),
+            'line_ids': reverse_moves,
+            'journal_id': original_move.journal_id.id,
+            'reversed_entry_id': original_move.id,
+        })
+
+        reversal_move._post()
+        return reversal_move
