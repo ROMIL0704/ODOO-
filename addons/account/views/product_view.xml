@@ -76,7 +76,11 @@
                                     groups="account.group_account_readonly" decoration-muted="not property_account_expense_active"/>
                             </group>
                         </group>
-                        <group name="accounting" groups="account.group_account_readonly,account.group_account_invoice"/>
+                        <group name="accounting" groups="account.group_account_readonly,account.group_account_invoice">
+                            <group string="Reporting" name="reporting" invisible="1">
+                                <field name="account_tag_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                            </group>
+                        </group>
                     </page>
                 </page>
                 <div name="list_price_per_uom_id" position="after">
