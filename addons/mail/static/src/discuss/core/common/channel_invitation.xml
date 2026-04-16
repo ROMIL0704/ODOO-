@@ -19,9 +19,12 @@
                     </div>
                 </div>
                 <ul class="d-flex flex-column mx-0 pt-1 pb-0 overflow-auto o-scrollbar-thin list-group border-0 flex-grow-1" t-att-class="{ 'align-items-center justify-content-center': this.selectablePartners.length === 0 and this.state.selectableEmails.length === 0 }">
-                    <div t-if="this.selectablePartners.length === 0 and this.state.selectableEmails.length === 0" class="smaller text-muted mx-1 opacity-50">
-                        <t t-if="this.props.channel">No one found to invite.</t>
-                        <t t-else="">No user found.</t>
+                    <div class="d-empty-none smaller text-muted mx-1 opacity-50">
+                        <t t-if="this.state.hasPendingRequest">Please wait…</t>
+                        <t t-elif="this.selectablePartners.length === 0 and this.state.selectableEmails.length === 0">
+                            <t t-if="this.props.channel">No one found to invite.</t>
+                            <t t-else="">No user found.</t>
+                        </t>
                     </div>
                     <div t-if="this.state.searchResultCount > this.selectablePartners.length" class="smaller text-muted mx-1 mb-1 fst-italic" t-out="this.showingResultNarrowText"/>
                     <t t-foreach="this.selectablePartners" t-as="selectablePartner" t-key="selectablePartner.id">

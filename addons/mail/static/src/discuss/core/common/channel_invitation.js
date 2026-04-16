@@ -32,6 +32,7 @@ export class ChannelInvitation extends Component {
         this.suggestionService = useService("mail.suggestion");
         this.sequential = useSequential();
         this.state = useState({
+            hasPendingRequest: false,
             searchResultCount: 0,
             searchStr: "",
             selectableEmails: [],
@@ -106,12 +107,14 @@ export class ChannelInvitation extends Component {
     }
 
     async fetchPartnersToInvite() {
+        this.state.hasPendingRequest = true;
         const results = await this.sequential(() =>
             this.orm.call("res.partner", "search_for_channel_invite", [
                 this.searchStr,
                 this.props.channel?.id ?? false,
             ])
         );
+        this.state.hasPendingRequest = false;
         if (!results) {
             return;
         }
