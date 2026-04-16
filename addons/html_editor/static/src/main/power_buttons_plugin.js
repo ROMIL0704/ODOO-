@@ -59,7 +59,6 @@ export class PowerButtonsPlugin extends Plugin {
         "localOverlay",
         "powerbox",
         "userCommand",
-        "domMutation",
     ];
     /** @type {import("plugins").EditorResources} */
     resources = {
