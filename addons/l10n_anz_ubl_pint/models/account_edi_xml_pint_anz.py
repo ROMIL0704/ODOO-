@@ -65,7 +65,7 @@ class AccountEdiXmlUBLPINTANZ(models.AbstractModel):
             vals_list.append(tax_totals_vals)
         return vals_list
 
-    def _get_tax_unece_codes(self, customer, supplier, tax):
+    def _get_tax_unece_codes(self, customer, supplier, tax, invoice=None):
         """ The GST category must be provided in the file.
         See https://docs.peppol.eu/poac/aunz/pint-aunz/bis/#_tax_category_code
         """
