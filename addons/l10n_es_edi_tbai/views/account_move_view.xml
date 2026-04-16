@@ -56,8 +56,8 @@
                 <xpath expr="//page[@name='other_info']" position="inside">
                         <group string="Ticket BAI"
                                name="l10n_es_tbai_invoice_reason"
-                               invisible="country_code != 'ES'">
-                            <field name="l10n_es_tbai_refund_reason" string="TBAI Reason" invisible="move_type not in ['out_refund', 'in_refund']"/>
+                               invisible="country_code != 'ES' and move_type not in ['out_refund', 'in_refund']">
+                            <field name="l10n_es_tbai_refund_reason" string="TBAI Reason"/>
                         </group>
                 </xpath>
             </field>
