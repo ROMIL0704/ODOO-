@@ -247,7 +247,7 @@ class AccountMoveSend(models.TransientModel):
         writer.addAttachment(attachment_name, xml_facturx, subtype='text/xml')
 
         # PDF-A.
-        if (invoice_data.get('ubl_cii_xml_options', {}).get('ubl_cii_format') in ('facturx', 'zugferd')
+        if ((ubl_cii_format := invoice_data.get('ubl_cii_xml_options', {}).get('ubl_cii_format')) in ('facturx', 'zugferd', 'xrechnung')
                 and invoice.country_code in ('FR', 'DE')
                 and not writer.is_pdfa
             ):
@@ -262,6 +262,7 @@ class AccountMoveSend(models.TransientModel):
                 {
                     'title': invoice.name,
                     'date': fields.Date.context_today(self),
+                    'ubl_cii_format': ubl_cii_format,
                 },
             )
             if "<pdfaid:conformance>B</pdfaid:conformance>" in content:
