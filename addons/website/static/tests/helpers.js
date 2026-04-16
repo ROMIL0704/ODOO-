@@ -1,10 +1,11 @@
 import { animationFrame } from "@odoo/hoot-mock";
 import { registry } from "@web/core/registry";
 import { buildEditableInteractions } from "@website/core/website_edit_service";
-import { setupInteractionWhiteList } from "@web/../tests/public/helpers";
+import { setupInteractionWhiteList, startInteractions } from "@web/../tests/public/helpers";
 import { Website } from "./mock_server/mock_models/website";
 import { WebsitePage } from "./mock_server/mock_models/website_page";
 import { WebsiteTrack, WebsiteVisitor } from "./mock_server/mock_models/website_visitor";
+import { getStructureSnippet } from "./builder/website_helpers";
 
 export async function switchToEditMode(core) {
     core.stopInteractions();
@@ -24,6 +25,20 @@ export async function switchToEditMode(core) {
     const editableInteractions = buildEditableInteractions(Interactions);
     core.activate(editableInteractions);
     await animationFrame();
+}
+
+/**
+ * @param {string | string[]} snippetName
+ * @param {Object} [options]
+ */
+export async function startInteractionsWithSnippet(snippetName, options = {}) {
+    let html = "";
+    const snippetNames = Array.isArray(snippetName) ? snippetName : [snippetName];
+    for (const name of snippetNames) {
+        const el = await getStructureSnippet(name);
+        html += el.outerHTML;
+    }
+    return startInteractions(html, options);
 }
 
 export const websiteModels = {
