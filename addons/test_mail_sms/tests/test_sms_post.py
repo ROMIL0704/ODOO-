@@ -316,12 +316,7 @@ class TestSMSPostException(SMSCommon, TestSMSRecipients):
             'customer_id': cls.partner_1.id,
         })
         cls.test_record = cls._reset_mail_context(cls.test_record)
-        cls.partner_3 = cls.env['res.partner'].with_context({
-            'mail_create_nolog': True,
-            'mail_create_nosubscribe': True,
-            'mail_notrack': True,
-            'no_reset_password': True,
-        }).create({
+        cls.partner_3 = cls.env['res.partner'].create({
             'name': 'Ernestine Loubine',
             'email': 'ernestine.loubine@agrolait.com',
             'country_id': cls.env.ref('base.be').id,
