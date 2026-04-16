@@ -781,7 +781,18 @@ class MailComposeMessage(models.TransientModel):
     def action_send_mail(self):
         """ Used for action button that do not accept arguments. """
         self._action_send_mail(auto_commit=False)
-        return {'type': 'ir.actions.act_window_close'}
+        if self.composition_mode == "comment" and not self.composition_batch and self.model == "mail.box":
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "type": "success",
+                    "message": _("Message posted on %s", self.record_name),
+                    "sticky": False,
+                    "next": {"type": "ir.actions.act_window_close"},
+                },
+            }
+        return {"type": "ir.actions.act_window_close"}
 
     def _action_send_mail(self, auto_commit=False):
         """ Process the wizard content and proceed with sending the related
