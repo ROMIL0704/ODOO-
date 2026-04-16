@@ -164,6 +164,7 @@ class ResCurrency(models.Model):
         )
 
     def _get_table_builder_current(self, period_key, main_company, other_companies, date_to, main_company_unit_factor) -> SQL:
+        query = self.env['res.currency.rate']._search([])
         return SQL(
             """
                 SELECT DISTINCT ON (other_company.id)
@@ -177,19 +178,20 @@ class ResCurrency(models.Model):
                 LEFT JOIN res_currency_rate rate
                     ON rate.currency_id = other_company.currency_id
                     AND rate.name <= %(date_to)s
-                    AND rate.company_id = %(main_company_id)s
+                    AND rate.id IN %(accessible_rates)s
                 WHERE
                     other_company.id IN %(other_company_ids)s
                 ORDER BY other_company.id, rate.name DESC
             """,
             period_key=period_key,
-            main_company_id=main_company.root_id.id,
+            accessible_rates=query.subselect(),
             other_company_ids=tuple(other_companies.ids),
             date_to=date_to,
             main_company_unit_factor=main_company_unit_factor,
         )
 
     def _get_table_builder_historical(self, main_company, other_companies, date_to, main_company_unit_factor, date_exclude) -> SQL:
+        query = self.env['res.currency.rate']._search([])
         return SQL(
             """
                 SELECT
@@ -204,12 +206,12 @@ class ResCurrency(models.Model):
                     ON rate.currency_id = other_company.currency_id
                 WHERE
                     other_company.id IN %(other_company_ids)s
-                    AND rate.company_id = %(main_company_id)s
+                    AND rate.id IN %(accessible_rates)s
                     AND rate.name <= %(date_to)s
                     %(exclusion_condition)s
             """,
-            main_company_id=main_company.root_id.id,
             other_company_ids=tuple(other_companies.ids),
+            accessible_rates=query.subselect(),
             main_company_unit_factor=main_company_unit_factor,
             date_to=date_to,
             exclusion_condition=SQL("AND rate.name > %(date_exclude)s", date_exclude=date_exclude) if date_exclude else SQL(),
@@ -220,6 +222,7 @@ class ResCurrency(models.Model):
             # When there is no start date, we want to compute the average rate on the current year only
             date_from = date_utils.start_of(fields.Date.from_string(date_to), 'year')
 
+        query = self.env['res.currency.rate']._search([])
         return SQL(
             """
                 SELECT
@@ -246,7 +249,7 @@ class ResCurrency(models.Model):
                     rate.name <= %(date_to)s
                     AND rate.name >= %(date_from)s
                     AND other_company.id IN %(other_company_ids)s
-                    AND rate.company_id = %(main_company_id)s
+                    AND rate.id IN %(accessible_rates)s
 
                     UNION ALL
 
@@ -262,11 +265,11 @@ class ResCurrency(models.Model):
                             ON in_period_rate.currency_id = other_company.currency_id
                             AND in_period_rate.name <= %(date_to)s
                             AND in_period_rate.name >= %(date_from)s
-                            AND in_period_rate.company_id = %(main_company_id)s
+                            AND in_period_rate.id IN %(accessible_rates)s
 
                         LEFT JOIN res_currency_rate out_period_rate
                             ON out_period_rate.currency_id = other_company.currency_id
-                            AND out_period_rate.company_id = %(main_company_id)s
+                            AND out_period_rate.id IN %(accessible_rates)s
                             AND out_period_rate.name < %(date_from)s
 
                         WHERE
@@ -277,7 +280,7 @@ class ResCurrency(models.Model):
                 GROUP BY rate_with_days.other_company_id
             """,
             period_key=period_key,
-            main_company_id=main_company.root_id.id,
+            accessible_rates=query.subselect(),
             other_company_ids=tuple(other_companies.ids),
             date_from=date_from,
             date_to=date_to,
