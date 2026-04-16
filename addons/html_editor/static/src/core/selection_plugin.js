@@ -243,25 +243,22 @@ export class SelectionPlugin extends Plugin {
         on_preview_handlers: () => {
             this.stageSelection();
         },
-        // Execute this last to ensure the state of the DOM doesn't change and
+        // Execute this late to ensure the state of the DOM doesn't change and
         // invalidate the selection after setting it here.
-        on_revert_commit_handlers: withSequence(
-            Infinity,
-            (commit, { restoreFocus = true } = {}) => {
-                if (restoreFocus && "activeElementId" in commit.data) {
-                    this.setSerializedFocus(commit.data.activeElementId);
-                }
-                if (restoreFocus) {
-                    this.stageFocus();
-                }
-                if ("selection" in commit.data) {
-                    this.setSerializedSelection(commit.data.selection);
-                }
-                if ("selectionAfter" in commit.data) {
-                    this.currentData.selection = commit.data.selectionAfter;
-                }
+        on_revert_commit_handlers: withSequence(100, (commit, { restoreFocus = true } = {}) => {
+            if (restoreFocus && "activeElementId" in commit.data) {
+                this.setSerializedFocus(commit.data.activeElementId);
             }
-        ),
+            if (restoreFocus) {
+                this.stageFocus();
+            }
+            if ("selection" in commit.data) {
+                this.setSerializedSelection(commit.data.selection);
+            }
+            if ("selectionAfter" in commit.data) {
+                this.currentData.selection = commit.data.selectionAfter;
+            }
+        }),
         on_apply_commit_handlers: (commit, { restoreSelection = false } = {}) => {
             if (restoreSelection && commit.data.selection) {
                 this.setSerializedSelection(commit.data.selection);
@@ -302,9 +299,9 @@ export class SelectionPlugin extends Plugin {
             },
             selectionAfter: null,
         }),
-        // Execute this last to ensure the state of the DOM doesn't change and
+        // Execute this late to ensure the state of the DOM doesn't change and
         // invalidate the selection after setting it here.
-        pending_commit_data_processors: withSequence(Infinity, this.processCommitData.bind(this)),
+        pending_commit_data_processors: withSequence(100, this.processCommitData.bind(this)),
     };
 
     setup() {
