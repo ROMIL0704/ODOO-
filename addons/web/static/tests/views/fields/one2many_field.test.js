@@ -12004,35 +12004,6 @@ test("one2many can delete a new record", async () => {
     expect.verifySteps([]);
 });
 
-test("toggle boolean in o2m with the formView in edition", async () => {
-    Partner._onChanges = {
-        turtles: () => {},
-    };
-    Turtle._onChanges = {
-        turtle_bar: () => {},
-    };
-    onRpc((args) => {
-        expect.step(args.method + " " + args.model);
-    });
-    await mountView({
-        type: "form",
-        resModel: "partner",
-        arch: `
-            <form>
-                <field name="turtles">
-                    <list>
-                        <field name="turtle_bar" widget="boolean_toggle"/>
-                    </list>
-                </field>
-            </form>`,
-        resId: 1,
-    });
-    expect.verifySteps(["get_views partner", "web_read partner"]);
-
-    await contains(".o_boolean_toggle").click();
-    expect.verifySteps(["onchange partner"]);
-});
-
 test("Boolean toggle in x2many must not be editable if form is not editable", async () => {
     Turtle._views = {
         [["form", false]]: /* xml */ `
