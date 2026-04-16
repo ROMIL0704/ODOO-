@@ -16,4 +16,54 @@
             <field name="url">/mass_mailing_themes/static/src/img/theme_training/s_default_image_block_image.jpg</field>
         </record>
     </data>
+
+    <!-- Theme Promotion -->
+    <data>
+        <record id="mass_mailing_themes.s_company_team_default_image_1" model="ir.attachment">
+            <field name="public" eval="True"/>
+            <field name="name">s_company_team_default_image_1.jpg</field>
+            <field name="type">url</field>
+            <field name="url">/mass_mailing_themes/static/src/img/theme_promotion/s_company_team_default_image_1.jpg</field>
+        </record>
+    </data>
+    <data>
+        <record id="mass_mailing_themes.s_company_team_default_image_2" model="ir.attachment">
+            <field name="public" eval="True"/>
+            <field name="name">s_company_team_default_image_2.jpg</field>
+            <field name="type">url</field>
+            <field name="url">/mass_mailing_themes/static/src/img/theme_promotion/s_company_team_default_image_2.jpg</field>
+        </record>
+    </data>
+    <data>
+        <record id="mass_mailing_themes.s_company_team_default_image_3" model="ir.attachment">
+            <field name="public" eval="True"/>
+            <field name="name">s_company_team_default_image_3.jpg</field>
+            <field name="type">url</field>
+            <field name="url">/mass_mailing_themes/static/src/img/theme_promotion/s_company_team_default_image_3.jpg</field>
+        </record>
+    </data>
+    <data>
+        <record id="mass_mailing_themes.s_company_team_default_image_4" model="ir.attachment">
+            <field name="public" eval="True"/>
+            <field name="name">s_company_team_default_image_4.jpg</field>
+            <field name="type">url</field>
+            <field name="url">/mass_mailing_themes/static/src/img/theme_promotion/s_company_team_default_image_4.jpg</field>
+        </record>
+    </data>
+    <data>
+        <record id="mass_mailing_themes.s_picture_default_image" model="ir.attachment">
+            <field name="public" eval="True"/>
+            <field name="name">s_picture_default_image.jpg</field>
+            <field name="type">url</field>
+            <field name="url">/mass_mailing_themes/static/src/img/theme_promotion/s_picture_default_image.jpg</field>
+        </record>
+    </data>
+    <data>
+        <record id="mass_mailing_themes.s_picture_default_image_2" model="ir.attachment">
+            <field name="public" eval="True"/>
+            <field name="name">s_picture_default_image_2.jpg</field>
+            <field name="type">url</field>
+            <field name="url">/mass_mailing_themes/static/src/img/theme_coffeebreak/s_picture_default_image_2.jpg</field>
+        </record>
+    </data>
 </odoo>
