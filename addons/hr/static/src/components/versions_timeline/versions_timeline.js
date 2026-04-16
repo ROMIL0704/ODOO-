@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { statusBarField, StatusBarField } from "@web/views/fields/statusbar/statusbar_field";
 import { _t } from "@web/core/l10n/translation";
+import { useEffect } from "@odoo/owl";
 
 export class VersionsTimeline extends StatusBarField {
     static template = "hr.VersionsTimeline";
@@ -25,6 +26,20 @@ export class VersionsTimeline extends StatusBarField {
                 return { type: "date" };
             },
         });
+
+        const { specialDataCaches } = this.props.record.model;
+        let previousVersionsCount = this.props.record.data.versions_count;
+        useEffect(
+            () => {
+                if (this.props.record.data.versions_count == previousVersionsCount) return; // If no change, skip.
+                Object.keys(specialDataCaches).forEach((key) => {
+                    // Invalidate cache after creating or removing version.
+                    if (JSON.parse(key)[0] == 'hr.version') delete specialDataCaches[key]
+                });
+                this.props.record.model.load();
+            },
+            () => [this.props.record.data.versions_count]
+        )
     }
 
     /** @override **/
@@ -37,11 +52,11 @@ export class VersionsTimeline extends StatusBarField {
     /** @override **/
     getFieldNames() {
         const fieldNames = super.getFieldNames();
-        fieldNames.push([
+        fieldNames.push(
             "contract_type_id",
             "contract_date_start",
             "contract_date_end",
-        ]);
+        );
         return fieldNames.filter((fName) => fName in this.props.record.fields);
     }
 
@@ -57,10 +72,6 @@ export class VersionsTimeline extends StatusBarField {
             this.props.record.evalContext.id,
             { date_version: date },
         ]);
-
-        const { specialDataCaches } = this.props.record.model;
-        // Invalidate cache after creating new version.
-        Object.keys(specialDataCaches).forEach(key => delete specialDataCaches[key]);
 
         await this.props.record.model.load({
             context: {
