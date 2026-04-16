@@ -278,3 +278,20 @@ class TestMultistepManufacturing(TestMrpCommon):
         self.assertEqual(so.mrp_production_count, 2, "There should be 2 manufactured orders linked to this sale order.")
         self.assertEqual(len(so.mrp_production_ids.picking_ids), 1, "There should only be 1 pick components transfer for the 2 manufacturing orders.")
         self.assertEqual(len(so.mrp_production_ids.picking_ids.production_ids), 2, "There should be 2 manufacture orders linked to the pick components transfer.")
+
+    def test_duplicate_mo_smartbutton_consistency(self):
+        """Test duplicating an MO created from a SO (MTO+BOM)
+        should unlink the duplicated MO from the original SO.
+        """
+        with Form(self.warehouse) as warehouse:
+            warehouse.manufacture_steps = 'mrp_one_step'
+        self.sale_order.action_confirm()
+        mo = self.env['mrp.production'].search([
+            ('origin', '=', self.sale_order.name),
+            ('product_id', '=', self.product_manu.id),
+        ])
+        self.assertEqual(self.sale_order.mrp_production_count, 1)
+        self.assertEqual(mo.sale_order_count, 1)
+        # Duplicate the MO.
+        duplicate_mo = mo.copy()
+        self.assertEqual(duplicate_mo.sale_order_count, 0)
