@@ -708,6 +708,7 @@ test("list datetime: column widths (numeric format)", async () => {
     ]);
     expect(queryAllProperties(".o_list_table thead th", "offsetWidth")).toEqual([40, 144, 616]);
 });
+<<<<<<< 5932a7758b092ba23dab76b2e8cddce1c55724c8
 test("DateTimeField contains a calendar icon on touch devices", async () => {
     // The icon is only visible on touch devices, using css rules
     document.body.classList.add("o_touch_device");
@@ -753,3 +754,48 @@ test("DateTimeField: placeholder", async () => {
         "mm yyyy dd hh:mm"
     );
 });
+||||||| a253cff9039fcf729a9922b119acad5ec7c7a0bd
+=======
+
+test("DateField: incoherent state and record value", async () => {
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: `
+            <form>
+                <group>
+                    <field name="date"/>
+                    <field name="datetime"/>
+                </group>
+            </form>`,
+    });
+
+    // Date field
+    await contains(".o_field_widget[name=date] input").click();
+    await edit("11/10", { confirm: "Enter" });
+    await animationFrame();
+    expect(".o_field_widget[name=date] button").toHaveValue("11/10/2019");
+
+    await contains(".o_form_button_save").click();
+    await animationFrame();
+
+    await contains(".o_field_widget[name=date] button").click();
+    await edit("10/10", { confirm: "Enter" });
+    await animationFrame();
+    expect(".o_field_widget[name=date] button").toHaveValue("10/10/2019");
+
+    // Datetime field
+    await contains(".o_field_widget[name=datetime] input").click();
+    await edit("11/10", { confirm: "Enter" });
+    await animationFrame();
+    expect(".o_field_widget[name=datetime] button").toHaveValue("11/10/2019 00:00:00");
+
+    await contains(".o_form_button_save").click();
+    await animationFrame();
+
+    await contains(".o_field_widget[name=datetime] button").click();
+    await edit("10/10", { confirm: "Enter" });
+    await animationFrame();
+    expect(".o_field_widget[name=datetime] button").toHaveValue("10/10/2019 00:00:00");
+});
+>>>>>>> 8914aa23718d07baca01749d131fdfb63589b8de
