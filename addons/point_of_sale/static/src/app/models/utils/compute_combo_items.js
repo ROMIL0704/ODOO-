@@ -53,6 +53,7 @@ export const computeComboItems = (
             attribute_value_ids,
             attribute_custom_values: conf.configuration?.attribute_custom_values || {},
             qty: conf.qty,
+            sequence: conf.sequence,
         });
     }
 
@@ -91,8 +92,10 @@ export const computeComboItems = (
             attribute_value_ids,
             attribute_custom_values: extra.configuration?.attribute_custom_values || {},
             qty: extra.qty,
+            sequence: extra.sequence,
         });
     }
 
+    comboItems.sort((a, b) => (a.sequence ?? Infinity) - (b.sequence ?? Infinity));
     return comboItems;
 };
