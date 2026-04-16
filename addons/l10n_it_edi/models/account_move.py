@@ -416,7 +416,7 @@ class AccountMove(models.Model):
         # EXTENDS 'account'
         self.ensure_one()
         if filetype == 'fatturapa':
-            if fatturapa_attachment := self.l10n_it_edi_attachment_file:
+            if (fatturapa_attachment := self.l10n_it_edi_attachment_file) and self.l10n_it_edi_attachment_name:
                 return [{
                     'filename': self.l10n_it_edi_attachment_name,
                     'filetype': 'xml',
@@ -1315,6 +1315,65 @@ class AccountMove(models.Model):
 
         return filename, decrypted_content
 
+<<<<<<< 851638ca3c4d7ee5dd998e46a67f8b563e06e074
+||||||| a23b8f04043d6f0532c467f1fe30e19b190f6600
+    def _l10n_it_edi_process_downloads_attachments(self, company_id, attachment_vals):
+        attachments = self.env['ir.attachment'].with_company(company_id).create(attachment_vals)
+
+        # Unwrap the attachments. Potentially each FatturaPA file can get unwrapped into several sub-attachments that
+        # should each create one invoice.
+        files_data = self._to_files_data(attachments)
+        files_data.extend(self._unwrap_attachments(files_data))
+
+        moves = self.with_company(company_id).create([{}] * len(files_data))
+
+        for move, file_data in zip(moves, files_data):
+            # TODO: write to l10n_it_edi_attachment_file directly
+            attachment = file_data['attachment']
+            attachment.write({'res_model': 'account.move', 'res_id': move.id, 'res_field': 'l10n_it_edi_attachment_file'})
+
+            # Post the attachment in the chatter
+            move.message_post(
+                body=_("This invoice was retrieved from the SdI."),
+                attachment_ids=attachment.ids
+            )
+
+        # Extend created moves with the related attachments.
+        for move, file_data in zip(moves, files_data):
+            move._extend_with_attachments([file_data], new=True)
+
+        return moves
+
+=======
+    def _l10n_it_edi_process_downloads_attachments(self, company_id, attachment_vals):
+        attachments = self.env['ir.attachment'].with_company(company_id).create(attachment_vals)
+
+        # Unwrap the attachments. Potentially each FatturaPA file can get unwrapped into several sub-attachments that
+        # should each create one invoice.
+        files_data = self._to_files_data(attachments)
+        files_data.extend(self._unwrap_attachments(files_data))
+
+        moves = self.with_company(company_id).create([{}] * len(files_data))
+
+        for move, file_data in zip(moves, files_data):
+            # TODO: write to l10n_it_edi_attachment_file directly
+            attachment = file_data['attachment']
+            attachment.write({'res_model': 'account.move', 'res_id': move.id, 'res_field': 'l10n_it_edi_attachment_file'})
+            move.l10n_it_edi_attachment_name = file_data['name']
+
+            # Post the attachment in the chatter
+            move.message_post(
+                body=_("This invoice was retrieved from the SdI."),
+                attachment_ids=attachment.ids
+            )
+
+        # Extend created moves with the related attachments.
+        for move, file_data in zip(moves, files_data):
+            move._extend_with_attachments([file_data], new=True)
+
+        return moves
+
+>>>>>>> c807bd1b3afb705004373201294773b9316a3e79
     def _l10n_it_edi_search_partner(self, company, vat, codice_fiscale, email, destination_code=None):
         base_domain = self.env['res.partner']._check_company_domain(company)
         for domain in [vat and destination_code
