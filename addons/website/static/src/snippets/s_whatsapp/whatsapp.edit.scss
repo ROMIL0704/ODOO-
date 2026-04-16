@@ -1,0 +1,10 @@
+.s_whatsapp {
+    .wa-send {
+        pointer-events: none;
+    }
+
+    .wa-user-message {
+        cursor: pointer;
+        caret-color: transparent;
+    }
+}
