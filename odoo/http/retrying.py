@@ -21,7 +21,7 @@ MAX_TRIES_ON_CONCURRENCY_FAILURE = 5
 """ How many times retrying() is allowed to retry. """
 
 
-def retrying[T](func: Callable[[], T], env: Environment) -> T:
+def retrying[T](func: Callable[[], T], env: Environment, *, close_on_commit: bool = True) -> T:
     """
     Call ``func``in a loop until the SQL transaction commits with no
     serialisation error. It rollbacks the transaction in between calls.
@@ -40,14 +40,16 @@ def retrying[T](func: Callable[[], T], env: Environment) -> T:
     backoff: ``random.uniform(0.0, 2 ** i)`` where ``i`` is the n° of
     the current attempt and starts at 1.
 
-    :param callable func: The function to call, you can pass arguments
+    :param func: The function to call, you can pass arguments
         using :func:`functools.partial`.
-    :param odoo.api.Environment env: The environment where the registry
+    :param env: The environment where the registry
         and the cursor are taken.
+    :param close_on_commit: Close the cursor after committing
     """
     try:
-        for tryno in range(1, MAX_TRIES_ON_CONCURRENCY_FAILURE + 1):
-            tryleft = MAX_TRIES_ON_CONCURRENCY_FAILURE - tryno
+        tryno = 0
+        while True:
+            tryno += 1
             try:
                 result = func()
                 if not env.cr.closed:
@@ -61,8 +63,6 @@ def retrying[T](func: Callable[[], T], env: Environment) -> T:
                 if env.cr.closed:
                     raise
                 env.cr.rollback()
-                env.transaction.reset()
-                env.registry.reset_changes()
                 if request:
                     # We need to reset the `session` attribute of `request`
                     # which may have been modified during the transaction.
@@ -93,6 +93,8 @@ def retrying[T](func: Callable[[], T], env: Environment) -> T:
                     error = repr(exc)
                 else:
                     raise
+
+                tryleft = MAX_TRIES_ON_CONCURRENCY_FAILURE - tryno
                 if not tryleft:
                     _logger.info("%s, maximum number of tries reached!", error)
                     raise
@@ -101,19 +103,15 @@ def retrying[T](func: Callable[[], T], env: Environment) -> T:
                 _logger.info("%s, %s tries left, try again in %.04f sec...",
                     error, tryleft, wait_time)
                 time.sleep(wait_time)
-        else:
-            # handled in the "if not tryleft" case
-            raise RuntimeError("unreachable")  # noqa: EM101, TRY301
+
+        if not env.cr.closed:
+            env.cr._closing = close_on_commit  # cursor should not be used after the commit
+            env.cr.commit()  # effectively commits and execute post-commits
+        return result
 
     except Exception:
         env.transaction.reset()
-        env.registry.reset_changes()
         raise
-
-    if not env.cr.closed:
-        env.cr.commit()  # effectively commits and execute post-commits
-    env.registry.signal_changes()
-    return result
 
 
 # ruff: noqa: E402
