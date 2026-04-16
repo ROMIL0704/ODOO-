@@ -4453,9 +4453,9 @@ class AccountTax(models.Model):
                             'static_domain': expression.AND([tax_domain, static_domain]),
                         })
 
+                    if cache_key:
+                        cache[cache_key] = tax
                     if tax:
-                        if cache_key:
-                            cache[cache_key] = tax
                         tax_values['tax'] = tax
                         break
 

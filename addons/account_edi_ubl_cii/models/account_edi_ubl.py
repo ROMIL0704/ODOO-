@@ -2947,15 +2947,21 @@ class AccountEdiUBL(models.AbstractModel):
         if not self.module_installed('account_accountant'):
             # _predict_specific_account is defined in account_accountant
             return
+
+        accounts_map = {}
         lines_collected_values = collected_values['lines_collected_values']
         for line_collected_values in lines_collected_values:
             account_values = line_collected_values['account_values']
             if predictive := account_values.get('invoice_predictive'):
-                account_id = self.env['account.move.line']._predict_specific_account(
-                    move=predictive['invoice'],
-                    name=predictive['name'],
-                    partner=predictive['partner'],
-                )
+                account_key = (predictive['invoice'], predictive['name'], predictive['partner'])
+                account_id = accounts_map.get(account_key)
+                if account_id is None:
+                    account_id = self.env['account.move.line']._predict_specific_account(
+                        move=predictive['invoice'],
+                        name=predictive['name'],
+                        partner=predictive['partner'],
+                    )
+                    accounts_map[account_key] = account_id or False
                 if account_id:
                     account_values['account'] = self.env['account.account'].browse(account_id)
 
