@@ -408,7 +408,7 @@ export class HistoryPlugin extends Plugin {
         // Do not undo/redo the initial commit.
         for (let index = fromIndex - 1; index > 0; index--) {
             const commit = this.commits[index];
-            if (this.isReversibleCommit(commit) && !this.discardedCommits.has(commit.id)) {
+            if (this.isCommitReversible(commit) && !this.discardedCommits.has(commit.id)) {
                 if (
                     type === EDITOR_COMMIT_TYPES.REDO &&
                     commit.type === EDITOR_COMMIT_TYPES.STANDARD
@@ -543,7 +543,7 @@ export class HistoryPlugin extends Plugin {
      * @param { EditorCommit } commit
      * @returns { boolean }
      */
-    isReversibleCommit(commit) {
+    isCommitReversible(commit) {
         return this.checkPredicates("is_commit_reversible_predicates", commit) ?? true;
     }
 
@@ -578,7 +578,7 @@ export class HistoryPlugin extends Plugin {
             /** @type { EditorCommit[] } */
             const irreversibleCommits = [];
             for (const commitToRestore of commitsToRestore) {
-                const isReversible = this.isReversibleCommit(commitToRestore);
+                const isReversible = this.isCommitReversible(commitToRestore);
                 // Savepoint restoration is used for previews, so keep focus on the
                 // external UI (for example the color picker) while reverting the
                 // underlying editor commit.
