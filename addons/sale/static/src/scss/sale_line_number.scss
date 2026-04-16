@@ -1,0 +1,17 @@
+.o_field_widget[name="order_line"] {
+    table tbody {
+        counter-reset: sale_line_counter;
+    }
+
+    tr.o_data_row:not(.o_is_line_section):not(.o_is_line_subsection):not(.o_is_line_note) {
+
+        td.o_field_cell.css_line_number {
+            position: relative;
+
+            &::before {
+                counter-increment: sale_line_counter;
+                content: counter(sale_line_counter);
+            }
+        }
+    }
+}

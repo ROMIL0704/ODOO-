@@ -15,6 +15,11 @@
                     class="btn-link"
                 />
             </div>
+            <xpath expr="//setting[@id='sale_pdf_quote_builder']" position="after">
+                <setting id="show_sale_line_numbers_setting" help="Display a column with line numbers on Sales Order PDFs.">
+                    <field name="show_sale_line_numbers"/>
+                </setting>
+            </xpath>
         </field>
     </record>
 
