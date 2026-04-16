@@ -49,7 +49,12 @@ class StockPackage(models.Model):
     child_package_dest_ids = fields.One2many('stock.package', 'package_dest_id', 'Assigned Contained Packages')
     move_line_ids = fields.One2many('stock.move.line', compute="_compute_move_line_ids", search="_search_move_line_ids")
     picking_ids = fields.Many2many('stock.picking', string='Transfers', compute='_compute_picking_ids', search="_search_picking_ids", help="Transfers in which the Package is set as Destination Package")
+    weight = fields.Float(compute='_compute_weight', digits='Stock Weight', help="Total weight of all the products contained in the package.", recursive=True)
+    weight_uom_name = fields.Char(string='Weight unit of measure label', compute='_compute_weight_uom_name', readonly=True)
     shipping_weight = fields.Float(string='Shipping Weight', help="Total weight of the package.")
+    volume = fields.Float(compute='_compute_volume', digits='Stock Volume', help="Total volume of the package.", recursive=True)
+    volume_uom_name = fields.Char(string='Volume unit of measure label', compute='_compute_volume_uom_name', readonly=True)
+    shipping_volume = fields.Float(string='Shipping Volume', help="Total volume of the package.")
     valid_sscc = fields.Boolean('Package name is valid SSCC', compute='_compute_valid_sscc')
     pack_date = fields.Date('Pack Date', default=fields.Date.today)
     parent_path = fields.Char(index=True)
@@ -180,6 +185,35 @@ class StockPackage(models.Model):
             picking_ids = {picking_id for child_id in children_by_dest_pack[package] for picking_id in pickings_by_package.get(child_id, [])}
             picking_ids.update(pickings_by_package.get(package.id, []))
             package.picking_ids = [Command.set(list(picking_ids))]
+
+    @api.depends('contained_quant_ids', 'package_type_id')
+    def _compute_weight(self):
+        packages_weight = self.sudo()._get_weight(self.env.context.get('picking_id'))
+        for package in self:
+            package.weight = packages_weight[package]
+
+    def _compute_weight_uom_name(self):
+        for package in self:
+            package.weight_uom_name = self.env['product.template']._get_weight_uom_name_from_ir_config_parameter()
+
+    @api.depends('quant_ids', 'package_type_id.packaging_length', 'package_type_id.height', 'package_type_id.width', 'all_children_package_ids.volume')
+    def _compute_volume(self):
+        for package in self:
+            volume = 0.0
+            if package.package_type_id:
+                volume = (package.package_type_id.packaging_length *
+                          package.package_type_id.width *
+                          package.package_type_id.height) * (1e-9 if package.volume_uom_name == 'm³' else 1.0)
+
+            if volume <= 0:
+                volume = sum(child_package.shipping_volume or child_package.volume for child_package in package.child_package_ids)
+                for quant in package.quant_ids:
+                    volume += quant.quantity * quant.product_id.volume
+            package.volume = volume
+
+    def _compute_volume_uom_name(self):
+        for package in self:
+            package.volume_uom_name = self.env['product.template']._get_volume_uom_name_from_ir_config_parameter()
 
     @api.depends('quant_ids.owner_id')
     def _compute_owner_id(self):
@@ -431,6 +465,29 @@ class StockPackage(models.Model):
 
         return all(float_is_zero(grouped_quants.get(key, 0) - grouped_ops.get(key, 0), precision_digits=precision_digits) for key in grouped_quants) \
            and all(float_is_zero(grouped_ops.get(key, 0) - grouped_quants.get(key, 0), precision_digits=precision_digits) for key in grouped_ops)
+
+    def _get_package_usable_volume(self, result_package_ids_volumes):
+        """
+        This method is used to get the `real` shipping volume of packages in picking.
+        It is called when calculating shipping_volume in picking
+        """
+        res = defaultdict(float)
+        for package in self:
+            if package.shipping_volume:
+                res[package.id] = package.shipping_volume
+                continue
+            if package.package_type_id:
+                res[package.id] = package.volume
+                continue
+
+            volume = package.volume
+            volume += sum(child_package._get_package_usable_volume(result_package_ids_volumes)[child_package.id] for child_package in package.child_package_dest_ids)
+
+            if package.id in result_package_ids_volumes and not package.child_package_ids and not package.quant_ids:
+                volume += result_package_ids_volumes[package.id]
+            res[package.id] = volume
+
+        return res
 
     def _get_weight(self, picking_id=False):
         res = {}
