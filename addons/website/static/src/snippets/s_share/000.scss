@@ -1,7 +1,7 @@
 
 .s_share {
     user-select: none;
-    > * {
+    > *, > span[data-oe-translation-state] > * {
         display: inline-block;
         vertical-align: middle;
     }
