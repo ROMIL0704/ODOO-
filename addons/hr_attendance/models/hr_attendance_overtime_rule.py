@@ -289,6 +289,8 @@ class HrAttendanceOvertimeRule(models.Model):
 
     def _get_daterange_overtime_undertime_intervals_for_quantity_rule(self, start, stop, attendance_intervals, schedule):
         self.ensure_one()
+        if not attendance_intervals:
+            return {}, {}
         expected_duration = self.expected_hours
         attendances_interval_without_lunch = []
         intervals_attendance_by_attendance = defaultdict(Intervals)
