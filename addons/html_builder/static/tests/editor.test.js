@@ -249,3 +249,18 @@ test("should not insert block element at root editable span", async () => {
     pasteHtml(getEditor(), `!`);
     expect(":iframe .test-target").toHaveInnerHTML("Hello!");
 });
+
+test("Should not copy field related attributes", async () => {
+    await setupHTMLBuilder(`
+        <span data-oe-model="test" data-oe-id="2" data-oe-field="test" class="test-target">test</span>
+    `);
+    const span = queryOne(":iframe .test-target");
+    setSelection({ anchorNode: span, anchorOffset: 0, focusNode: span, focusOffset: 1 });
+    await animationFrame();
+    const clipboardData = new DataTransfer();
+    span.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true }));
+    await animationFrame();
+    expect(clipboardData.getData("text/html")).toBe(
+        '<span class="test-target o_savable">test</span>'
+    );
+});

@@ -1,6 +1,20 @@
 import { Plugin } from "@html_editor/plugin";
-import { closestElement } from "@html_editor/utils/dom_traversal";
+import { isElement } from "@html_editor/utils/dom_info";
+import { closestElement, descendants } from "@html_editor/utils/dom_traversal";
 import { withSequence } from "@html_editor/utils/resource";
+
+const DATA_OE_REPLICATION_ATTRIBUTES = [
+    "data-oe-model",
+    "data-oe-id",
+    "data-oe-field",
+    "data-oe-translation-source-sha",
+    "data-oe-type",
+    "data-oe-expression",
+    "data-oe-xpath",
+    "data-oe-contact-options",
+    "data-oe-many2one-model",
+    "data-oe-many2one-id",
+];
 
 /**
  * @typedef {((arg: { sourceEl: HTMLElement, targetEl: HTMLElement }) => void)[]} after_replication_handlers
@@ -14,10 +28,19 @@ export class FieldChangeReplicationPlugin extends Plugin {
     resources = {
         handleNewRecords: this.handleMutations.bind(this),
         normalize_handlers: withSequence(9000, this.normalizeHandler.bind(this)),
+        clipboard_content_processors: this.removeFieldRelatedAttributes.bind(this),
     };
 
     setup() {
         this.fieldsToReplicate = new Set();
+    }
+
+    removeFieldRelatedAttributes(root) {
+        for (const node of [root, ...descendants(root)].filter(isElement)) {
+            DATA_OE_REPLICATION_ATTRIBUTES.forEach((attribute) => {
+                node.removeAttribute(attribute);
+            });
+        }
     }
 
     /**
