@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="web.M2OAndTextField">
+        <div class="o_m2o_and_text_field" t-ref="root" t-on-keydown="onKeydown">
+            <!--
+                NOT required + no M2O selected + not stacked + edit: single
+                combined input acts as both the M2O autocomplete and the text
+                field. Enter with no active option bubbles up to onKeydown,
+                which saves the text and switches to the stacked layout.
+            -->
+            <t t-if="!props.readonly and !isM2ORequired and !props.record.data[props.name] and !state.showStacked">
+                <M2OAndTextAutocomplete t-props="m2oAndTextAutocompleteProps"/>
+            </t>
+            <t t-else="">
+                <!--
+                    NOT required + M2O selected + edit: RestrictedMany2One
+                    (no Search More / Create) with textarea always visible.
+                    REQUIRED + edit: standard Many2One (full autocomplete)
+                    with textarea shown only after an option is selected.
+                    READONLY: standard Many2One display.
+                    NOT required + no M2O + showStacked: text-only mode after
+                    the user pressed Enter — M2O is hidden entirely.
+                -->
+                <RestrictedMany2One t-if="!props.readonly and !isM2ORequired and props.record.data[props.name]"
+                                    t-props="restrictedM2OProps"/>
+                <Many2One t-elif="props.readonly or isM2ORequired"
+                          t-props="m2oProps"/>
+                <!-- else: showStacked=true, no M2O — no M2O widget rendered -->
+                <!--
+                    Textarea: always visible in not-required edit (once M2O is
+                    selected or showStacked), shown only after M2O selection in
+                    required edit.
+                -->
+                <div t-if="!props.readonly and (!isM2ORequired or state.textVisible)"
+                     class="o_m2o_and_text_field_text">
+                    <textarea t-ref="textArea"
+                              class="o_input"
+                              rows="1"
+                              t-att-placeholder="props.record.fields[props.textFieldName].string"/>
+                </div>
+                <div t-elif="props.readonly and textValue and textValue !== m2oDisplayName"
+                     class="o_m2o_and_text_field_description"
+                     style="white-space: pre-wrap"
+                     t-out="textValue"/>
+            </t>
+        </div>
+    </t>
+
+</templates>
