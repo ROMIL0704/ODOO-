@@ -41,7 +41,7 @@ import { FORMATTABLE_TAGS } from "@html_editor/utils/formatting";
 export class MediaPlugin extends Plugin {
     static id = "media";
     static dependencies = ["selection", "history", "dom", "dialog"];
-    static shared = ["openMediaDialog"];
+    static shared = ["openMediaDialog", "getUnmappedAttachmentsIds"];
     static defaultConfig = {
         allowImage: true,
         allowMediaDocuments: true,
@@ -223,6 +223,13 @@ export class MediaPlugin extends Plugin {
         this.trigger("on_media_added_handlers", { newMediaEl: element });
     }
 
+    getUnmappedAttachmentsIds(content = this.editable) {
+        return [...content.querySelectorAll(`[data-attachment-id]`)]
+            .map((attachment) => attachment.dataset?.attachmentId)
+            .filter(Boolean)
+            .map((id) => parseInt(id));
+    }
+
     openMediaDialog(params = {}, editableEl = null) {
         const oldSave = params.save || this.getSaveFunction(params);
         params.save = async (...args) => {
@@ -252,6 +259,7 @@ export class MediaPlugin extends Plugin {
             onAttachmentChange: this.config.onAttachmentChange || (() => {}),
             noImages: !this.config.allowImage,
             extraTabs: this.getResource("media_dialog_extra_tabs"),
+            pendingAttachments: this.getUnmappedAttachmentsIds(),
             ...this.config.mediaModalParams,
             ...params,
         });
