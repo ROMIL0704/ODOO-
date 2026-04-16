@@ -624,7 +624,7 @@ export class LinkPlugin extends Plugin {
             linkElement,
             isImage: isImage,
             containerElement: closestElement(selection.anchorNode),
-            ignore: this.dependencies.domMutation.ignore,
+            ignoreDomMutations: this.dependencies.domMutation.ignore,
             onApply: (...args) => {
                 delete this._isNavigatingByMouse;
                 applyCallback(...args);
