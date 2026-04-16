@@ -78,6 +78,9 @@ class EventRegistration(models.Model):
              'Registered: registrations considered taken by a client\n'
              'Attended: registrations for which the attendee attended the event\n'
              'Cancelled: registrations cancelled manually')
+    remaining_entries = fields.Integer(string="Remaining Entries", compute="_compute_remaining_entries", tracking=True)
+    ticket_entry_limit = fields.Integer(string="Initial Entry Limit", related="event_ticket_id.entry_limit", tracking=True)
+    main_registration_id = fields.Many2one('event.registration', string='Main Registration', ondelete='restrict')
     # questions
     registration_answer_ids = fields.One2many('event.registration.answer', 'registration_id', string='Attendee Answers')
     registration_answer_choice_ids = fields.One2many('event.registration.answer', 'registration_id', string='Attendee Selection Answers',
@@ -191,6 +194,19 @@ class EventRegistration(models.Model):
         for registration in self:
             registration.event_end_date = registration.event_slot_id.end_datetime or registration.event_id.date_end
 
+    @api.depends("ticket_entry_limit")
+    def _compute_remaining_entries(self):
+        sub_registrations = dict(self.env['event.registration']._read_group(
+            domain=[('main_registration_id', 'in', self.ids), ('state', '=', 'done')],
+            groupby=['main_registration_id'],
+            aggregates=['id:recordset']
+        ))
+        for registration in self:
+            if registration.ticket_entry_limit > 1 and not registration.main_registration_id and registration.state != 'done':
+                registration.remaining_entries = (registration.ticket_entry_limit - len(sub_registrations.get(registration, [])))
+            else:
+                registration.remaining_entries = 0
+
     @api.model
     def _search_event_end_date(self, operator, value):
         return Domain.OR([
@@ -249,7 +265,7 @@ class EventRegistration(models.Model):
             if event_id and attendee.event_id.id != event_id:
                 status = 'need_manual_confirmation'
             else:
-                attendee.action_set_done()
+                attendee.action_attend_event()
                 status = 'confirmed_registration'
         else:
             status = 'already_registered'
@@ -279,7 +295,8 @@ class EventRegistration(models.Model):
             values['phone'] = self._phone_format(number=values['phone'], country=related_country) or values['phone']
 
         registrations = super().create(vals_list)
-        registrations._update_mail_schedulers()
+        # Avoid sub-registrations so no mail/ticket is sent again to the client and we speed up creation
+        registrations.filtered(lambda r: not r.main_registration_id)._update_mail_schedulers()
         return registrations
 
     def write(self, vals):
@@ -311,6 +328,38 @@ class EventRegistration(models.Model):
 
     def action_confirm(self):
         self.write({'state': 'open'})
+
+    def cancel_last_attendance(self):
+        last_attendance_registrations = self.filtered(lambda r: r.remaining_entries == 0)
+        other_registrations = self.filtered(lambda r: r.remaining_entries > 0)
+        last_attendance_registrations.write({'state': 'open'})
+        last_sub_registrations = self.env['event.registration']._read_group(
+            domain=[('main_registration_id', 'in', other_registrations.ids), ('state', '=', 'done')],
+            groupby=['main_registration_id'],
+            aggregates=['date_closed:max', 'id:max']
+        )
+        self.env['event.registration'].browse(
+            [reg_id for main_reg, date, reg_id in last_sub_registrations]
+        ).action_cancel()
+
+    def action_attend_event(self):
+        for record in self:
+            if record.remaining_entries > 1:
+                new_registration = record.copy({
+                    'main_registration_id': record.id,
+                })
+                new_registration.action_set_done()
+                sub_registration_link = new_registration._get_html_link(title=f"{new_registration.name}")
+                record._message_log(
+                    body=_(
+                        "New attendance by this attendee created at %(attendance_datetime)s, see %(attendance_link)s",
+                        attendance_datetime=fields.Datetime.to_string(new_registration.create_date),
+                        attendance_link=sub_registration_link
+                    ),
+                    message_type='notification',
+                )
+            else:
+                record.action_set_done()
 
     def action_set_done(self):
         """ Close Registration """
@@ -465,4 +514,6 @@ class EventRegistration(models.Model):
             'badge_format': self.event_id.badge_format,
             'date_closed_formatted': format_date(env=self.env, value=self.date_closed, date_format='short') if self.date_closed else False,
             'is_date_closed_today': is_date_closed_today,
+            'remaining_entries': max(0, self.remaining_entries - 1),  # Anticipates the validation of the ticket to display the right amount
+            'ticket_entry_limit': self.ticket_entry_limit,
         }
