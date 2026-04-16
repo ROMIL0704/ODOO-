@@ -793,11 +793,12 @@ class ProductTemplate(models.Model):
         'Customer Lead Time', default=0, company_dependent=True,
         help="Delivery lead time, in days. It's the number of days, promised to the customer, between the confirmation of the sales order and the delivery.")
     tracking = fields.Selection([
+        ('untracked', 'None'),
         ('none', 'By Quantity'),
         ('lot', 'By Lots'),
         ('serial', 'By Unique Serial Number')],
-        string="Tracking",
-        compute='_compute_tracking', inverse='_set_tracking', store=True, readonly=False, precompute=True,
+        string="Tracking", default='untracked', compute='_compute_tracking', inverse='_set_tracking',
+        required=True, store=True, readonly=False, precompute=True,
         help="Ensure the traceability of a storable product in your warehouse.")
     lot_sequence_id = fields.Many2one(
         'ir.sequence', 'Serial/Lot Numbers Sequence', default=lambda self: self.env.ref('stock.sequence_production_lots', raise_if_not_found=False),
@@ -992,14 +993,13 @@ class ProductTemplate(models.Model):
     def _compute_tracking(self):
         for template in self:
             if not template.is_storable:
-                template.tracking = False
-            elif not template.tracking:
-                # Default to 'none' for storable products if tracking is not set
+                template.tracking = 'untracked'
+            elif template.tracking == 'untracked':
                 template.tracking = 'none'
 
     def _set_tracking(self):
         for template in self:
-            template.write({'is_storable': bool(template.tracking)})
+            template.write({'is_storable': template.tracking != 'untracked'})
 
     @api.onchange('type')
     def _onchange_type(self):
