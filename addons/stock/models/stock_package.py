@@ -186,13 +186,11 @@ class StockPackage(models.Model):
             picking_ids.update(pickings_by_package.get(package.id, []))
             package.picking_ids = [Command.set(list(picking_ids))]
 
-    @api.depends('quant_ids', 'package_type_id.base_weight')
+    @api.depends('contained_quant_ids', 'package_type_id')
     def _compute_weight(self):
+        packages_weight = self.sudo()._get_weight(self.env.context.get('picking_id'))
         for package in self:
-            weight = package.package_type_id.base_weight or 0.0
-            for quant in package.quant_ids:
-                weight += quant.quantity * quant.product_id.weight
-            package.weight = weight
+            package.weight = packages_weight[package]
 
     def _compute_weight_uom_name(self):
         for package in self:
@@ -468,28 +466,10 @@ class StockPackage(models.Model):
         return all(float_is_zero(grouped_quants.get(key, 0) - grouped_ops.get(key, 0), precision_digits=precision_digits) for key in grouped_quants) \
            and all(float_is_zero(grouped_ops.get(key, 0) - grouped_quants.get(key, 0), precision_digits=precision_digits) for key in grouped_ops)
 
-    def _get_package_usable_weight(self, result_package_ids_weights):
-        """
-        This method is used to get the `real` shipping weight of packages in picking.
-        It is called when calculating shipping_weight in picking or picking_batch
-        """
-        res = defaultdict(float)
-        for package in self:
-            if package.shipping_weight:
-                res[package.id] = package.shipping_weight
-                continue
-            weight = package.weight
-            weight += sum(child_package._get_package_usable_weight(result_package_ids_weights)[child_package.id] for child_package in package.child_package_dest_ids)
-
-            if package.id in result_package_ids_weights and not package.child_package_ids and not package.quant_ids:
-                weight += result_package_ids_weights[package.id]
-            res[package.id] = weight
-        return res
-
     def _get_package_usable_volume(self, result_package_ids_volumes):
         """
         This method is used to get the `real` shipping volume of packages in picking.
-        It is called when calculating shipping_volume in picking or picking_batch
+        It is called when calculating shipping_volume in picking
         """
         res = defaultdict(float)
         for package in self:
@@ -507,6 +487,43 @@ class StockPackage(models.Model):
                 volume += result_package_ids_volumes[package.id]
             res[package.id] = volume
 
+        return res
+
+    def _get_weight(self, picking_id=False):
+        res = {}
+        if picking_id:
+            package_weights = defaultdict(float)
+            # If we check the weight of an ongoing package, we may need to check its current child dest as well to known their own weight.
+            children_by_dest_pack, all_pack_ids = self._get_all_children_package_dest_ids()
+            base_weight_per_package_group = self.env['stock.package']._read_group(
+                domain=[('id', 'in', all_pack_ids)],
+                groupby=['id', 'package_type_id.base_weight']
+            )
+            base_weight_per_package = {pack.id: weight for pack, weight in base_weight_per_package_group}
+
+            res_groups = self.env['stock.move.line']._read_group(
+                [('result_package_id', 'in', all_pack_ids), ('product_id', '!=', False), ('picking_id', '=', picking_id)],
+                ['result_package_id', 'product_id', 'uom_id', 'quantity'],
+                ['__count'],
+            )
+            for result_package, product, uom_id, quantity, count in res_groups:
+                package_weights[result_package.id] += (
+                    count
+                    * uom_id._compute_quantity(quantity, product.uom_id)
+                    * product.weight
+                )
+        for package in self:
+            weight = package.package_type_id.base_weight or 0.0
+            if picking_id:
+                res[package] = weight + package_weights[package.id]
+                for child_id in children_by_dest_pack.get(package, []):
+                    res[package] += base_weight_per_package.get(child_id, 0) + package_weights.get(child_id, 0)
+            else:
+                # Take the base_weight of every contained package, so we include package only containing packages
+                weight += sum(package.all_children_package_ids.mapped(lambda p: p.package_type_id.base_weight))
+                for quant in package.contained_quant_ids:
+                    weight += quant.quantity * quant.product_id.weight
+                res[package] = weight
         return res
 
     def _has_issues(self):

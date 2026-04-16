@@ -665,7 +665,9 @@ class StockPicking(models.Model):
         "Packages with no shipping weight specified will default to their products' total weight. "
         "This is the weight used to compute the cost of the shipping.")
     shipping_volume = fields.Float(
-        "Volume for Shipping", digits="Stock Volume", compute="_compute_shipping_volume", readonly=False, store=True)
+        "Volume for Shipping", digits="Stock Volume", compute="_compute_shipping_volume", readonly=False, store=True,
+        help="Total Volume of packages"
+            "Packages with no shipping volume specified will default to their inner pacakages' or products' total volume. ")
     weight_uom_name = fields.Char(string='Weight unit of measure label', compute='_compute_weight_uom_name', readonly=True)
     volume_uom_name = fields.Char(string='Volume unit of measure label', compute='_compute_volume_uom_name', readonly=True)
 
@@ -930,61 +932,52 @@ class StockPicking(models.Model):
         for picking in self:
             picking.volume_bulk = picking_volumes[picking.id]
 
-    def _get_result_package_ids_weight_and_volume(self):
-        result_package_ids_weights = defaultdict(float)
-        result_package_ids_volumes = defaultdict(float)
-        result_package_ids = self.move_line_ids.result_package_id
-
-        res_groups = self.env['stock.move.line']._read_group(
-                [('result_package_id', 'in', result_package_ids.ids), ('product_id', '!=', False), ('picking_id', 'in', self.ids)],
-                ['result_package_id', 'product_id', 'uom_id', 'quantity'],
-                ['__count'],
-        )
-        for package, product, product_uom, quantity, count in res_groups:
-            result_package_ids_weights[package.id] += (
-                count
-                * product_uom._compute_quantity(quantity, product.uom_id)
-                * product.weight
-            )
-
-            result_package_ids_volumes[package.id] += (
-                count
-                * product_uom._compute_quantity(quantity, product.uom_id)
-                * product.volume
-            )
-
-        return result_package_ids_weights, result_package_ids_volumes
-
     @api.depends(
-        'move_line_ids.product_id.weight',
-        'move_line_ids.result_package_id.weight',
-        'move_line_ids.result_package_id.shipping_weight',
-        'move_line_ids.result_package_id.outermost_package_id.weight',
-        'move_line_ids.result_package_id.outermost_package_id.shipping_weight',
-    )
+        'move_line_ids.result_package_id', 'move_line_ids.result_package_id.package_type_id', 'move_line_ids.result_package_id.shipping_weight',
+        'move_line_ids.result_package_id.outermost_package_id', 'move_line_ids.result_package_id.outermost_package_id.package_type_id', 'move_line_ids.result_package_id.outermost_package_id.shipping_weight',
+        'weight_bulk')
     def _compute_shipping_weight(self):
-        outermost_packages = self.move_line_ids.result_package_id.outermost_package_id
-        result_package_ids_weights, __ = self._get_result_package_ids_weight_and_volume()
-        packages_weights = outermost_packages._get_package_usable_weight(result_package_ids_weights)
-
         for picking in self:
-            if picking.state == 'done':
-                continue
-            outermost_packages = picking.move_line_ids.result_package_id.outermost_package_id
+            # if shipping weight is not assigned => default to calculated product weight
             shipping_weight = picking.weight_bulk
-            shipping_weight += sum(packages_weights[package.id] for package in outermost_packages)
+            relevant_packages = picking.move_line_ids.result_package_id.outermost_package_id
+            packages_weight = relevant_packages.sudo()._get_weight(picking.id)
+            for package in relevant_packages:
+                if package.shipping_weight:
+                    shipping_weight += package.shipping_weight
+                else:
+                    shipping_weight += packages_weight.get(package, 0)
             picking.shipping_weight = shipping_weight
 
     @api.depends(
-        'move_line_ids.product_id.volume',
-        'move_line_ids.result_package_id.volume',
-        'move_line_ids.result_package_id.shipping_volume',
-        'move_line_ids.result_package_id.outermost_package_id.volume',
-        'move_line_ids.result_package_id.outermost_package_id.shipping_volume',
-    )
+        'move_line_ids.result_package_id', 'move_line_ids.result_package_id.volume', 'move_line_ids.result_package_id.shipping_volume',
+        'move_line_ids.result_package_id.outermost_package_id', 'move_line_ids.result_package_id.outermost_package_id.volume',
+        'move_line_ids.result_package_id.outermost_package_id.shipping_volume', 'volume_bulk')
     def _compute_shipping_volume(self):
+
+        def _get_result_package_ids_volume(result_package_ids):
+            """ gets the result_package_ids volumes for self all at once in case it's needed
+            if some outer package didn't have volume/shipping_volume
+            """
+            result_package_ids_volumes = defaultdict(float)
+
+            res_groups = self.env['stock.move.line']._read_group(
+                    [('result_package_id', 'in', result_package_ids), ('product_id', '!=', False), ('picking_id', 'in', self.ids)],
+                    ['result_package_id', 'product_id', 'uom_id', 'quantity'],
+                    ['__count'],
+            )
+            for package, product, product_uom, quantity, count in res_groups:
+
+                result_package_ids_volumes[package.id] += (
+                    count
+                    * product_uom._compute_quantity(quantity, product.uom_id)
+                    * product.volume
+                )
+
+            return result_package_ids_volumes
+
         outermost_packages = self.move_line_ids.result_package_id.outermost_package_id
-        __, result_package_ids_volumes = self._get_result_package_ids_weight_and_volume()
+        result_package_ids_volumes = _get_result_package_ids_volume(self.move_line_ids.result_package_id.ids)
         packages_volumes = outermost_packages._get_package_usable_volume(result_package_ids_volumes)
 
         for picking in self:
