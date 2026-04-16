@@ -27,6 +27,11 @@ export class AttributeSelection extends Component {
         });
 
         this.selectedValues = useState(this.env.selectedValues);
+        this.attributesToDisplay = this.isKiosk()
+            ? this.props.product.attribute_line_ids.filter((a) =>
+                  a.product_template_value_ids.some((v) => !v.is_custom)
+              )
+            : this.props.product.attribute_line_ids;
 
         this.initAttribute();
         onMounted(this.onMounted);
@@ -72,9 +77,13 @@ export class AttributeSelection extends Component {
     }
 
     availableAttributeValue(attribute) {
-        return this.selfOrder.config.self_ordering_mode === "kiosk"
+        return this.isKiosk()
             ? attribute.product_template_value_ids.filter((a) => !a.is_custom)
             : attribute.product_template_value_ids;
+    }
+
+    isKiosk() {
+        return this.selfOrder.config.self_ordering_mode === "kiosk";
     }
 
     initAttribute() {
@@ -98,7 +107,7 @@ export class AttributeSelection extends Component {
             return false;
         };
 
-        for (const attr of this.props.product.attribute_line_ids) {
+        for (const attr of this.attributesToDisplay) {
             this.selectedValues[attr.id] = {};
 
             for (const value of attr.product_template_value_ids) {
