@@ -618,7 +618,11 @@ class AccountMove(models.Model):
             if response.get('error'):
                 blocking_error = handle_download_bills_from_ksef_error(response['error'])
                 break
-            invoice_numbers.extend(invoice['ksefNumber'] for invoice in response['invoices'])
+            for invoice in response['invoices']:
+                invoice_number = invoice.get('ksefNumber')
+                if not invoice_number:
+                    continue
+                invoice_numbers.append(invoice_number)
             has_more = response['hasMore']
             page_offset += 1
 
@@ -628,7 +632,7 @@ class AccountMove(models.Model):
 
         to_process = [invoice_nr for invoice_nr in invoice_numbers if invoice_nr not in already_processed]
 
-        bills_vals_list = []
+        bills_to_create = []
 
         for invoice_nr in to_process:
             response = service.get_invoice_by_ksef_number(invoice_nr)
@@ -637,8 +641,22 @@ class AccountMove(models.Model):
                 break
             bill_data = self.l10n_pl_edi_get_ksef_bill_vals_from_xml(response['xml_content'])
             bill_data['l10n_pl_edi_number'] = invoice_nr
-            bills_vals_list.append(bill_data)
+            bills_to_create.append({
+                'vals': bill_data,
+                'xml_content': response['xml_content'],
+            })
 
-        self.create(bills_vals_list)
+        created_moves = self.create([vals['vals'] for vals in bills_to_create])
+
+        for created_move, bill_to_create in zip(created_moves, bills_to_create, strict=True):
+            self.env['ir.attachment'].sudo().create({
+                'description': self.env._('KSeF Fetched Invoice XML'),
+                'name': f"KSeF-{created_move.l10n_pl_edi_number.replace('/', '_')}.xml",
+                'type': 'binary',
+                'mimetype': 'application/xml',
+                'raw': bill_to_create['xml_content'],
+                'res_id': created_move.id,
+                'res_model': created_move._name,
+            })
 
         return blocking_error
