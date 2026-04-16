@@ -723,12 +723,15 @@ class TestKitPicking(common.TestMrpCommon):
         self.assertTrue(delivery.state, 'done')
         self.assertEqual(delivery.move_ids.move_line_ids.product_packaging_qty, 12)
 
-    def test_search_kit_on_quantity(self):
+    def _apply_component_quants(self, location_id):
         self.env['stock.quant'].create([{
             'product_id': product.id,
             'inventory_quantity': qty,
-            'location_id': self.test_supplier.id,
+            'location_id': location_id,
         } for product, qty in self.expected_quantities.items()]).action_apply_inventory()
+
+    def test_search_kit_on_quantity(self):
+        self._apply_component_quants(self.stock_location)
 
         products = self.env['product.product'].search([
             '&', ('qty_available', '>', 3), ('qty_available', '<', 9),
@@ -736,6 +739,51 @@ class TestKitPicking(common.TestMrpCommon):
         self.assertNotIn(self.kit_1, products)  # 12
         self.assertIn(self.kit_2, products)     # 6
         self.assertNotIn(self.kit_3, products)  # 3
+
+    def test_search_kit_on_quantity_operators(self):
+        """Fast-path kit search for <=, >=, =, != operators."""
+        self._apply_component_quants(self.stock_location)
+
+        # kit_1=12, kit_2=6, kit_3=3
+        def search(domain):
+            return self.env['product.product'].search(
+                domain + [('id', 'in', (self.kit_1 | self.kit_2 | self.kit_3).ids)]
+            )
+        self.assertEqual(search([('qty_available', '<=', 6)]), self.kit_2 | self.kit_3)
+        self.assertEqual(search([('qty_available', '>=', 6)]), self.kit_1 | self.kit_2)
+        self.assertEqual(search([('qty_available', '=', 6)]), self.kit_2)
+        self.assertEqual(search([('qty_available', '!=', 6)]), self.kit_1 | self.kit_3)
+
+    def test_search_kit_on_quantity_multi_uom(self):
+        """Fast-path UoM conversion: BOM line in dozens, component quant in units."""
+        uom_dozen = self.env.ref('uom.product_uom_dozen')
+
+        comp = self.env['product.product'].create({'name': 'Comp UoM', 'is_storable': True})
+        kit = self.env['product.product'].create({'name': 'Kit UoM', 'is_storable': True})
+        bom = self.env['mrp.bom'].create({
+            'product_tmpl_id': kit.product_tmpl_id.id,
+            'product_qty': 1.0,
+            'type': 'phantom',
+        })
+        self.env['mrp.bom.line'].create({
+            'bom_id': bom.id,
+            'product_id': comp.id,
+            'product_qty': 1.0,
+            'product_uom_id': uom_dozen.id,
+        })
+        self.env['stock.quant'].create({
+            'product_id': comp.id,
+            'location_id': self.stock_location,
+            'quantity': 24.0,
+        })
+        result = self.env['product.product'].search([
+            ('qty_available', '>=', 2), ('id', '=', kit.id),
+        ])
+        self.assertEqual(result, kit)
+        result = self.env['product.product'].search([
+            ('qty_available', '>=', 3), ('id', '=', kit.id),
+        ])
+        self.assertNotIn(kit, result)
 
     def test_scrap_change_product(self):
         """ Ensure a scrap order automatically updates the BoM when its product is changed,

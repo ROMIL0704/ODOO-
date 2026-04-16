@@ -217,6 +217,37 @@ class TestVirtualAvailable(TestStockCommon):
         ])
         self.assertEqual(product, result)
 
+    def test_search_product_quantity_fields(self):
+        """Domain search on virtual_available, incoming_qty, outgoing_qty, free_qty
+        uses _search_product_quantity (triggered by from_date/to_date context).
+        """
+        self.picking_out.action_confirm()
+        self.picking_out.action_assign()
+        self.picking_out_2.action_confirm()
+        self.picking_out_2.action_assign()
+
+        pid = self.product_3.ids
+
+        result = self.env['product.product'].with_context(to_date='2099-01-01').search([
+            ('virtual_available', '<', 40), ('id', 'in', pid),
+        ])
+        self.assertEqual(result, self.product_3)
+
+        result = self.env['product.product'].with_context(to_date='2099-01-01').search([
+            ('outgoing_qty', '>', 0), ('id', 'in', pid),
+        ])
+        self.assertEqual(result, self.product_3)
+
+        result = self.env['product.product'].with_context(to_date='2099-01-01').search([
+            ('free_qty', '<', 40), ('id', 'in', pid),
+        ])
+        self.assertEqual(result, self.product_3)
+
+        result = self.env['product.product'].with_context(to_date='2099-01-01').search([
+            ('incoming_qty', '=', 0), ('id', 'in', pid),
+        ])
+        self.assertIn(self.product_3, result)
+
     def test_search_product_template(self):
         """
         Suppose a variant V01 that can not be deleted because it is used by a
