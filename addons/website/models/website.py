@@ -374,6 +374,8 @@ class Website(models.CachedModel):
             if any(self._ids):
                 self.env.registry.clear_cache()
 
+        if 'sequence' in values:
+            self.env.registry.clear_cache()
         # invalidate cache for `company.website_id` to be recomputed
         if 'sequence' in values or 'company_id' in values:
             (original_company | self.company_id)._compute_website_id()
