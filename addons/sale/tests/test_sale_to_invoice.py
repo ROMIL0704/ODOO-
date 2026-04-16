@@ -704,11 +704,10 @@ class TestSaleToInvoice(TestSaleCommon):
         sol_prod_deliver.env.add_to_compute(qty_invoiced_field, sol_prod_deliver)
         self.assertEqual(sol_prod_deliver.qty_invoiced, quantity)
 
-        # Rounding to 0.1, should be rounded with UP (ceil) rounding_method
-        # Not floor or half up rounding.
+        # Round to 0.1 using the HALF-UP rounding method, instead of UP (ceil)
         sol_prod_deliver.product_uom_id.rounding *= 10
         sol_prod_deliver.product_uom_id.flush_recordset(['rounding'])
-        expected_qty = 5.2
+        expected_qty = 5.1
         qty_invoiced_field = sol_prod_deliver._fields.get('qty_invoiced')
         sol_prod_deliver.env.add_to_compute(qty_invoiced_field, sol_prod_deliver)
         self.assertEqual(sol_prod_deliver.qty_invoiced, expected_qty)
