@@ -15,6 +15,7 @@ from odoo.addons.resource.models.utils import HOURS_PER_DAY
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools.date_utils import float_to_time
 from odoo.fields import Command, Date, Domain
+from odoo.tools.date_utils import time_to_float
 from odoo.tools.float_utils import float_round, float_compare, float_is_zero
 from odoo.tools.intervals import Intervals
 from odoo.tools.misc import clean_context, format_date
@@ -153,6 +154,11 @@ class HrLeave(models.Model):
         tracking=True)
     allowed_work_entry_type_ids = fields.Many2many(
         'hr.work.entry.type', compute='_compute_allowed_work_entry_type_ids')
+    work_entry_type_count_as = fields.Selection(
+        related='work_entry_type_id.count_as',
+        string='Work Entry Count As',
+        readonly=True
+    )
     work_entry_type_requires_allocation = fields.Boolean(related="work_entry_type_id.requires_allocation")
     color = fields.Integer("Color", related='work_entry_type_id.color')
     validation_type = fields.Selection(string='Validation Type', related='work_entry_type_id.leave_validation_type', readonly=False)
@@ -164,8 +170,8 @@ class HrLeave(models.Model):
     employee_company_id = fields.Many2one(related='employee_id.company_id', string="Employee Company", store=True)
     company_id = fields.Many2one('res.company', compute='_compute_company_id', store=True)
     active_employee = fields.Boolean(related='employee_id.active', string='Employee Active')
-    tz_mismatch = fields.Boolean(compute='_compute_tz_mismatch')
     tz = fields.Selection(_tz_get, compute='_compute_tz')
+    tz_mismatch = fields.Boolean(compute='_compute_tz_mismatch')
     department_id = fields.Many2one(
         'hr.department', compute='_compute_department_id', store=True, string='Department',
         readonly=False)
@@ -185,10 +191,10 @@ class HrLeave(models.Model):
         'Duration (Days)', compute='_compute_duration', store=True, tracking=True,
         help='Number of days of the time off request. Used in the calculation.')
     number_of_hours = fields.Float(
-        'Duration (Hours)', compute='_compute_duration', store=True, tracking=True,
+        'Duration (Hours)', compute='_compute_duration', store=True, tracking=True, inverse="_inverse_number_of_hours",
         help='Number of hours of the time off request. Used in the calculation.')
     last_several_days = fields.Boolean("All day", compute="_compute_last_several_days")
-    duration_display = fields.Char('Requested', compute='_compute_duration_display', store=True)    # details
+    duration_display = fields.Char('Requested', compute='_compute_duration_display', store=True)
     # details
     meeting_id = fields.Many2one('calendar.event', string='Meeting', copy=False)
     first_approver_id = fields.Many2one(
@@ -223,6 +229,8 @@ class HrLeave(models.Model):
     # Interface fields used when using hour-based computation
     request_hour_from = fields.Float(string='Hour from', compute='_compute_request_hour_from_to', readonly=False, store=True)
     request_hour_to = fields.Float(string='Hour to', compute='_compute_request_hour_from_to', readonly=False, store=True)
+    request_date_hour_from = fields.Datetime(compute='_compute_request_date_hour_from_to')
+    request_date_hour_to = fields.Datetime(compute='_compute_request_date_hour_from_to')
     # used only when the leave is taken in half days
     request_date_from_period = fields.Selection([
         ('am', 'Morning'), ('pm', 'Afternoon')],
@@ -235,7 +243,17 @@ class HrLeave(models.Model):
     is_striked = fields.Boolean('Striked', compute='_compute_is_hatched')
     has_mandatory_day = fields.Boolean(compute='_compute_has_mandatory_day')
     work_entry_type_increases_duration = fields.Char(compute='_compute_work_entry_type_increases_duration')
-
+    request_duration = fields.Selection(
+        [
+            ("full", "Full Day"),
+            ("am", "Morning"),
+            ("pm", "Afternoon"),
+            ("specific", "Specific"),
+        ],
+        default="full",
+        string="Duration",
+    )
+    request_duration_allowed = fields.Json(compute="_compute_request_duration_allowed")
     # warning message
     dashboard_warning_message = fields.Char(compute='_compute_dashboard_warning_message')
     _date_check2 = models.Constraint(
@@ -268,6 +286,19 @@ class HrLeave(models.Model):
         self.request_hour_from = min(max(self.request_hour_from, 0.0), 23.99)
         self.request_hour_to = min(max(self.request_hour_to, 0.0), 24)
 
+    def action_open_employee_calendar(self):
+        self.ensure_one()
+        return {
+            'name': 'Time Off Calendar',
+            'type': 'ir.actions.act_window',
+            'res_model': 'hr.leave',
+            'views': [[self.env.ref('hr_holidays.hr_leave_employee_view_dashboard').id, 'calendar']],
+            'domain': [('employee_id', '=', self.employee_id.id)],
+            'context': {
+                'default_employee_id': self.employee_id.id,
+            },
+        }
+
     @api.depends('employee_id', 'request_date_from', 'request_date_to', 'work_entry_type_request_unit')
     def _compute_request_hour_from_to(self):
         env_company_calendar = self.env.company.resource_calendar_id
@@ -281,6 +312,51 @@ class HrLeave(models.Model):
                 hour_from, hour_to = leave._get_hour_from_to(leave.request_date_from, leave.request_date_to)
                 leave.request_hour_from = hour_from
                 leave.request_hour_to = hour_to
+
+    @api.depends("work_entry_type_request_unit", "last_several_days")
+    def _compute_request_duration_allowed(self):
+        for leave in self:
+            leave.request_duration_allowed = leave._get_request_duration_allowed()
+
+    def _get_request_duration_allowed(self):
+        self.ensure_one()
+        if self.last_several_days or self.work_entry_type_request_unit == "day":
+            return ["full"]
+        if self.work_entry_type_request_unit == "half_day":
+            return ["full", "am", "pm"]
+        if self.work_entry_type_request_unit == "hour":
+            return ["full", "am", "pm", "specific"]
+        return ["full"]
+
+    @api.depends('request_date_from', 'request_hour_from', 'request_date_to', 'request_hour_to')
+    def _compute_request_date_hour_from_to(self):
+        for leave in self:
+            if not (leave.request_date_from and leave.request_date_to):
+                leave.request_date_hour_from = False
+                leave.request_date_hour_to = False
+                continue
+            hour_from = float_to_time(leave.request_hour_from)
+            hour_to = float_to_time(leave.request_hour_to)
+            user_tz_str = self.env.user.tz or 'UTC'
+            user_tz = ZoneInfo(user_tz_str)
+            leave.request_date_hour_from = datetime.combine(leave.request_date_from, hour_from).replace(
+                tzinfo=user_tz).astimezone(UTC).replace(tzinfo=None)
+            leave.request_date_hour_to = datetime.combine(leave.request_date_to, hour_to).replace(
+                tzinfo=user_tz).astimezone(UTC).replace(tzinfo=None)
+
+    @api.onchange('request_date_hour_from', 'request_date_hour_to')
+    def _onchange_request_date_hour_from(self):
+        for leave in self:
+            if not (leave.request_date_hour_from and leave.request_date_hour_to):
+                continue
+            user_tz_str = self.env.user.tz or 'UTC'
+            user_tz = ZoneInfo(user_tz_str)
+            date_hour_from_user_tz = leave.request_date_hour_from.astimezone(user_tz).replace(tzinfo=None)
+            date_hour_to_user_tz = leave.request_date_hour_to.astimezone(user_tz).replace(tzinfo=None)  # Defined here
+            leave.request_date_from = date_hour_from_user_tz.date()
+            leave.request_date_to = date_hour_to_user_tz.date()
+            leave.request_hour_from = time_to_float(date_hour_from_user_tz.time())
+            leave.request_hour_to = time_to_float(date_hour_to_user_tz.time())  # Use the same name here!
 
     @api.depends('employee_id', 'work_entry_type_request_unit', 'request_date_from', 'request_date_to',
             'request_hour_from', 'request_hour_to', 'request_date_from_period', 'request_date_to_period')
@@ -657,9 +733,10 @@ class HrLeave(models.Model):
     def _compute_duration(self):
         durations = self._get_durations()
         for leave in self:
-            days, hours = durations[leave.id]
-            leave.number_of_hours = hours
-            leave.number_of_days = days
+            days, hours = durations.get(leave.id, (0, 0))
+            leave_context = leave.with_context(leave_skip_state_check=True, skip_number_of_hours_inverse=True)
+            leave_context.number_of_hours = hours
+            leave_context.number_of_days = days
 
     @api.depends('employee_company_id')
     def _compute_company_id(self):
@@ -689,18 +766,44 @@ class HrLeave(models.Model):
     def _compute_duration_display(self):
         for leave in self:
             duration = leave.number_of_days
-            unit = _('days')
-            display = "%g %s" % (float_round(duration, precision_digits=2), unit)
+            display = f"{float_round(duration, precision_digits=2):g}"
             if leave.work_entry_type_request_unit == "hour":
                 hours, minutes = divmod(abs(leave.number_of_hours) * 60, 60)
                 minutes = round(minutes)
                 if minutes == 60:
                     minutes = 0
                     hours += 1
-                duration = '%d:%02d' % (hours, minutes)
-                unit = _("hours")
-                display = f"{duration} {unit}"
+                display = f"{int(hours):02d}:{int(minutes):02d}"
+
             leave.duration_display = display
+
+    @api.onchange('number_of_hours')
+    def _inverse_number_of_hours(self):
+        if self.env.context.get('skip_number_of_hours_inverse'):
+            return
+        for leave in self:
+            if not (leave.employee_id and leave.request_date_from and leave.date_from and leave.tz):
+                continue
+            if leave.work_entry_type_id.count_as != 'absence' and leave.work_entry_type_id.request_unit == 'hour':
+                if not leave.request_date_hour_from:
+                    continue
+                request_date_hour_to = leave.request_date_hour_from + relativedelta(hours=leave.number_of_hours)
+            else:
+                calendar = leave.employee_id.sudo()._get_version(leave.request_date_from).resource_calendar_id
+                if not calendar:
+                    continue
+                compute_leaves = not leave.work_entry_type_id.include_public_holidays_in_duration
+                request_date_hour_to = calendar.plan_hours(
+                    leave.number_of_hours,
+                    leave.date_from,
+                    compute_leaves=compute_leaves,
+                    resource=leave.employee_id.resource_id
+                )
+            if request_date_hour_to:
+                leave_tz = ZoneInfo(leave.tz or 'UTC')
+                date_hour_to_user_tz = request_date_hour_to.astimezone(leave_tz).replace(tzinfo=None)
+                leave.request_date_to = date_hour_to_user_tz.date()
+                leave.request_hour_to = time_to_float(date_hour_to_user_tz.time())
 
     @api.depends('state', 'employee_id', 'department_id')
     def _compute_can_approve(self):
@@ -771,7 +874,12 @@ class HrLeave(models.Model):
 
     @api.constrains('date_from', 'date_to', 'employee_id')
     def _check_date(self):
-        if self.env.context.get('leave_skip_date_check', False):
+        skip_check = any(self.env.context.get(key) for key in [
+            'leave_skip_date_check',
+            'leave_fast_create',
+            'l10n_in_hr_holidays_sandwich_leave'
+        ])
+        if skip_check or self.env.context.get('install_mode'):
             return
         for holiday in self:
             if holiday.dashboard_warning_message:
@@ -779,7 +887,7 @@ class HrLeave(models.Model):
 
     @api.constrains('date_from', 'date_to', 'employee_id')
     def _check_date_state(self):
-        if self.env.context.get('leave_skip_state_check'):
+        if self.env.context.get('leave_skip_state_check') or self.env.context.get('install_mode'):
             return
         for holiday in self:
             if holiday.state in ['validate1', 'validate']:
@@ -859,17 +967,23 @@ class HrLeave(models.Model):
             date_from_utc = leave.date_from and leave.date_from.astimezone(user_tz).date()
             date_to_utc = leave.date_to and leave.date_to.astimezone(user_tz).date()
             time_off_type_display = leave.work_entry_type_id.display_code or leave.work_entry_type_id.name
+            if leave.work_entry_type_request_unit == 'hour':
+                formatted_duration = self.env._('%(duration)s hours', duration=leave.duration_display)
+            else:
+                formatted_duration = self.env._('%(duration)s days', duration=leave.duration_display)
             if self.env.context.get('short_name'):
-                short_leave_name = leave.name or time_off_type_display or _('Time Off')
-                leave.display_name = _("%(name)s: %(duration)s", name=short_leave_name, duration=leave.duration_display)
+                short_leave_name = leave.name or time_off_type_display or self.env._('Time Off')
+                leave.display_name = self.env._("%(name)s: %(duration)s", name=short_leave_name,
+                                                duration=formatted_duration)
             else:
                 target = leave.employee_id.name or ""
                 display_date = format_date(self.env, date_from_utc) or ""
                 if leave.number_of_days > 1 and date_from_utc and date_to_utc:
-                    display_date += _(' to %(date_to_utc)s',
+                    display_date += self.env._(' to %(date_to_utc)s',
                         date_to_utc=format_date(self.env, date_to_utc) or ""
                     )
-                if not target or self.env.context.get('hide_employee_name') and 'employee_id' in self.env.context.get('group_by', []):
+                if not target or self.env.context.get('hide_employee_name') and 'employee_id' in self.env.context.get(
+                        'group_by', []):
                     if self.env.user.has_group('hr_holidays.group_hr_holidays_user'):
                         leave.display_name = self.env._("%(work_entry_type)s: %(duration)s (%(start)s)",
                             work_entry_type=time_off_type_display,
@@ -882,16 +996,16 @@ class HrLeave(models.Model):
                             start=display_date,
                         )
                 elif not time_off_type_display:
-                    leave.display_name = _("%(person)s: %(duration)s (%(start)s)",
+                    leave.display_name = self.env._("%(person)s: %(duration)s (%(start)s)",
                         person=target,
-                        duration=leave.duration_display,
+                        duration=formatted_duration,
                         start=display_date,
                     )
                 else:
-                    leave.display_name = _("%(person)s on %(work_entry_type)s: %(duration)s (%(start)s)",
+                    leave.display_name = self.env._("%(person)s on %(work_entry_type)s: %(duration)s (%(start)s)",
                         person=target,
                         work_entry_type=time_off_type_display,
-                        duration=leave.duration_display,
+                        duration=formatted_duration,
                         start=display_date,
                     )
 
@@ -930,14 +1044,16 @@ class HrLeave(models.Model):
             mapped_validation_type = {work_entry_type.id: work_entry_type.leave_validation_type for work_entry_type in work_entry_types}
 
             for values in vals_list:
-                employee_id = values.get('employee_id', False)
+                employee_id = values.get('employee_id') or self.env.context.get('default_employee_id')
                 work_entry_type_id = values.get('work_entry_type_id')
 
                 # Handle double validation
                 if mapped_validation_type[work_entry_type_id] == 'both':
-                    self._check_double_validation_rules(employee_id, values.get('state', False))
-
-        if any(not vals.get('employee_id') for vals in vals_list):
+                    employees = self.env['hr.employee'].browse(employee_id) if employee_id else self.env['hr.employee']
+                    self._check_double_validation_rules(employees, values.get('state', False))
+        default_employee_id = self.env.context.get('default_employee_id')
+        print(default_employee_id)
+        if any(not (vals.get('employee_id') or default_employee_id) for vals in vals_list):
             raise UserError(_("There is no employee set on the time off. Please make sure you're logged in the correct company."))
         holidays = super(HrLeave, self.with_context(mail_create_nosubscribe=True)).create(vals_list)
         real_holidays = holidays.filtered(lambda leave: leave.work_entry_type_id.time_off_selectable)
