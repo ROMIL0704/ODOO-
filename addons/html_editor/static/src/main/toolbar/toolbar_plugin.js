@@ -11,6 +11,7 @@ import { withSequence } from "@html_editor/utils/resource";
 import { _t } from "@web/core/l10n/translation";
 import { memoize } from "@web/core/utils/functions";
 import { closestElement } from "@html_editor/utils/dom_traversal";
+import { utils } from "@web/core/ui/ui_service";
 
 /** @typedef { import("@html_editor/core/selection_plugin").EditorSelection } EditorSelection */
 /** @typedef {import("@html_editor/core/selection_plugin").SelectionData} SelectionData */
@@ -200,7 +201,7 @@ export class ToolbarPlugin extends Plugin {
         this.buttonGroups = this.getButtonGroups();
         this.buttonsByNamespace = { DISABLED_NAMESPACE: [] };
 
-        this.isMobileToolbar = hasTouch() && window.visualViewport;
+        this.isMobileToolbar = utils.isSmall() && hasTouch() && window.visualViewport;
 
         if (this.isMobileToolbar) {
             this.overlay = new MobileToolbarOverlay(this.editable);
