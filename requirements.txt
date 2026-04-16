@@ -13,7 +13,16 @@ geoip2==2.9.0
 gevent==24.2.1 ; sys_platform != 'win32' and python_version >= '3.12' and python_version < '3.13'  # (Noble)
 gevent==24.11.1 ; sys_platform != 'win32' and python_version >= '3.13'  # (Trixie)
 greenlet==3.0.3 ; sys_platform != 'win32' and python_version >= '3.12' and python_version < '3.13' # (Noble)
+<<<<<<< eb0604b9d04632f96288828349dc3401aecab652
 greenlet==3.1.1 ; sys_platform != 'win32' and python_version >= '3.13'  # (Trixie)
+||||||| 932075eb2c1313bfcb9b020316008f62669606a0
+greenlet==3.1.1 ; sys_platform != 'win32' and python_version >= '3.13'  # (Trixie)
+idna==2.10 ; python_version < '3.12'  # requests 2.25.1 depends on idna<3 and >=2.5
+=======
+greenlet==3.1.1 ; sys_platform != 'win32' and python_version >= '3.13' and python_version < '3.14'  # (Trixie)
+greenlet==3.3.2 ; sys_platform != 'win32' and python_version >= '3.14'  # (Resolute)
+idna==2.10 ; python_version < '3.12'  # requests 2.25.1 depends on idna<3 and >=2.5
+>>>>>>> e070938856950350a5826b006a85797736bb1e54
 idna==3.6 ; python_version >= '3.12'
 Jinja2==3.1.2 ; python_version > '3.10'
 libsass==0.22.0 ; python_version >= '3.11'  # (Noble) Mostly to have a wheel package
@@ -25,7 +34,8 @@ ofxparse==0.21
 openpyxl==3.1.2 ; python_version >= '3.12'
 passlib==1.7.4 # min version = 1.7.2 (Focal with security backports)
 Pillow==10.2.0 ; python_version >= '3.12' and python_version < '3.13'  # (Noble) Mostly to have a wheel package
-Pillow==11.1.0 ; python_version >= '3.13'  # (Noble) Mostly to have a wheel package
+Pillow==11.1.0 ; python_version >= '3.13' and python_version < '3.14'  # (Trixie)
+Pillow==12.1.1 ; python_version >= '3.14'  # (Resolute)
 polib==1.1.1
 psutil==5.9.8 ; python_version >= '3.12' # (Noble) Mostly to have a wheel package
 psycopg2==2.9.9 ; python_version >= '3.12' and python_version < '3.13' # (Noble)
