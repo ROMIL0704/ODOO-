@@ -305,6 +305,10 @@ class ProductProduct(models.Model):
         # Extend the total routes in other modules
         return self.env['stock.route']
 
+    def get_routes_actions(self):
+        # Extend the routes actions in other modules
+        return []
+
     def _get_description(self, picking_type_id):
         """
             Return product description based on the picking type:
