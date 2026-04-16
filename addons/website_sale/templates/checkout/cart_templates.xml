@@ -7,7 +7,7 @@
         <div id="cart_products"/>
         <!-- dummy cart line to display in edit mode only -->
         <div class="css_non_editable_mode_hidden">
-            <div id="cart_products_edit_mode" class="placeholder-glow">
+            <div id="cart_products_edit_mode">
                 <div class="o_cart_product d-flex gap-3 pb4">
                     <div class="o_cart_product_image" style="width: 64px; height: 64px">
                         <div class="placeholder w-100 h-100 rounded ratio ratio-1x1"/>
@@ -313,7 +313,7 @@
     >
         <div id="cart_products_edit_mode" position="inside">
             <h5 class="mt-3 accessory_products_title">Suggested accessories</h5>
-            <div id="suggested_products_edit_mode" class="d-flex align-items-stretch placeholder-glow">
+            <div id="suggested_products_edit_mode" class="d-flex align-items-stretch">
                 <div class="o_cart_product_image" style="width: 64px; height: 64px">
                     <div class="placeholder rounded w-100 ratio ratio-1x1"/>
                 </div>
