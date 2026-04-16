@@ -53,6 +53,13 @@ import { _t } from "@web/core/l10n/translation";
  */
 
 export const COMMIT_DEBOUNCE_DELAY = 250;
+export const EDITOR_COMMIT_TYPES = /** @type {const} */ ({
+    STANDARD: "standard",
+    UNDO: "undo",
+    REDO: "redo",
+    RESTORE: "restore",
+    SAVEPOINT: "savePoint",
+});
 
 export class HistoryPlugin extends Plugin {
     static id = "history";
@@ -214,7 +221,7 @@ export class HistoryPlugin extends Plugin {
         this.discard();
         /** @type { EditorCommit<"standard" | "redo"> | undefined } */
         let revertedCommit;
-        for (revertedCommit of this.getNextRevisionCommits("undo")) {
+        for (revertedCommit of this.getNextRevisionCommits(EDITOR_COMMIT_TYPES.UNDO)) {
             this.revertCommit(revertedCommit, { ensureNewMutations: true });
             this.revertedCommits.add(revertedCommit.id);
             /** @type { EditorCommitData<"undo"> } */
@@ -225,7 +232,7 @@ export class HistoryPlugin extends Plugin {
             });
             this.writeCommit(
                 new EditorCommit({
-                    type: "undo",
+                    type: EDITOR_COMMIT_TYPES.UNDO,
                     data: commitData,
                 })
             );
@@ -240,7 +247,7 @@ export class HistoryPlugin extends Plugin {
         this.discard();
         /** @type { EditorCommit<"undo"> | undefined } */
         let revertedCommit;
-        for (revertedCommit of this.getNextRevisionCommits("redo")) {
+        for (revertedCommit of this.getNextRevisionCommits(EDITOR_COMMIT_TYPES.REDO)) {
             this.revertCommit(revertedCommit, { ensureNewMutations: true });
             this.revertedCommits.add(revertedCommit.id);
             /** @type { EditorCommitData<"redo"> } */
@@ -251,7 +258,7 @@ export class HistoryPlugin extends Plugin {
             });
             this.writeCommit(
                 new EditorCommit({
-                    type: "redo",
+                    type: EDITOR_COMMIT_TYPES.REDO,
                     data: commitData,
                 })
             );
@@ -266,7 +273,7 @@ export class HistoryPlugin extends Plugin {
      * @returns { boolean }
      */
     canUndo() {
-        return this.getNextRevisionIndex("undo") > 0;
+        return this.getNextRevisionIndex(EDITOR_COMMIT_TYPES.UNDO) > 0;
     }
 
     /**
@@ -276,7 +283,7 @@ export class HistoryPlugin extends Plugin {
      * @returns { boolean }
      */
     canRedo() {
-        return this.getNextRevisionIndex("redo") > 0;
+        return this.getNextRevisionIndex(EDITOR_COMMIT_TYPES.REDO) > 0;
     }
 
     /**
@@ -393,7 +400,7 @@ export class HistoryPlugin extends Plugin {
      * Return the index in the history of the next commit to undo or redo, or -1
      * if none could be found.
      *
-     * @param {"undo" | "redo"} type
+     * @param {Extract<EditorCommitType, "undo" | "redo">} type
      * @param { number } [fromIndex = this.commits.length] commit index from which to search
      * @returns { number }
      */
@@ -402,14 +409,21 @@ export class HistoryPlugin extends Plugin {
         for (let index = fromIndex - 1; index > 0; index--) {
             const commit = this.commits[index];
             if (this.isReversibleCommit(commit) && !this.discardedCommits.has(commit.id)) {
-                if (type === "redo" && commit.type === "standard") {
+                if (
+                    type === EDITOR_COMMIT_TYPES.REDO &&
+                    commit.type === EDITOR_COMMIT_TYPES.STANDARD
+                ) {
                     return -1;
                 } else if (
                     !this.revertedCommits.has(commit.id) &&
                     // Go back to first commit that can be undone.
-                    ((type === "undo" && ["standard", "redo"].includes(commit.type)) ||
+                    ((type === EDITOR_COMMIT_TYPES.UNDO &&
+                        [EDITOR_COMMIT_TYPES.STANDARD, EDITOR_COMMIT_TYPES.REDO].includes(
+                            commit.type
+                        )) ||
                         // Look for an "undo" commit that has not yet been redone.
-                        (type === "redo" && commit.type === "undo"))
+                        (type === EDITOR_COMMIT_TYPES.REDO &&
+                            commit.type === EDITOR_COMMIT_TYPES.UNDO))
                 ) {
                     return index;
                 }
@@ -423,7 +437,7 @@ export class HistoryPlugin extends Plugin {
     /**
      * Returns the commits to be reverted/redone by a single undo or redo.
      *
-     * @template { "undo" | "redo" } T
+     * @template { Extract<EditorCommitType, "undo" | "redo"> } T
      * @param { T } type
      * @returns { (T extends "undo" ? EditorCommit<"standard" | "redo"> : EditorCommit<"undo">)[] }
      */
@@ -545,7 +559,7 @@ export class HistoryPlugin extends Plugin {
     makeSavePoint() {
         /** @type { EditorCommit<"savePoint"> } */
         const savePoint = new EditorCommit({
-            type: "savePoint",
+            type: EDITOR_COMMIT_TYPES.SAVEPOINT,
             data: this.processThrough("save_point_data_processors", {
                 origin: this.commits.at(-1),
                 hasBeenRestored: false,
@@ -593,7 +607,7 @@ export class HistoryPlugin extends Plugin {
                 // undo).
                 /** @type { EditorCommit<"restore"> } */
                 const restoreCommit = new EditorCommit({
-                    type: "restore",
+                    type: EDITOR_COMMIT_TYPES.RESTORE,
                     data: this.processCommitData({ origin }),
                 });
                 this.writeCommit(restoreCommit);
@@ -758,7 +772,7 @@ export class HistoryPlugin extends Plugin {
 
 /**
  * @typedef { string } EditorCommitId
- * @typedef { "standard" | "undo" | "redo" | "restore" | "savePoint" } EditorCommitType
+ * @typedef { typeof EDITOR_COMMIT_TYPES[keyof typeof EDITOR_COMMIT_TYPES] } EditorCommitType
  * @typedef { Exclude<EditorCommitType, "savePoint"> } WritableEditorCommitType
  */
 /**
@@ -798,10 +812,10 @@ export class EditorCommit {
     /**
      * @param { Object } [param0 = {}]
      * @param { EditorCommitId } [param0.id = this.generateId()]
-     * @param { T } [param0.type = "standard"]
+     * @param { T } [param0.type = EDITOR_COMMIT_TYPES.STANDARD]
      * @param { EditorCommitData<T> } [param0.data = {}]
      */
-    constructor({ id = this.generateId(), type = "standard", data = {} } = {}) {
+    constructor({ id = this.generateId(), type = EDITOR_COMMIT_TYPES.STANDARD, data = {} } = {}) {
         /** @type { EditorCommitId } */
         this.id = id;
         /** @type { T } */

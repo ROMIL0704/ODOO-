@@ -14,6 +14,7 @@ import { ShadowOption } from "@html_builder/plugins/shadow_option";
 import { registry } from "@web/core/registry";
 import { renderToElement } from "@web/core/utils/render";
 import { omit } from "@web/core/utils/objects";
+import { EDITOR_COMMIT_TYPES } from "@html_editor/core/history_plugin";
 
 /** @typedef {import("@html_builder/core/base_option_component").BaseOptionComponent} BaseOptionComponent */
 /** @typedef {import("@odoo/owl").Component} Component */
@@ -152,8 +153,10 @@ export class BuilderOptionsPlugin extends Plugin {
             this.targetState = {};
         },
         on_history_committed_handlers: this.onHistoryCommitted.bind(this),
-        on_undone_handlers: (revertedCommit) => this.restoreContainers(revertedCommit, "undo"),
-        on_redone_handlers: (revertedCommit) => this.restoreContainers(revertedCommit, "redo"),
+        on_undone_handlers: (revertedCommit) =>
+            this.restoreContainers(revertedCommit, EDITOR_COMMIT_TYPES.UNDO),
+        on_redone_handlers: (revertedCommit) =>
+            this.restoreContainers(revertedCommit, EDITOR_COMMIT_TYPES.REDO),
         clean_for_save_processors: this.cleanForSave.bind(this),
         reload_context_processors: (context, el) => {
             if (el) {
@@ -554,7 +557,7 @@ export class BuilderOptionsPlugin extends Plugin {
     }
 
     onHistoryCommitted(commit) {
-        if (commit.type === "undo") {
+        if (commit.type === EDITOR_COMMIT_TYPES.UNDO) {
             if ("currentTarget" in commit.data) {
                 this.targetState.current = commit.data.currentTarget;
             }
@@ -578,7 +581,7 @@ export class BuilderOptionsPlugin extends Plugin {
      * Restores the containers of the target stored in the reverted commit.
      *
      * @param {Object} revertedCommit the commit
-     * @param {String} mode "undo" or "redo"
+     * @param { Extract<import("@html_editor/core/history_plugin").EditorCommitType, "undo" | "redo"> } mode
      */
     restoreContainers(revertedCommit, mode) {
         if (revertedCommit && revertedCommit.data.currentTarget) {
@@ -586,7 +589,7 @@ export class BuilderOptionsPlugin extends Plugin {
             // If the commit was supposed to activate another target, activate
             // this one instead.
             const nextTarget = revertedCommit.data.nextTarget;
-            if (mode === "redo" && (nextTarget || nextTarget === false)) {
+            if (mode === EDITOR_COMMIT_TYPES.REDO && (nextTarget || nextTarget === false)) {
                 targetEl = nextTarget;
             }
             if (targetEl) {

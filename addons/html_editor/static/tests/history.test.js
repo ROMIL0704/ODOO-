@@ -18,6 +18,7 @@ import {
 } from "./_helpers/user_actions";
 import { execCommand } from "./_helpers/userCommands";
 import { nodeToTree } from "@html_editor/utils/dom_info";
+import { EDITOR_COMMIT_TYPES } from "@html_editor/core/history_plugin";
 
 describe("reset", () => {
     test("should not add mutations in the current commit from the normalization when calling reset", async () => {
@@ -462,7 +463,7 @@ describe("makeSavePoint", () => {
         expect(commits.length).toBe(3);
         expect(commits.at(-2)).toBe(zCommit);
         expect(historyPlugin.discardedCommits.has(zCommit.id)).toBe(true);
-        expect(commits.at(-1).type).toBe("restore");
+        expect(commits.at(-1).type).toBe(EDITOR_COMMIT_TYPES.RESTORE);
         undo(editor);
         expect(getContent(el)).toBe(`<p>[]c</p>`);
         redo(editor);

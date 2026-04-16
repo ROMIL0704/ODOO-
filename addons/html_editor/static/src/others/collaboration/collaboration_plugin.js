@@ -10,7 +10,6 @@ const HISTORY_SNAPSHOT_BUFFER_TIME = 1000 * 10;
  * @property { string } peerId
  *
  * @typedef { import("@html_editor/core/history_plugin").EditorCommit } EditorCommit
- * @typedef { import("@html_editor/core/history_plugin").EditorCommitType } EditorCommitType
  */
 
 /**
