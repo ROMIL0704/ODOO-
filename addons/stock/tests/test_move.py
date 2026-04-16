@@ -6580,8 +6580,15 @@ class TestStockMove(TestStockCommon):
                 'location_dest_id': self.supplier_location.id,
             })]
         })
+<<<<<<< da5f5bc6faaf3aac78941fef9b8a7a2f81ec6211
         self.product.is_storable = True
+||||||| 0ba457a7d5ce8db4acdfaf5518d22b5ea8ec3573
+=======
+        self.assertEqual(picking.move_ids.forecast_availability, -10)
+>>>>>>> 8358cb2b858772274d3b7187277cdd1dac9d743d
         self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 10)
+        self.env.invalidate_all()
+        self.assertEqual(picking.move_ids.forecast_availability, 10)
         picking.action_confirm()
         self.assertEqual(picking.move_ids.state, 'assigned')
         picking.move_ids.quantity = 4
