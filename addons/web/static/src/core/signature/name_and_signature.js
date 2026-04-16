@@ -336,7 +336,32 @@ export class NameAndSignature extends Component {
      * @returns {boolean} Whether the drawing area is currently empty.
      */
     get isSignatureEmpty() {
-        return this.signaturePad.isEmpty();
+        const isPadEmpty = this.signaturePad ? this.signaturePad.isEmpty() : true;
+        if (isPadEmpty || !this.signatureRef?.el) {
+            return true;
+        }
+
+        // SignaturePad's isEmpty() can sometimes falsely report false.
+        // Specifically in Firefox, clicking on the edges/padding of the canvas registers
+        // an internal stroke event even though no visible pixels are drawn.
+        // We manually verify the canvas pixels to ensure a visible stroke actually exists.
+        const canvas = this.signatureRef.el;
+        if (canvas.width === 0 || canvas.height === 0) {
+            return true;
+        }
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+        // The imageData array is a list of pixels in RGBA format: [ R, G, B, A,  R, G, B, A,  ... ]
+        // We start at index 3 (the first Alpha/opacity value) and jump by 4,
+        // this skips the color data and only check the opacity of each pixel.
+        // If any pixel's Alpha is not 0 (fully transparent), ink is on the canvas.
+        for (let i = 3; i < imageData.length; i += 4) {
+            if (imageData[i] !== 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     get loadIsInvalid() {
