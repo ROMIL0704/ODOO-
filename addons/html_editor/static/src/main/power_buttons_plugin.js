@@ -40,6 +40,10 @@ import { omit, pick } from "@web/core/utils/objects";
  * };
  */
 
+// this seems to be large enough to properly show powerbox
+// buttons without overlapping other menus.
+const POWER_BUTTONS_OVERLAP_BREAKPOINT = 600;
+
 export class PowerButtonsPlugin extends Plugin {
     static id = "powerButtons";
     static dependencies = [
@@ -106,13 +110,14 @@ export class PowerButtonsPlugin extends Plugin {
         const element = closestElement(editableSelection.anchorNode);
         const blockRect = block.getBoundingClientRect();
         const editableRect = this.editable.getBoundingClientRect();
+        const isSmall = this.editable.offsetWidth <= POWER_BUTTONS_OVERLAP_BREAKPOINT;
         if (
             editableSelection.isCollapsed &&
             block?.matches(baseContainerGlobalSelector) &&
             editableRect.bottom > blockRect.top &&
             isEmptyBlock(block) &&
             !descendants(block).some(isEditorTab) &&
-            !this.services.ui.isSmall &&
+            !isSmall &&
             !closestElement(editableSelection.anchorNode, "td") &&
             !block.style.textAlign &&
             this.getResource("power_buttons_visibility_predicates").every((predicate) =>
