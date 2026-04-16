@@ -99,7 +99,7 @@ export class Overlay {
                     close: this.close.bind(this),
                     isOverlayOpen: this.isOverlayOpen.bind(this),
                     shared: {
-                        ignore: this.plugin.dependencies.domMutation.ignore,
+                        ignoreDomMutations: this.plugin.dependencies.domMutation.ignore,
                         getSelectionData: this.plugin.dependencies.selection.getSelectionData,
                         editableDocumentHasFocus:
                             this.plugin.dependencies.selection.editableDocumentHasFocus,
