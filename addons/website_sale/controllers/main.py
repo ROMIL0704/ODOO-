@@ -432,12 +432,23 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         ProductTag = request.env["product.tag"]
         if filter_by_tags_enabled and search_product:
+            search_term = fuzzy_search_term if fuzzy_search_term else search
+            tag_domain = self._get_shop_domain(search_term, category, attribute_value_dict)
+            if tags:
+                tag_domain = Domain.AND([
+                    tag_domain,
+                    Domain.OR([
+                        Domain("product_tag_ids", "in", list(tags)),
+                        Domain("product_variant_ids.additional_product_tag_ids", "in", list(tags)),
+                    ]),
+                ])
+            product_query = request.env["product.template"]._search(tag_domain)
             all_tags = ProductTag.search_fetch(
                 Domain.AND([
                     Domain("visible_to_customers", "=", True),
                     Domain.OR([
-                        Domain("product_template_ids.is_published", "=", True),
-                        Domain("product_ids.is_published", "=", True),
+                        Domain("product_template_ids", "in", product_query),
+                        Domain("product_product_ids.product_tmpl_id", "in", product_query),
                     ]),
                     website_domain,
                 ])
@@ -502,9 +513,16 @@ class WebsiteSale(payment_portal.PaymentPortal):
         pavs_per_attribute = defaultdict(lambda: ProductAttributeValue)
         if products:
             search_term = fuzzy_search_term if fuzzy_search_term else search
-            product_query = request.env["product.template"]._search(
-                self._get_shop_domain(search_term, category, attribute_value_dict)
-            )
+            attrib_domain = self._get_shop_domain(search_term, category, attribute_value_dict)
+            if filter_by_tags_enabled and tags:
+                attrib_domain = Domain.AND([
+                    attrib_domain,
+                    Domain.OR([
+                        Domain("product_tag_ids", "in", list(tags)),
+                        Domain("product_variant_ids.additional_product_tag_ids", "in", list(tags)),
+                    ]),
+                ])
+            product_query = request.env["product.template"]._search(attrib_domain)
             grouped_pavs = ProductAttributeValue._read_group(
                 domain=[
                     ("pav_attribute_line_ids.product_tmpl_id", "in", product_query),
