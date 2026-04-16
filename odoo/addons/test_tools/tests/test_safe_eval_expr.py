@@ -1,8 +1,7 @@
-from odoo.tests.common import BaseCase, tagged
+from odoo.tests.common import BaseCase, TransactionCase
 from odoo.tools.safe_eval import expr_eval
 
 
-@tagged('at_install', '-post_install')
 class TestExprEval(BaseCase):
     def test_basic_arithmetic(self):
         cases = {
@@ -187,10 +186,10 @@ class TestExprEval(BaseCase):
             expr_eval('{}["x"]')
 
     def test_invalid_syntax(self):
-        for expr in ('2 +', '* 3', 'import os', 'a.b'):
+        for expr in ('2 +', '* 3', 'import os', 'a := 5'):
             with self.subTest(expr=expr):
                 with self.assertRaises((SyntaxError, TypeError)):
-                    expr_eval(expr)
+                    expr_eval(expr, {'a': 1})
         with self.assertRaises(NameError):
             expr_eval('unknown_func()')
 
@@ -212,3 +211,29 @@ class TestExprEval(BaseCase):
         mutable_ctx['a'][0] = 2
         res2 = expr_eval('a[0] + a[1]', mutable_ctx)
         self.assertEqual(res2, 4)
+
+
+class TestExprEvalAttribute(TransactionCase):
+    def test_attribute(self):
+        user = self.env.user
+        context = {
+            'user': user,
+            's': "hello",
+        }
+        cases = {
+            'user.id': user.id,
+            'user._name + "ok"': user._name + "ok",
+            'user.login': user.login,
+            'user.ids': user.ids,
+            'user.partner_id.id': user.partner_id.id,
+        }
+        for expr, expected in cases.items():
+            with self.subTest(expr=expr):
+                self.assertEqual(expr_eval(expr, context=context), expected)
+        for expr in (
+            'user.login.islower',
+            'user.env',
+            'user.new()',
+        ):
+            with self.subTest(expr=expr), self.assertRaises(Exception):
+                expr_eval(expr, context=context)
