@@ -397,6 +397,7 @@ export class DomMutationPlugin extends Plugin {
                 this.trigger("on_attribute_changed_handlers", mutation);
             }
         }
+        // TODO modify `handleMutations` of web_studio to handle `undoOperation`.
         if (!silent) {
             this.trigger("on_new_records_handled_handlers", serializedMutations, isRevision);
             // Process potential new mutations caused by the handlers.
