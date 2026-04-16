@@ -18,7 +18,7 @@ export class SpacingOptionPlugin extends Plugin {
 
     /**
      * @param {import("@html_editor/core/dom_mutation_plugin").NativeMutation} record
-     * @returns {boolean | undefind}
+     * @returns {boolean | undefined}
      */
     isMutationRecordSavable(record) {
         // Do not consider the grid preview in the history.
