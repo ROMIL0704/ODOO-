@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates>
+    <t t-name="sale.SaleTemplateDropdown">
+        <button t-if="!this.state.hasQuotationTemplateFeature || !this.state.saleTemplates.length" type="button" t-att-class="this.props.newButtonClasses" t-att-disabled="this.props.isDisabled" t-att-data-hotkey="this.props.hotkey" t-on-click.stop="() => this.createNewQuotation()" data-bounce-button="">New</button>
+        <Dropdown t-else="">
+            <button t-attf-class="{{ this.props.newButtonClasses }} o-dropdown-caret" t-att-disabled="this.props.isDisabled" t-att-data-hotkey="this.props.hotkey" data-bounce-button="">
+                New
+            </button>
+            <t t-set-slot="content">
+                <DropdownItem tag="'button'" class="'btn btn-link'" onSelected="() => this.createNewQuotation()">
+                    New Quotation
+                </DropdownItem>
+                <div role="separator" class="dropdown-divider"/>
+                <t t-foreach="this.state.saleTemplates" t-as="template" t-key="template.id">
+                    <DropdownItem tag="'button'" class="'btn btn-link o-dropdown-item-indent o-sale-template d-flex align-items-center pe-0'"
+                        onSelected="() => this.createQuotationFromTemplate(template)">
+                        <span class="text-truncate" t-out="template.name"/>
+                        <SaleTemplateButtons resModel="'sale.order.template'" resId="template.id"/>
+                    </DropdownItem>
+                </t>
+            </t>
+        </Dropdown>
+    </t>
+</templates>

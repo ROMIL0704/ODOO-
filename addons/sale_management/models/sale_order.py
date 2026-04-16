@@ -12,7 +12,7 @@ class SaleOrder(models.Model):
 
     sale_order_template_id = fields.Many2one(
         comodel_name="sale.order.template",
-        string="Quotation Template",
+        string="Template",
         compute="_compute_sale_order_template_id",
         store=True,
         readonly=False,
