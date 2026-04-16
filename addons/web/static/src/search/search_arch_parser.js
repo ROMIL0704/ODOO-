@@ -253,6 +253,18 @@ export class SearchArchParser {
                 this.optionsParams = { customOptions: [] };
                 visitChildren();
                 preSearchItem.optionsParams = this.optionsParams;
+                const customOptions = this.optionsParams.customOptions || [];
+                const defaultGeneratorIds = customOptions
+                    .filter((option) => {
+                        const name = option.id.replace("custom_", "");
+                        return name in this.searchDefaults;
+                    })
+                    .map((option) => option.id);
+                if (defaultGeneratorIds.length) {
+                    preSearchItem.isDefault = true;
+                    preSearchItem.defaultGeneratorIds = defaultGeneratorIds;
+                }
+                preSearchItem.optionsParams = this.optionsParams;
                 this.optionsParams = null;
             }
 
