@@ -34,7 +34,7 @@ export class EmptyMailingPlugin extends Plugin {
                 anchorNode: baseContainer,
                 anchorOffset: 0,
             });
-            this.dependencies.history.addStep();
+            this.dependencies.history.commit();
             this.dependencies.builderOptions.updateContainers(textSnippet);
             this.dependencies.disableSnippets.disableUndroppableSnippets();
         }

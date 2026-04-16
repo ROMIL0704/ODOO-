@@ -7,9 +7,9 @@
 
 const BREAKPOINT_SIZES = { sm: "575", md: "767", lg: "991", xl: "1199", xxl: "1399" };
 
-let ignoreDOMMutations;
-export function setupIgnoreDOMMutations(fn) {
-    ignoreDOMMutations = fn;
+let ignore;
+export function setupWithIgnore(fn) {
+    ignore = fn;
 }
 
 /**
@@ -135,8 +135,8 @@ async function autoHideMenu(el, options) {
     }
 
     function _adapt() {
-        if (ignoreDOMMutations) {
-            ignoreDOMMutations(__adapt);
+        if (ignore) {
+            ignore(__adapt);
             return;
         }
         __adapt();
