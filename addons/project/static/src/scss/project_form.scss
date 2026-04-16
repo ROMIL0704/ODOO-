@@ -47,3 +47,8 @@
         margin-top: 10px;
     }
 }
+
+.o_form_view .o_notebook > .tab-content > .tab-pane:has(.o_project_map_iframe) {
+  padding: 0;
+  margin: 0 -16px -20px;
+}
