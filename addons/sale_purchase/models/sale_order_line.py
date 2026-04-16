@@ -108,8 +108,16 @@ class SaleOrderLine(models.Model):
             if last_purchase_line.state in ['draft', 'sent', 'to approve']:  # update qty for draft PO lines
                 quantity = line.product_uom_id._compute_quantity(new_qty, last_purchase_line.product_uom_id)
                 last_purchase_line.write({'product_qty': quantity})
+<<<<<<< 3e069bdb2e626df22de56b769328b3d5470cbc75
             elif last_purchase_line.state in ['purchase', 'cancel']:  # create new PO, by forcing the quantity as the difference from SO line
                 quantity = line.product_uom_id._compute_quantity(new_qty - origin_values.get(line.id, 0.0), last_purchase_line.product_uom_id)
+||||||| 8119107660d06cfcb92287fc1e56bd18069a293a
+            elif last_purchase_line.state in ['purchase', 'done', 'cancel']:  # create new PO, by forcing the quantity as the difference from SO line
+                quantity = line.product_uom_id._compute_quantity(new_qty - origin_values.get(line.id, 0.0), last_purchase_line.product_uom_id)
+=======
+            elif last_purchase_line.state in ['purchase', 'done', 'cancel']:  # create new PO, by forcing the quantity as the difference from SO line
+                quantity = new_qty - origin_values.get(line.id, 0.0)
+>>>>>>> ee4dde396c3fcdc795f82f77dd75ff0c5b77751e
                 line._purchase_service_create(quantity=quantity)
 
     def _purchase_get_date_order(self, supplierinfo):
