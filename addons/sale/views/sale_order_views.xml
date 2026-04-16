@@ -706,6 +706,12 @@
                                 <!-- Standard fields -->
                                 <field name="sequence" invisible="combo_item_id" widget="handle"/>
                                 <field
+                                    name="visual_line_no"
+                                    class="css_line_number"
+                                    readonly="1"
+                                    optional="hide"
+                                    width="40px"/>
+                                <field
                                     name="product_id"
                                     string="Product Variant"
                                     readonly="not product_updatable"
