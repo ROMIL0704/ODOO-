@@ -77,8 +77,16 @@ class PosConfig(models.Model):
 
     def _employee_domain(self, user_id):
         domain = self._check_company_domain(self.company_id)
+<<<<<<< 37159ec1cb1f9833ec2931046fdb829bd375edde
         if len(self.basic_employee_ids) > 0:
             domain = Domain.AND([
+||||||| 65f7e97617890baa97f351b920af5b9eea3b2254
+        if len(self.basic_employee_ids) > 0:
+            domain = AND([
+=======
+        if len(self.basic_employee_ids + self.advanced_employee_ids + self.minimal_employee_ids) > 0:
+            domain = AND([
+>>>>>>> d8e461606fba58f575bbed17af82e1cc42f89cd3
                 domain,
                 ['|', ('user_id', '=', user_id), ('id', 'in', self.basic_employee_ids.ids + self.advanced_employee_ids.ids + self.minimal_employee_ids.ids)]
             ])
