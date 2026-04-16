@@ -181,7 +181,7 @@ export function getPropertyFieldInfo(propertyField) {
         column_invisible: "False",
         invisible: "False",
         readonly: "False",
-        required: "False",
+        required: null,
         attrs: {},
         relatedPropertyField,
 

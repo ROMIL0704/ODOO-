@@ -335,6 +335,9 @@ export class ListRenderer extends Component {
 
     getActiveColumns() {
         return this.allColumns.filter((col) => {
+            if (col.required) {
+                return true;
+            }
             if (col.optional && !this.optionalActiveFields[col.name]) {
                 return false;
             }
@@ -628,7 +631,7 @@ export class ListRenderer extends Component {
         const propertyGroups = {};
         const optionalFields = [];
         const optionalColumns = this.allColumns.filter(
-            (col) => col.optional && !this.evalColumnInvisible(col.column_invisible)
+            (col) => !col.required && col.optional && !this.evalColumnInvisible(col.column_invisible)
         );
         for (const col of optionalColumns) {
             const optionalField = {
@@ -655,7 +658,7 @@ export class ListRenderer extends Component {
 
     get hasOptionalFields() {
         return this.allColumns.some(
-            (col) => col.optional && !this.evalColumnInvisible(col.column_invisible)
+            (col) => !col.required && col.optional && !this.evalColumnInvisible(col.column_invisible)
         );
     }
 
