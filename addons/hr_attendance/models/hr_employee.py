@@ -326,6 +326,7 @@ class HrEmployee(models.Model):
             cal_lunch_intervals = cal._attendance_intervals_batch(
                 start,
                 stop,
+                tz=pytz.timezone(cal.tz) if cal.tz else None,
                 lunch=True
             )[False]
             lunch_intervals_by_cal[cal] = Intervals([(
