@@ -1,10 +1,5 @@
 import { useComponent, useExternalListener, useLayoutEffect, useRef } from "@web/owl2/utils";
-import {
-    Component,
-    onMounted,
-    onWillUpdateProps,
-    onWillUnmount,
-} from "@odoo/owl";
+import { Component, onMounted, onWillUpdateProps, onWillUnmount } from "@odoo/owl";
 
 function useResizable({
     containerRef,
@@ -125,6 +120,7 @@ export class ResizablePanel extends Component {
         onResize: { type: Function, optional: true },
         initialWidth: { type: Number, optional: true },
         minWidth: { type: Number, optional: true },
+        pwidth: { type: Number, optional: true },
         class: { type: String, optional: true },
         slots: { type: Object },
         handleSide: {
