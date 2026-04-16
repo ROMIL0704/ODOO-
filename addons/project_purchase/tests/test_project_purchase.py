@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import Command
+from odoo.tests import Form
 
 from odoo.addons.project_purchase.tests.test_project_profitability import TestProjectPurchaseProfitability
 
@@ -97,6 +98,12 @@ class TestProjectPurchase(TestProjectPurchaseProfitability):
             f"{self.analytic_account.id},{self.project1.account_id.id}": 100,
         }
         self.assertEqual(purchase_order.order_line.analytic_distribution, expected_distribution_project)
+
+        # the analytic distribution shouldn't change on items added after setting a project on the PO
+        with Form(purchase_order) as po:
+            with po.order_line.new() as line:
+                line.product_id = self.product_order
+            self.assertEqual(purchase_order.order_line[-1].analytic_distribution, expected_distribution_project)
 
     def test_compute_purchase_orders_count(self):
         self.project1.account_id = self.analytic_account  # Project with analytics
