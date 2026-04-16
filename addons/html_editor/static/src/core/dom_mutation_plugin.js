@@ -442,8 +442,9 @@ export class DomMutationPlugin extends Plugin {
     stageCustomMutation({ apply, revert }) {
         const customMutation = {
             type: "custom",
-            // Note AGE: this definitely fails in collaborative since it's not
-            // serializable. Do we need it in collaborative?
+            // TODO: this definitely fails in collaborative since it's not
+            // serializable. If we ever use it in a context that uses
+            // collaboration, we'll need to adapt it.
             apply: () => {
                 apply();
                 this.stageCustomMutation({ apply, revert });

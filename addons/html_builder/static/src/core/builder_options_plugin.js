@@ -188,7 +188,6 @@ export class BuilderOptionsPlugin extends Plugin {
             targetState: { ...this.targetState },
         }),
         on_savepoint_restored_handlers: (savePoint) => {
-            // Note AGE: this is the `extraStepInfos` stuff.
             if ("targetState" in savePoint.data) {
                 this.targetState = { ...savePoint.data.targetState };
             }
