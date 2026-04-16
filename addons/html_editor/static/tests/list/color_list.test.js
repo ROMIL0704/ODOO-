@@ -148,10 +148,10 @@ test("should carry color of list item to paragraph (3)", async () => {
 test("should carry color of list item to paragraph (4)", async () => {
     await testEditor({
         contentBefore:
-            '<ol><li style="color: rgb(255, 0, 0);">abc<font style="color: rgb(0, 255, 0)">def</font>ghi[]</li></ol>',
+            '<ol><li style="color: rgb(255, 0, 0);">abc<font style="color: rgb(0, 0, 255)">def</font>ghi[]</li></ol>',
         stepFunction: toggleOrderedList,
         contentAfter:
-            '<p><font style="color: rgb(255, 0, 0);">abc<font style="color: rgb(0, 255, 0)">def</font>ghi[]</font></p>',
+            '<p><font style="color: rgb(255, 0, 0);">abc<font style="color: rgb(0, 0, 255)">def</font>ghi[]</font></p>',
     });
 });
 

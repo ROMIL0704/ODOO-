@@ -650,27 +650,27 @@ test("should remove multiple color (4)", async () => {
 test("should remove multiple color (5)", async () => {
     await testEditor({
         contentBefore:
-            '<div>ab<font style="background: blue">c[d<font class="bg-o-color-1">ef]</font></font>gh</div>',
+            '<div>ab<font style="background: red">c[d<font class="bg-o-color-1">ef]</font></font>gh</div>',
         stepFunction: (editor) => execCommand(editor, "removeFormat"),
-        contentAfter: '<div>ab<font style="background: blue">c</font>[def]gh</div>',
+        contentAfter: '<div>ab<font style="background: red">c</font>[def]gh</div>',
     });
 });
 // TODO: we should avoid <font> element into <font> element when possible
 test.todo("should remove multiple color (6)", async () => {
     await testEditor({
         contentBefore:
-            '<div>ab<font style="background: blue">c[d<font class="bg-o-color-1">e]f</font></font>gh</div>',
+            '<div>ab<font style="background: red">c[d<font class="bg-o-color-1">e]f</font></font>gh</div>',
         stepFunction: (editor) => execCommand(editor, "removeFormat"),
         contentAfter:
-            '<div>ab<font style="background: blue">c</font>[de]<font class="bg-o-color-1">f</font>gh</div>',
+            '<div>ab<font style="background: red">c</font>[de]<font class="bg-o-color-1">f</font>gh</div>',
     });
 });
 test("should remove multiple color with shortcut", async () => {
     await testEditor({
         contentBefore:
-            '<div>ab<font style="background: blue">c[d<font class="bg-o-color-1">ef]</font></font>gh</div>',
+            '<div>ab<font style="background: red">c[d<font class="bg-o-color-1">ef]</font></font>gh</div>',
         stepFunction: () => press(["control", "Space"]),
-        contentAfter: '<div>ab<font style="background: blue">c</font>[def]gh</div>',
+        contentAfter: '<div>ab<font style="background: red">c</font>[def]gh</div>',
     });
 });
 test("undo remove format should return the element to it's original state", async () => {
