@@ -188,6 +188,12 @@ class PosOrder(models.Model):
         """
         prec_acc = order.currency_id.decimal_places
 
+        # Ensure that product lines have the correct discounted prices
+        if order.pricelist_id != order.config_id.pricelist_id:
+            for line in order.lines:
+                if float_compare(line.price_unit, line.product_id.lst_price, precision_rounding=order.currency_id.rounding) == 0:
+                    line._onchange_product_id()
+
         # Recompute amount paid because we don't trust the client
         order.write({'amount_paid': order._compute_amount_paid()})
 
