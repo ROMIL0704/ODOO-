@@ -2472,6 +2472,7 @@ test("selection: placeholders for in operator", async () => {
     });
     expect(`${SELECTORS.valueEditor} select`).toHaveValue(`Select one or several criteria`);
 });
+<<<<<<< 37159ec1cb1f9833ec2931046fdb829bd375edde
 
 test(`datetime: "in range" operator`, async () => {
     mockDate("2023-04-20 17:00:00", 0);
@@ -2803,3 +2804,32 @@ test("properties field: date & datetime", async () => {
         await checkEditor(value);
     }
 });
+||||||| 7324a1403fb427143ebc6b4d8d428b7c8fed9c2f
+=======
+
+test("number formatting", async () => {
+    defineParams({
+        lang_parameters: {
+            decimal_point: "$",
+            thousands_sep: "~",
+        },
+    });
+
+    Partner._fields.number = fields.Float();
+    let expr;
+    await makeDomainSelector({
+        update: (e) => {
+            expr = e;
+        },
+        domain: `[("number", "=", 1989.45)]`,
+    });
+    expect(".o_tree_editor_editor input").toHaveValue("1~989$45");
+    await contains(".o_tree_editor_editor input").edit("1~989$46");
+    expect(".o_tree_editor_editor input").toHaveValue("1~989$46");
+    expect(expr).toEqual('[("number", "=", 1989.46)]');
+
+    await contains(".o_tree_editor_editor input").edit("1989.47");
+    expect(".o_tree_editor_editor input").toHaveValue("1~989$47");
+    expect(expr).toEqual('[("number", "=", 1989.47)]');
+});
+>>>>>>> 892515a8e93888bfd6ebe9fff0ea54ad57b664d7
