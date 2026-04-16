@@ -1191,6 +1191,107 @@ foo3,Invalid Country\n"""),
             ],
         )
 
+    def test_extract_translation(self):
+        content = (
+            b'.id,name,name@fr_FR,osef,"normal",name@it_IT,description,description@fr_FR,name@fr_FR\n'
+            b'1,Test,Test,osef,"normal",Prova,Desc 1,Desc 1 Fr,Concat\n'
+            b'2,Yes,Oui,osef,"normal",Si,Desc 2,Desc 2 Fr,Concat\n'
+            b'3,No,Non,osef,"normal",No,Desc 3,Desc 3 Fr,Concat\n'
+        )
+        import_wizard = self.env['base_import.import'].create({
+            'res_model': 'import.base.translation',
+            'file': BinaryBytes(content),
+            'file_type': 'text/csv',
+        })
+        data, fields = import_wizard._convert_import_data(
+            ['.id', 'name', 'name@fr_FR', False, 'normal', 'name@it_IT', 'description', 'description@fr_FR', 'name@fr_FR'],
+            {'quoting': '"', 'separator': ',', 'has_headers': True},
+        )
+
+        self.assertEqual(fields, ['.id', 'name', 'normal', 'description'])
+        self.assertEqual(data, [
+            [
+                '1',
+                {
+                    'en_US': ['Test'],
+                    'fr_FR': ['Test', 'Concat'],
+                    'it_IT': ['Prova'],
+                },
+                "normal",
+                {
+                    'en_US': ['Desc 1'],
+                    'fr_FR': ['Desc 1 Fr'],
+                },
+            ],
+            [
+                '2',
+                {
+                    'en_US': ['Yes'],
+                    'fr_FR': ['Oui', 'Concat'],
+                    'it_IT': ['Si'],
+                },
+                "normal",
+                {
+                    'en_US': ['Desc 2'],
+                    'fr_FR': ['Desc 2 Fr'],
+                },
+            ],
+            [
+                '3',
+                {
+                    'en_US': ['No'],
+                    'fr_FR': ['Non', 'Concat'],
+                    'it_IT': ['No'],
+                },
+                "normal",
+                {
+                    'en_US': ['Desc 3'],
+                    'fr_FR': ['Desc 3 Fr'],
+                },
+            ],
+        ])
+
+    def test_import_translation(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        import_wizard = self.env['base_import.import'].create({
+            'res_model': 'import.base.translation',
+            'file': BinaryBytes(b"""Product 1,Produit 1,concat 1,concat_fr_1,<p>My product 1</p><p>Product 1-1</p>,<p>Mon produit 1</p><p>Produit 1-1</p>,My product 1,Mon produit 1
+Product 2,Produit 2,concat 2,concat_fr_2,<p>My product 2</p><p>Product 2-2</p>,<p>Mon produit 2</p><p>Produit 2-2</p>,My product 2,Mon produit 2"""),
+            'file_type': 'text/csv'
+        })
+
+        results = import_wizard.execute_import(
+            ['name', 'name@fr_FR', 'name@en_US', 'name@fr_FR', 'html', 'html@fr_FR', 'description', 'description@fr_FR'],
+            [],
+            {
+                'quoting': '"',
+                'separator': ',',
+            }
+        )
+        self.assertEqual(len(results['ids']), 2, "should have imported 2 records")
+
+        product = self.env['import.base.translation'].browse(results['ids'])
+        product_fr = self.env['import.base.translation'].with_context(lang="fr_FR").browse(results['ids'])
+
+        self.assertEqual(product[0].name, 'Product 1 concat 1')
+        self.assertEqual(product[0].html, '<p>My product 1</p><p>Product 1-1</p>')
+        self.assertEqual(product[0].description, 'My product 1')
+
+        self.assertEqual(product_fr[0].name, 'Produit 1 concat_fr_1')
+        self.assertEqual(product_fr[0].html, '<p>Mon produit 1</p><p>Produit 1-1</p>')
+        self.assertEqual(product_fr[0].description, 'Mon produit 1')
+
+        self.assertEqual(product[1].name, 'Product 2 concat 2')
+        self.assertEqual(product[1].html, '<p>My product 2</p><p>Product 2-2</p>')
+        self.assertEqual(product[1].description, 'My product 2')
+
+        self.assertEqual(product_fr[1].name, 'Produit 2 concat_fr_2')
+        self.assertEqual(product_fr[1].html, '<p>Mon produit 2</p><p>Produit 2-2</p>')
+        self.assertEqual(product_fr[1].description, 'Mon produit 2')
+
+        # if results empty, no errors
+        self.assertItemsEqual(results['messages'], [])
+
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
 class TestBatching(TransactionCase):
