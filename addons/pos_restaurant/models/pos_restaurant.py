@@ -26,8 +26,16 @@ class RestaurantFloor(models.Model):
         return [('pos_config_ids', '=', config.id)]
 
     @api.model
+<<<<<<< 443e6e9ac078378fe1f58da8c266c1e6d5cb6b45
     def _load_pos_data_fields(self, config):
         return ['name', 'background_color', 'table_ids', 'sequence', 'pos_config_ids', 'floor_background_image', 'active']
+||||||| ab4ccaf005237ba38f9629197e85f955bf17067d
+    def _load_pos_data_fields(self, config_id):
+        return ['name', 'background_color', 'table_ids', 'sequence', 'pos_config_ids', 'floor_background_image']
+=======
+    def _load_pos_data_fields(self, config_id):
+        return ['name', 'background_color', 'table_ids', 'sequence', 'pos_config_ids', 'floor_background_image', 'active']
+>>>>>>> 6468d6c767440044637cc3cc19086e3ae6e2e51a
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_active_pos_session(self):

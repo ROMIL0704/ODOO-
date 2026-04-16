@@ -19,7 +19,13 @@
                 </button>
                 <!-- Center Side Div -->
                 <div class="floor-selector d-flex gap-1 py-2 overflow-auto">
+<<<<<<< 443e6e9ac078378fe1f58da8c266c1e6d5cb6b45
                     <t t-foreach="pos.models['restaurant.floor'].filter(f => f.active !== false)" t-as="floor" t-key="floor.id">
+||||||| ab4ccaf005237ba38f9629197e85f955bf17067d
+                    <t t-foreach="pos.models['restaurant.floor'].getAll()" t-as="floor" t-key="floor.id">
+=======
+                    <t t-foreach="pos.config.floor_ids.filter((f) => f.active)" t-as="floor" t-key="floor.id">
+>>>>>>> 6468d6c767440044637cc3cc19086e3ae6e2e51a
                         <button class="button button-floor btn btn-outline-secondary btn-lg px-3 lh-lg text-nowrap text-body" t-attf-class="{{ floor.id === state.selectedFloorId ? 'active' : '' }}" t-on-click="() => this.selectFloor(floor)">
                             <t t-esc="floor.name" />
                             <t t-set="changeCount" t-value="this.getFloorChangeCount(floor)"/>
