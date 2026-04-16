@@ -43,7 +43,7 @@ function historyMissingParentCommits(peerInfos, peerInfo, { commit, fromCommitId
     if (missingCommits === -1 || !missingCommits.length) {
         throw new Error("Impossible to get the missing commits.");
     }
-    peerInfo.collaborationPlugin.onExternalHistoryCommits(missingCommits.concat([commit]));
+    peerInfo.collaborationPlugin.insertRemoteHistoryCommits(missingCommits.concat([commit]));
 }
 
 /**
@@ -158,7 +158,7 @@ export const mergePeersCommits = (peerInfos) => {
                 continue;
             }
             for (const commit of peerInfoB.commits) {
-                peerInfoA.collaborationPlugin.onExternalHistoryCommits([
+                peerInfoA.collaborationPlugin.insertRemoteHistoryCommits([
                     JSON.parse(JSON.stringify(commit)),
                 ]);
             }

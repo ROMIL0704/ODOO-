@@ -15,7 +15,7 @@ import { _t } from "@web/core/l10n/translation";
  * @property { HistoryPlugin['canRedo'] } canRedo
  * @property { HistoryPlugin['getCommits'] } getCommits
  * @property { HistoryPlugin['reset'] } reset
- * @property { HistoryPlugin['addExternalCommit'] } addExternalCommit
+ * @property { HistoryPlugin['insertRemoteCommit'] } insertRemoteCommit
  * @property { HistoryPlugin['resetFromCommits'] } resetFromCommits
  * @property { HistoryPlugin['createSnapshotCommit'] } createSnapshotCommit
  * @property { HistoryPlugin['getIsPreviewing'] } getIsPreviewing
@@ -24,9 +24,9 @@ import { _t } from "@web/core/l10n/translation";
  * @property { HistoryPlugin['makeSavePoint'] } makeSavePoint
  */
 /**
- * @typedef {(() => void)[]} on_history_will_apply_external_handlers
- * @typedef {(() => void)[]} on_history_applied_external_handlers
- * @typedef {(() => void)[]} on_external_commit_added_handlers
+ * @typedef {(() => void)[]} on_history_will_apply_remote_handlers
+ * @typedef {(() => void)[]} on_history_applied_remote_handlers
+ * @typedef {(() => void)[]} on_remote_history_commit_inserted_handlers
  * @typedef {(() => void)[]} on_history_cleaned_handlers
  * @typedef {((content: string) => void)[]} on_history_reset_handlers
  * @typedef {(() => void)[]} on_history_reset_from_commits_handlers
@@ -74,7 +74,7 @@ export class HistoryPlugin extends Plugin {
         "createSnapshotCommit",
 
         // Collaboration compatibility
-        "addExternalCommit",
+        "insertRemoteCommit",
         "resetFromCommits",
 
         // Preview
@@ -481,8 +481,8 @@ export class HistoryPlugin extends Plugin {
      * @param { EditorCommit } newCommit
      * @param { number } index
      */
-    addExternalCommit(newCommit, index) {
-        this.trigger("on_history_will_apply_external_handlers");
+    insertRemoteCommit(newCommit, index) {
+        this.trigger("on_history_will_apply_remote_handlers");
         // The last commit is an uncommited draft, revert it first.
         this.stash();
         const commitsAfterNewCommit = this.commits.slice(index);
@@ -503,22 +503,22 @@ export class HistoryPlugin extends Plugin {
         // Reapply the uncommited draft, since this is not an operation that
         // should cancel it.
         this.unstash();
-        this.trigger("on_external_commit_added_handlers");
-        this.trigger("on_history_applied_external_handlers");
+        this.trigger("on_remote_history_commit_inserted_handlers");
+        this.trigger("on_history_applied_remote_handlers");
     }
 
     /**
      * @param { EditorCommit[] } commits
      */
     resetFromCommits(commits) {
-        this.trigger("on_history_will_apply_external_handlers");
+        this.trigger("on_history_will_apply_remote_handlers");
         this.editable.replaceChildren();
         this.clean();
         commits.forEach(this.applyCommit.bind(this));
         this.commits = commits;
         // todo: to test
         this.trigger("on_history_reset_from_commits_handlers");
-        this.trigger("on_history_applied_external_handlers");
+        this.trigger("on_history_applied_remote_handlers");
         this.trigger("on_history_reset_from_commits_handlers");
     }
 

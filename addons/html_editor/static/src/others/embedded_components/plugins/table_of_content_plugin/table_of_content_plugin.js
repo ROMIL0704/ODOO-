@@ -51,7 +51,7 @@ export class TableOfContentPlugin extends Plugin {
                 this.dependencies.domReference.getNodeById(root)
             );
         },
-        on_external_commit_added_handlers: this.delayedUpdateTableOfContents.bind(
+        on_remote_history_commit_inserted_handlers: this.delayedUpdateTableOfContents.bind(
             this,
             this.editable
         ),

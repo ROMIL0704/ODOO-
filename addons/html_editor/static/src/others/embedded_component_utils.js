@@ -368,7 +368,7 @@ export class StateChangeManager {
                 // state change must be expressed under another form for
                 // collaborators, since the collaborator will always
                 // "applyMutations" and never "revertMutations" when receiving
-                // external commits.
+                // remote commits.
                 const next = JSON.stringify(sortedState);
                 if (previous !== next) {
                     this.previousStateChange = {
@@ -564,7 +564,7 @@ export class StateChangeManager {
  * That state can be modified through 2 channels:
  * - By the component itself, as with any normal state.
  * - By the embedded_component_plugin, during history or collaborative
- *   operations (undo/redo/addExternalCommit). The attribute
+ *   operations (undo/redo/insertRemoteCommit). The attribute
  *   `data-embedded-state` will be used to contain a serialized representation
  *   of a state change.
  *

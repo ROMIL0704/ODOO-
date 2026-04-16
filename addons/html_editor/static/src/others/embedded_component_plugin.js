@@ -38,7 +38,7 @@ export class EmbeddedComponentPlugin extends Plugin {
             });
             this.handleComponents(root);
         },
-        on_external_commit_added_handlers: () => this.handleComponents(this.editable),
+        on_remote_history_commit_inserted_handlers: () => this.handleComponents(this.editable),
 
         /** Processors */
         clean_for_save_processors: (root) => this.cleanForSave(root),

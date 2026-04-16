@@ -332,7 +332,7 @@ export class CollaborationOdooPlugin extends Plugin {
                     }
                     case "oe_history_commit":
                         if (this.historySyncFinished) {
-                            this.dependencies.collaboration.onExternalHistoryCommits([
+                            this.dependencies.collaboration.insertRemoteHistoryCommits([
                                 notificationPayload,
                             ]);
                         } else {
@@ -345,7 +345,7 @@ export class CollaborationOdooPlugin extends Plugin {
                             return;
                         }
                         const selection = notificationPayload;
-                        this.onExternalMultiselectionUpdate(selection);
+                        this.onRemoteMultiselectionUpdate(selection);
                         break;
                     }
                 }
@@ -361,7 +361,7 @@ export class CollaborationOdooPlugin extends Plugin {
     /**
      * @param {CollaborationSelection} selection
      */
-    onExternalMultiselectionUpdate(selection) {
+    onRemoteMultiselectionUpdate(selection) {
         this.trigger("on_collaborative_selection_updated_handlers", selection);
     }
 
@@ -657,7 +657,7 @@ export class CollaborationOdooPlugin extends Plugin {
         if (missingCommits === -1 || !missingCommits.length) {
             return false;
         }
-        this.dependencies.collaboration.onExternalHistoryCommits(missingCommits);
+        this.dependencies.collaboration.insertRemoteHistoryCommits(missingCommits);
         return true;
     }
     applySnapshot(snapshot) {
@@ -750,7 +750,7 @@ export class CollaborationOdooPlugin extends Plugin {
         this.historySyncFinished = true;
         // In case there are commits received in the meantime, process them.
         if (this.historyCommitsBuffer.length) {
-            this.dependencies.collaboration.onExternalHistoryCommits(this.historyCommitsBuffer);
+            this.dependencies.collaboration.insertRemoteHistoryCommits(this.historyCommitsBuffer);
             this.historyCommitsBuffer = [];
         }
         this.editable.dispatchEvent(new CustomEvent("onHistoryResetFromPeer"));
@@ -768,7 +768,7 @@ export class CollaborationOdooPlugin extends Plugin {
             return;
         }
         if (remoteSelection) {
-            this.onExternalMultiselectionUpdate(remoteSelection);
+            this.onRemoteMultiselectionUpdate(remoteSelection);
         }
     }
     async onHistoryMissingParentCommit({ commit, fromCommitId }) {

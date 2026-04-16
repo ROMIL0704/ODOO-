@@ -190,7 +190,7 @@ test("should not revert the commit of another peer", async () => {
     });
 });
 describe("collaborative makeSavePoint", () => {
-    test("After a savePoint, local commits should be discarded in collaboration and external commits should not", async () => {
+    test("After a savePoint, local commits should be discarded in collaboration and remote commits should not", async () => {
         const peerInfos = await setupMultiEditor({
             peerIds: ["c1", "c2"],
             contentBefore: `<p>[c1}{c1]<br></p><p>[c2}{c2]<br></p>`,
@@ -234,7 +234,7 @@ describe("collaborative makeSavePoint", () => {
         expect(getContent(e2.editable)).toBe("<p>a</p><p>z</p><p>b[]</p>");
     });
 });
-describe("history addExternalCommit", () => {
+describe("history insertRemoteCommit", () => {
     test("should revert and re-apply local mutations that are not part of a finished commit", async () => {
         const peerInfos = await setupMultiEditor({
             peerIds: ["c1", "c2"],
@@ -248,7 +248,7 @@ describe("history addExternalCommit", () => {
         cleanHints(peerInfos.c1.editor);
         cleanHints(peerInfos.c2.editor);
         // TODO @phoenix c1 editable should be `<p>iab[]</p>`, but its selection
-        // was not adjusted properly when receiving the external commit
+        // was not adjusted properly when receiving the remote commit
         expect(getContent(peerInfos.c1.editor.editable)).toBe(`<p>ia[]b</p>`);
         expect(getContent(peerInfos.c2.editor.editable)).toBe(`<p>ia[]b</p>`);
     });
@@ -301,18 +301,18 @@ describe("commits whith no parent in history", () => {
             contentBefore: "<p><x>a[c1}{c1]</x><y>b[c2}{c2]</y><z>c[c3}{c3]</z></p>",
             afterCreate: (peerInfos) => {
                 insert(peerInfos.c1.editor, "d");
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 insert(peerInfos.c2.editor, "e");
-                peerInfos.c1.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c1.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c2.historyPlugin.commits[2],
                 ]);
-                peerInfos.c3.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c3.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c2.historyPlugin.commits[2],
                 ]);
                 // receive commit 1 after commit 2
-                peerInfos.c3.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c3.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 validateSameHistory(peerInfos);
@@ -326,7 +326,7 @@ describe("commits whith no parent in history", () => {
             contentBefore: "<p><i>a[c1}{c1]</i><b>b[c2}{c2]</b></p>",
             afterCreate: (peerInfos) => {
                 insert(peerInfos.c1.editor, "c");
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
 
@@ -342,19 +342,19 @@ describe("commits whith no parent in history", () => {
                 // In the meantime peer 2 send the commit to peer 1
                 insert(peerInfos.c2.editor, "d");
                 insert(peerInfos.c2.editor, "e");
-                peerInfos.c1.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c1.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c2.historyPlugin.commits[2],
                 ]);
-                peerInfos.c1.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c1.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c2.historyPlugin.commits[3],
                 ]);
 
                 // Now peer 2 is connected to peer 3 and peer 2 make a new commit.
                 insert(peerInfos.c2.editor, "f");
-                peerInfos.c1.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c1.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c2.historyPlugin.commits[4],
                 ]);
-                peerInfos.c3.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c3.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c2.historyPlugin.commits[4],
                 ]);
             },
@@ -380,7 +380,7 @@ describe("sanitize", () => {
                 peerInfos.c1.editor.editable.append(script);
                 commit(peerInfos.c1.editor);
                 expect(peerInfos.c1.historyPlugin.commits[1]).not.toBe(undefined);
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 expect(peerInfos.c2.editor.editable).toHaveInnerHTML("<p><x>a</x></p>");
@@ -398,7 +398,7 @@ describe("sanitize", () => {
                 i.innerHTML = '<b>b</b><script>alert("c");</script>';
                 peerInfos.c1.editor.editable.append(i);
                 commit(peerInfos.c1.editor);
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
             },
@@ -418,7 +418,7 @@ describe("sanitize", () => {
                 img.setAttribute("class", "b");
                 img.setAttribute("onerror", LOG_XSS);
                 commit(peerInfos.c1.editor);
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 expect(peerInfos.c1.editor.editable).toHaveInnerHTML(
@@ -444,12 +444,12 @@ describe("sanitize", () => {
                 commit(peerInfos.c1.editor);
                 script.remove();
                 commit(peerInfos.c1.editor);
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
                 peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
                 execCommand(peerInfos.c2.editor, "historyUndo");
@@ -469,12 +469,12 @@ describe("sanitize", () => {
                 commit(peerInfos.c1.editor);
                 div.remove();
                 commit(peerInfos.c1.editor);
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
                 peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
                 execCommand(peerInfos.c2.editor, "historyUndo");
@@ -496,12 +496,12 @@ describe("sanitize", () => {
                 img.setAttribute("class", "");
                 img.setAttribute("onerror", "");
                 commit(peerInfos.c1.editor);
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
                 peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits([
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
                 execCommand(peerInfos.c2.editor, "historyUndo");
@@ -586,7 +586,7 @@ describe("sanitize", () => {
     });
 });
 describe("selection", () => {
-    test("should rectify a selection offset after an external commit", async () => {
+    test("should rectify a selection offset after a remote commit", async () => {
         const peerInfos = await setupMultiEditor({
             peerIds: ["c1", "c2"],
             contentBefore: `<p>a[c1}{c1][c2}{c2]</p>`,
@@ -644,7 +644,7 @@ describe("data-oe-protected", () => {
                     anchorOffset: 0,
                 });
                 insert(peerInfos.c1.editor, "a");
-                peerInfos.c2.collaborationPlugin.onExternalHistoryCommits(
+                peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits(
                     peerInfos.c1.historyPlugin.commits
                 );
                 validateSameHistory(peerInfos);
@@ -795,7 +795,7 @@ describe("Collaboration with embedded components", () => {
             )
         );
         commit(e1);
-        peerInfos.c2.collaborationPlugin.onExternalHistoryCommits(
+        peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits(
             peerInfos.c1.historyPlugin.commits
         );
         validateSameHistory(peerInfos);
@@ -826,7 +826,7 @@ describe("Collaboration with embedded components", () => {
         );
     });
 
-    test("components are mounted and destroyed during addExternalCommit", async () => {
+    test("components are mounted and destroyed during insertRemoteCommit", async () => {
         let index = 1;
         patchWithCleanup(Counter.prototype, {
             setup() {
@@ -1501,7 +1501,7 @@ describe("Collaboration with embedded components", () => {
             mergePeersCommits(peerInfos);
             await animationFrame();
             // TODO @phoenix: selection should be at the end of the span for e2,
-            // but it was not correctly updated after external commits. To update
+            // but it was not correctly updated after remote commits. To update
             // when the selection is properly handled in collaboration.
             expect(getContent(e2.editable, { sortAttrs: true })).toBe(
                 `<p>abc[]<span contenteditable="false" data-embedded="counter" data-embedded-props='{"value":3}' data-embedded-state='{"stateChangeId":1,"previous":{"value":1},"next":{"value":3}}' data-oe-protected="true"><span class="counter">Counter:3</span></span></p>`

@@ -18,13 +18,13 @@ const HISTORY_SNAPSHOT_BUFFER_TIME = 1000 * 10;
  * @property { CollaborationPlugin['getBranchIds'] } getBranchIds
  * @property { CollaborationPlugin['getSnapshotCommits'] } getSnapshotCommits
  * @property { CollaborationPlugin['historyGetMissingCommits'] } historyGetMissingCommits
- * @property { CollaborationPlugin['onExternalHistoryCommits'] } onExternalHistoryCommits
+ * @property { CollaborationPlugin['insertRemoteHistoryCommits'] } insertRemoteHistoryCommits
  * @property { CollaborationPlugin['resetFromCommits'] } resetFromCommits
  * @property { CollaborationPlugin['setInitialBranchCommitId'] } setInitialBranchCommitId
  */
 
 /**
- * @typedef {(() => void)[]} on_external_history_commit_added_handlers
+ * @typedef {(() => void)[]} on_remote_history_commits_inserted_handlers
  */
 
 export class CollaborationPlugin extends Plugin {
@@ -53,7 +53,7 @@ export class CollaborationPlugin extends Plugin {
         "getBranchIds",
         "getSnapshotCommits",
         "historyGetMissingCommits",
-        "onExternalHistoryCommits",
+        "insertRemoteHistoryCommits",
         "resetFromCommits",
         "setInitialBranchCommitId",
     ];
@@ -124,16 +124,16 @@ export class CollaborationPlugin extends Plugin {
     }
 
     /**
-     * Apply external commits coming from the collaboration.
+     * Insert remote commits coming from the collaboration into the history.
      *
-     * @param { EditorCommit[] } newCommits External commits to be applied
+     * @param { EditorCommit[] } newCommits Remote commits to be inserted
      */
-    onExternalHistoryCommits(newCommits) {
+    insertRemoteHistoryCommits(newCommits) {
         let commitIndex = 0;
         const selectionData = this.dependencies.selection.getSelectionData();
 
         for (const newCommit of newCommits) {
-            // `addExternalCommit` will impact the array of written commits.
+            // `insertRemoteCommit` will impact the array of written commits.
             // Get a new copy at every step of the loop to make sure to have an
             // updated version.
             const commits = this.dependencies.history.getCommits();
@@ -143,14 +143,14 @@ export class CollaborationPlugin extends Plugin {
             if (typeof insertIndex === "undefined") {
                 continue;
             }
-            this.dependencies.history.addExternalCommit(newCommit, insertIndex);
+            this.dependencies.history.insertRemoteCommit(newCommit, insertIndex);
             commitIndex++;
         }
         if (selectionData.documentSelectionIsInEditable) {
             this.dependencies.selection.rectifySelection(selectionData.editableSelection);
         }
 
-        this.trigger("on_external_history_commit_added_handlers");
+        this.trigger("on_remote_history_commits_inserted_handlers");
 
         // todo: ensure that if the selection was not in the editable before the
         // reset, it remains where it was after applying the snapshot.

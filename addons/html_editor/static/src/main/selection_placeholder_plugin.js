@@ -22,7 +22,7 @@ export class SelectionPlaceholderPlugin extends Plugin {
     static id = "selectionPlaceholder";
     static dependencies = ["baseContainer", "history", "selection"];
     resources = {
-        on_external_history_commit_added_handlers: this.updatePlaceholders.bind(this),
+        on_remote_history_commits_inserted_handlers: this.updatePlaceholders.bind(this),
         normalize_processors: withSequence(100, this.updatePlaceholders.bind(this)),
         on_history_committed_handlers: this.updatePlaceholders.bind(this),
         on_selectionchange_handlers: (selectionData) => this.onSelectionChange(selectionData),
