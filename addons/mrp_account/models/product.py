@@ -60,6 +60,62 @@ class ProductProduct(models.Model):
                 if price:
                     self.standard_price = price
 
+<<<<<<< 7e17c788babc2715e85456467db9172bb0b8e42d
+||||||| a6400dffebae1ce9b90bd3d5bbc65b86b752b136
+    def _compute_average_price(self, qty_invoiced, qty_to_invoice, stock_moves, is_returned=False):
+        self.ensure_one()
+        if stock_moves.product_id == self:
+            return super()._compute_average_price(qty_invoiced, qty_to_invoice, stock_moves, is_returned=is_returned)
+        bom = self.env['mrp.bom']._bom_find(self, company_id=stock_moves.company_id.id, bom_type='phantom')[self]
+        if not bom:
+            return super()._compute_average_price(qty_invoiced, qty_to_invoice, stock_moves, is_returned=is_returned)
+        value = 0
+        dummy, bom_lines = bom.explode(self, 1)
+        bom_lines = {line: data for line, data in bom_lines}
+        for bom_line, moves_list in groupby(stock_moves.filtered(lambda sm: sm.state != 'cancel'), lambda sm: sm.bom_line_id):
+            if bom_line not in bom_lines:
+                for move in moves_list:
+                    component_bml = next(
+                        (bml for bml in move.product_id.bom_line_ids if bml in bom_lines),
+                        False
+                    )
+                    component_quantity = component_bml.product_uom_id._compute_quantity(component_bml.product_qty, move.product_uom) \
+                        if component_bml else 1
+                    value += component_quantity * move.product_id._compute_average_price(qty_invoiced * component_quantity, qty_to_invoice * component_quantity, move, is_returned=is_returned)
+                continue
+            line_qty = bom_line.product_uom_id._compute_quantity(bom_lines[bom_line]['qty'], bom_line.product_id.uom_id)
+            moves = self.env['stock.move'].concat(*moves_list)
+            value += line_qty * bom_line.product_id._compute_average_price(qty_invoiced * line_qty, qty_to_invoice * line_qty, moves, is_returned=is_returned)
+        return value
+
+=======
+    def _compute_average_price(self, qty_invoiced, qty_to_invoice, stock_moves, is_returned=False):
+        self.ensure_one()
+        if stock_moves.product_id == self:
+            return super()._compute_average_price(qty_invoiced, qty_to_invoice, stock_moves, is_returned=is_returned)
+        bom = self.env['mrp.bom']._bom_find(self, company_id=stock_moves.company_id.id, bom_type='phantom')[self]
+        if not bom:
+            return super()._compute_average_price(qty_invoiced, qty_to_invoice, stock_moves, is_returned=is_returned)
+        value = 0
+        dummy, bom_lines = bom.explode(self, 1)
+        bom_lines = {line: data for line, data in bom_lines}
+        for bom_line, moves_list in groupby(stock_moves.filtered(lambda sm: sm.state != 'cancel'), lambda sm: sm.bom_line_id):
+            if bom_line not in bom_lines:
+                for move in moves_list:
+                    component_bml = next(
+                        (bml for bml in move.product_id.bom_line_ids if bml in bom_lines),
+                        False
+                    )
+                    component_quantity = component_bml.product_uom_id._compute_quantity(component_bml.product_qty, move.product_uom) \
+                        if component_bml else 1
+                    value += component_quantity * move.product_id._compute_average_price(qty_invoiced * component_quantity, qty_to_invoice * component_quantity, move, is_returned=is_returned)
+                continue
+            line_qty = bom_line.product_uom_id._compute_quantity(bom_lines[bom_line]['qty'], bom_line.product_id.uom_id)
+            moves = self.env['stock.move'].concat(*moves_list)
+            value += line_qty * bom_line.product_id._compute_average_price(qty_invoiced * line_qty, qty_to_invoice * line_qty, moves, is_returned=is_returned)
+        return bom.product_uom_id._compute_price(value / bom.product_qty, self.uom_id)
+
+>>>>>>> d939f349136936cbe3f28073c490ea38327b3abf
     def _compute_bom_price(self, bom, boms_to_recompute=False, byproduct_bom=False):
         self.ensure_one()
         if not bom:
