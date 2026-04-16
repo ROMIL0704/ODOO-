@@ -50,7 +50,7 @@ class AccountAnalyticLine(models.Model):
         for timesheet in self:
             timesheet.commercial_partner_id = timesheet.task_id.sudo().partner_id.commercial_partner_id or timesheet.project_id.sudo().partner_id.commercial_partner_id
 
-    @api.depends('so_line.product_id', 'project_id.billing_type', 'amount')
+    @api.depends('so_line.product_id', 'project_id.billing_type', 'amount', 'category')
     def _compute_project_billable_type(self):
         timesheets_with_project = self.filtered(lambda t: t.project_id)
         for timesheet in timesheets_with_project:
@@ -73,6 +73,17 @@ class AccountAnalyticLine(models.Model):
                     invoice_type = '02_billable_fixed'
             timesheet.billable_type = invoice_type
         super(AccountAnalyticLine, self - timesheets_with_project)._compute_project_billable_type()
+
+    @api.depends('billable_type')
+    def _compute_category_report(self):
+        timesheets = self.filtered(lambda t: t.project_id)
+        for timesheet in timesheets:
+            if timesheet.billable_type == '03_timesheet_revenues':
+                timesheet.category_report = 'invoice'
+            elif timesheet.billable_type in ['02_billable_fixed', '04_billable_time', '06_billable_milestones',
+                                        '08_billable_manual', '09_non_billable']:
+                timesheet.category_report = 'vendor_bill'
+        super(AccountAnalyticLine, self - timesheets)._compute_category_report()
 
     @api.depends('task_id.sale_line_id', 'project_id.sale_line_id', 'employee_id', 'project_id.allow_billable')
     def _compute_so_line(self):
