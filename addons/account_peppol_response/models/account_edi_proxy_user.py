@@ -114,9 +114,7 @@ class AccountEdiProxyClientUser(models.Model):
         ]).grouped('peppol_message_uuid')
         for uuid, content in messages.items():
             if content['document_type'] == 'ApplicationResponse':
-                enc_key = content["enc_key"]
-                document_content = content["document"]
-                decoded_document = self._decrypt_data(document_content, enc_key)
+                decoded_document = self._peppol_get_decoded_document(content)
                 blr_status, rejection_message = self._peppol_extract_response_info(decoded_document)
                 move = origin_moves.get(content['origin_message_uuid'])
                 if move and blr_status in self.env['account.peppol.response']._fields['response_code']._selection:
@@ -177,11 +175,13 @@ class AccountEdiProxyClientUser(models.Model):
         processed_message_uuids = []
         other_messages = {}
         for uuid, content in messages.items():
-            if content['document_type'] != 'ApplicationResponse':
+            peppol_response = uuid_to_record[uuid]
+            # TODO: check against "normal" Peppol
+            # In case of error we do not have a 'document_type'
+            if peppol_response._name != 'account.peppol.response' or content['document_type'] != 'ApplicationResponse':
                 other_messages[uuid] = content
                 continue
 
-            peppol_response = uuid_to_record[uuid]
             if content.get('error'):
                 if content['error'].get('code') == 702:
                     # "Peppol request not ready" error:
