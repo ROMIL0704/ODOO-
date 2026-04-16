@@ -29,6 +29,8 @@ import { makeAwaitable } from "@point_of_sale/app/utils/make_awaitable_dialog";
 import { NumberPopup } from "@point_of_sale/app/components/popups/number_popup/number_popup";
 import { ConnectionLostError } from "@web/core/network/rpc";
 import { TipCell } from "@point_of_sale/app/screens/ticket_screen/tip_cell/tip_cell";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { logPosMessage } from "@point_of_sale/app/utils/pretty_console_log";
 
 const { DateTime } = luxon;
@@ -48,6 +50,8 @@ export class TicketScreen extends Component {
         BackButton,
         BarcodeVideoScanner,
         TipCell,
+        Dropdown,
+        DropdownItem,
     };
     static props = {
         reuseSavedUIState: { type: Boolean, optional: true },
