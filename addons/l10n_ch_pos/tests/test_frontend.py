@@ -63,4 +63,5 @@ class TestUi(TestPointOfSaleHttpCommon):
             'payment_method_id': customer_account_payment_method.id
         })
         order_payment.with_context(**payment_context).check()
+        order.generate_order_invoice()
         self.assertEqual(order.account_move.partner_bank_id, swiss_bank)
