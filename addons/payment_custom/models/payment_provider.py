@@ -30,24 +30,21 @@ class PaymentProvider(models.Model):
     # === CRUD METHODS ===#
 
     def _check_required_if_provider(self):
-        """Validate bank account is set for wire transfer when in enabled/test mode."""
-        super()._check_required_if_provider()
-
+        """Check that `bank_account_id` have been filled for wire transfer provider."""
         if "bank_account_id" not in self._fields:
-            return
+            return super()._check_required_if_provider()
 
-        for provider in self:
-            if (
-                provider.code == "custom"
-                and provider.custom_mode == "wire_transfer"
+        wire_transfer_without_bank = self.filtered(
+            lambda provider: (
+                provider.custom_mode == "wire_transfer"
                 and provider.state != "disabled"
                 and not provider.bank_account_id
-            ):
-                raise ValidationError(
-                    self.env._(
-                        "Bank Account must be configured for Wire Transfer payment providers."
-                    )
-                )
+            )
+        )
+        if wire_transfer_without_bank:
+            raise ValidationError(self.env._("Bank account must be filled for Wire Transfer."))
+
+        super()._check_required_if_provider()
 
     def _get_default_payment_method_codes(self):
         """Override of `payment` to return the default payment method codes."""
@@ -69,17 +66,6 @@ class PaymentProvider(models.Model):
 
         bank_account = self.bank_account_id
         return {"beneficiary": bank_account.holder_name, "bank_account": bank_account.display_name}
-
-    def _get_pending_msg(self, **kwargs):
-        """Override to return a specific pending message for website orders."""
-        if (
-            kwargs.get("from_website")
-            and self.code == "custom"
-            and self.custom_mode in self._get_custom_bank_related_modes()
-        ):
-            return self.env._("Your order will be confirmed after payment is received.")
-
-        return super()._get_pending_msg(**kwargs)
 
     def _get_custom_bank_related_modes(self):
         """Return custom modes that rely on bank details for pending payment instructions."""

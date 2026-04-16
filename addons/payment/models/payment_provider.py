@@ -708,7 +708,7 @@ class PaymentProvider(models.Model):
         return providers
 
     def _get_pending_msg(self, **_kwargs):
-        """Return the message to be displayed when the transaction is in pending state.
+        """Return the message when the payment is pending after processing.
 
         :return: The pending message.
         :rtype: str

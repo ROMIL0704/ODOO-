@@ -27,9 +27,11 @@
                 <attribute name="invisible">code == 'custom'</attribute>
             </group>
             <group name="payment_followup_bank_details" position="attributes">
-                <attribute name="invisible">
-                    not (code == 'custom' and custom_mode == 'wire_transfer')
-                </attribute>
+                <attribute
+                    name="invisible"
+                    separator="and"
+                    add="not (code == 'custom' and custom_mode == 'wire_transfer')"
+                />
             </group>
             <field name="pre_msg" position="attributes">
                 <attribute name="invisible" separator="or" add="code == 'custom'"/>
