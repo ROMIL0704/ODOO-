@@ -24,16 +24,17 @@ class AccountAnalyticLine(models.Model):
     _inherit = 'account.analytic.line'
 
     def _domain_so_line(self):
-        domain = super()._domain_so_line()
-
-        return Domain.AND([
-            domain,
+        domain = Domain.AND([
+            super()._domain_so_line(),
             self.env['sale.order.line']._sellable_lines_domain(),
             self.env['sale.order.line']._domain_sale_line_service(),
             [
                 ('order_partner_id.commercial_partner_id', '=', unquote('commercial_partner_id')),
             ],
         ])
+        # Note: we need to return domain as string for the dynamic `commercial_partner_id`
+        # value to be correctly evaluated on user-side.
+        return str(domain)
 
     billable_type = fields.Selection(selection_add=TIMESHEET_BILLABLE_TYPES)
     commercial_partner_id = fields.Many2one('res.partner', compute="_compute_commercial_partner")
