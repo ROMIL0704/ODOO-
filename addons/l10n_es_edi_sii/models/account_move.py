@@ -96,9 +96,6 @@ class AccountMove(models.Model):
     @api.depends('l10n_es_edi_is_required', 'l10n_es_edi_sii_state')
     def _compute_need_cancel_request(self):
         super()._compute_need_cancel_request()
-
-        if self.env.context.get('l10n_es_sii_bypass_draft_check'):
-            return
         for move in self:
             if move.l10n_es_edi_is_required and move.l10n_es_edi_sii_state == 'sent':
                 move.need_cancel_request = True
@@ -145,10 +142,6 @@ class AccountMove(models.Model):
             'type': 'ir.actions.client',
             'tag': 'soft_reload',
         }
-
-    def button_draft(self):
-        moves_with_context = self.with_context(self.env.context, l10n_es_sii_bypass_draft_check=True)
-        return super(AccountMove, moves_with_context).button_draft()
 
     # -------------------------------------------------------------------------
     # BUSINESS LOGIC
