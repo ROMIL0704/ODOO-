@@ -3,23 +3,33 @@ import {
     areEqualTrees,
     cloneTree,
     condition,
+    updateCondition,
     connector,
-    expression,
-    FALSE_TREE,
     isTree,
     normalizeValue,
     operate,
     rewriteNConsecutiveChildren,
-    TRUE_TREE,
 } from "./condition_tree";
+import { boundDate, boundDatetime, getBounds, parseRelativeValue } from "./utils";
 
-function splitPath(path, is_property) {
-    if (typeof path !== "string" || path === "") {
+/** @typedef {import("./condition_tree").AST} AST */
+/** @typedef {import("./condition_tree").Value} Value */
+/** @typedef {import("./condition_tree").Condition} Condition */
+/** @typedef {import("./condition_tree").Connector} Connector */
+/** @typedef {import("./condition_tree").Tree} Tree */
+/** @typedef {import("./condition_tree").Options} Options */
+
+/**
+ * @param {Condition} c
+ * @returns {{ initialPath: string, lastPart: string }}
+ */
+function splitPath(c) {
+    if (typeof c.path !== "string" || c.path === "") {
         return { initialPath: "", lastPart: "" };
     }
 
-    const pathParts = path.split(".");
-    if (is_property && pathParts.length >= 2) {
+    const pathParts = c.path.split(".");
+    if (c.isProperty && pathParts.length >= 2) {
         return {
             initialPath: pathParts.slice(0, -2).join("."),
             lastPart: pathParts.slice(-2).join("."),
@@ -31,79 +41,99 @@ function splitPath(path, is_property) {
     return { initialPath, lastPart };
 }
 
-function isSimplePath(path, isProperty) {
-    return typeof path === "string" && !splitPath(path, isProperty).initialPath;
+/**
+ * @param {Condition} c
+ * @returns {boolean}
+ */
+function isSimplePath(c) {
+    return typeof c.path === "string" && !splitPath(c).initialPath;
 }
 
+/**
+ * @param {Tree} tree
+ * @param {string} initialPath
+ * @param {boolean} [negate]
+ * @returns {Tree}
+ */
 function wrapInAny(tree, initialPath, negate) {
-    let con = cloneTree(tree);
     if (initialPath) {
-        con = condition(initialPath, "any", con);
+        return condition(initialPath, "any", cloneTree(tree), negate);
     }
-    con.negate = negate;
-    return con;
+    return { ...cloneTree(tree), negate };
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {Tree}
+ */
 function introduceSetOperators(tree, options = {}) {
     function _introduceSetOperator(c, options = {}) {
-        const { negate, path, operator, value } = c;
-        const fieldType = options.getFieldDef?.(path)?.type;
-        if (["=", "!="].includes(operator)) {
-            if (fieldType) {
-                if (fieldType === "boolean" && value === true) {
-                    return condition(path, operator === "=" ? "set" : "not set", value, negate);
-                } else if (
-                    !["many2one", "date", "datetime"].includes(fieldType) &&
-                    value === false
-                ) {
-                    return condition(path, operator === "=" ? "not set" : "set", value, negate);
-                }
-            }
+        const fieldType = options.getFieldDef?.(c.path)?.type;
+        if (!["=", "!="].includes(c.operator) || !fieldType) {
+            return;
+        }
+        if (fieldType === "boolean" && c.value === true) {
+            return updateCondition(c, { operator: c.operator === "=" ? "set" : "not set" });
+        } else if (!["many2one", "date", "datetime"].includes(fieldType) && c.value === false) {
+            return updateCondition(c, { operator: c.operator === "=" ? "not set" : "set" });
         }
     }
     return operate(_introduceSetOperator, tree, options);
 }
 
+/**
+ * @param {Tree} tree
+ * @returns {Tree}
+ */
 function eliminateSetOperators(tree) {
     function _removeSetOperator(c) {
-        const { negate, path, operator, value, isProperty } = c;
-        if (["set", "not set"].includes(operator)) {
-            if (value === true) {
-                return condition(path, operator === "set" ? "=" : "!=", value, negate, isProperty);
-            }
-            return condition(path, operator === "set" ? "!=" : "=", value, negate, isProperty);
+        if (["set", "not set"].includes(c.operator)) {
+            const op = c.operator === "set" ? (c.value ? "=" : "!=") : c.value ? "!=" : "=";
+            return updateCondition(c, { operator: op });
         }
     }
     return operate(_removeSetOperator, tree);
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {Tree}
+ */
 function introduceStartsWithOperators(tree, options) {
     function _introduceStartsWithOperator(c, options) {
-        const { negate, path, operator, value, isProperty } = c;
-        const fieldType = options.getFieldDef?.(path)?.type;
+        const fieldType = options.getFieldDef?.(c.path)?.type;
         if (
             ["char", "text", "html"].includes(fieldType) &&
-            operator === "=ilike" &&
-            typeof value === "string"
+            c.operator === "=ilike" &&
+            typeof c.value === "string"
         ) {
-            if (value.endsWith("%")) {
-                return condition(path, "starts with", value.slice(0, -1), negate, isProperty);
+            if (c.value.endsWith("%")) {
+                return updateCondition(c, { operator: "starts with", value: c.value.slice(0, -1) });
             }
         }
     }
     return operate(_introduceStartsWithOperator, tree, options);
 }
 
+/**
+ * @param {Tree} tree
+ * @returns {Tree}
+ */
 function eliminateStartsWithOperators(tree) {
     function _eliminateStartsWithOperator(c) {
-        const { negate, path, operator, value, isProperty } = c;
-        if (operator === "starts with") {
-            return condition(path, "=ilike", `${value}%`, negate, isProperty);
+        if (c.operator === "starts with") {
+            return updateCondition(c, { operator: "=ilike", value: `${c.value}%` });
         }
     }
     return operate(_eliminateStartsWithOperator, tree);
 }
 
+/**
+ * @param {Condition} c
+ * @returns {boolean}
+ */
 function isSimpleAnd(c) {
     if (
         c.type === "connector" &&
@@ -117,15 +147,15 @@ function isSimpleAnd(c) {
     return false;
 }
 
+/**
+ * @param {Condition} c
+ * @returns {boolean}
+ */
 function isBetween(c) {
-    if (isSimpleAnd(c)) {
-        const [
-            { path: p1, operator: op1, value: value1 },
-            { path: p2, operator: op2, value: value2 },
-        ] = c.children;
-        if (p1 === p2 && op1 === ">=" && op2 === "<=") {
-            return { path: p1, value1, value2 };
-        }
+    const [{ path: p1, operator: op1, value: value1 }, { path: p2, operator: op2, value: value2 }] =
+        c.children;
+    if (p1 === p2 && op1 === ">=" && op2 === "<=") {
+        return { path: p1, value1, value2 };
     }
     return false;
 }
@@ -137,15 +167,15 @@ function makeBetween(path, value1, value2, isProperty) {
     ]);
 }
 
+/**
+ * @param {Condition} c
+ * @returns {boolean}
+ */
 function isStrictBetween(c) {
-    if (isSimpleAnd(c)) {
-        const [
-            { path: p1, operator: op1, value: value1 },
-            { path: p2, operator: op2, value: value2 },
-        ] = c.children;
-        if (p1 === p2 && op1 === ">=" && op2 === "<") {
-            return { path: p1, value1, value2 };
-        }
+    const [{ path: p1, operator: op1, value: value1 }, { path: p2, operator: op2, value: value2 }] =
+        c.children;
+    if (p1 === p2 && op1 === ">=" && op2 === "<") {
+        return { path: p1, value1, value2 };
     }
     return false;
 }
@@ -157,104 +187,135 @@ function makeStrictBetween(path, value1, value2, isProperty) {
     ]);
 }
 
-function boundDate(delta) {
-    if (!delta) {
-        return expression(`context_today().strftime("%Y-%m-%d")`);
+/**
+ * Returns the relative range the domain matches (by checking if the range is today +/- xxx d/w/m/y)
+ * PAST relativity: PATH >= "today -X d/w/y/m" AND < "today" OR Future relativity: PATH > "today" AND <= "today +X d/w/y/m"
+ * For DATETIMEs FUTURE relativity we add 1 day to both side of the equation because today means today at 00:00
+ * --> it takes the form of PATH > "today + 1d" AND <= "today +X w/m/y + 1d"
+ * @param {Condition} c
+ * @param {string} fieldType date and datetime supported for relativeBetween
+ * @returns {boolean|Object} returns false if not a relative range compared to today
+ */
+function isRelativeBetween(c, fieldType) {
+    const [c1, c2] = c.children;
+    const p1 = parseRelativeValue(c1.value);
+    const p2 = parseRelativeValue(c2.value);
+
+    if (c1.path !== c2.path || !p1 || !p2) {
+        return false;
     }
-    return expression(`(context_today() + relativedelta(${delta})).strftime('%Y-%m-%d')`);
-}
 
-function boundDatetime(delta) {
-    if (!delta) {
-        return expression(
-            `datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")`
-        );
+    const items = [
+        { operator: c1.operator, diff: p1.diff, unit: p1.unit, offset: p1.offset },
+        { operator: c2.operator, diff: p2.diff, unit: p2.unit, offset: p2.offset },
+    ];
+
+    // Sort by absolute difference. The one closest to 0 (today) becomes the first item.
+    // We want the parser to detect regardless of the order (ie. today can be left or right)
+    items.sort((a, b) => Math.abs(a.diff) - Math.abs(b.diff));
+    const [today, other] = items;
+
+    const pastRelativity = today.operator === "<" && other.operator === ">=" && other.diff < 0;
+    const futureRelativity = today.operator === ">" && other.operator === "<=" && other.diff >= 0;
+
+    let supported = today.unit === "day" && !today.offset;
+    if (pastRelativity || (futureRelativity && fieldType === "date")) {
+        supported = supported && today.diff === 0 && !other.offset;
+        return supported ? { diff: other.diff, unit: other.unit } : false;
+    } else if (futureRelativity && fieldType === "datetime") {
+        // Match only if 1 day added to both sides
+        supported = supported && today.diff === 1;
+        if (other.unit === "day") {
+            supported = supported && !other.offset;
+            return supported ? { diff: other.diff - 1, unit: other.unit } : false;
+        } else {
+            supported = supported && other.offset; // ie. today +X w/m/y without + 1d at the end not accepted;
+            return supported ? { diff: other.diff, unit: other.unit } : false;
+        }
     }
-    return expression(
-        `datetime.datetime.combine(context_today() + relativedelta(${delta}), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")`
-    );
+    return false;
 }
 
-const BOUNDS_SMART_DATES = [
-    ["today", "today", "today +1d"],
-    ["last 7 days", "today -7d", "today"],
-    ["last 30 days", "today -30d", "today"],
-    ["month to date", "today =1d", "today +1d"],
-    ["last month", "today =1d -1m", "today =1d"],
-    ["year to date", "today =1m =1d", "today +1d"],
-    ["last 365 days", "today -365d", "today"],
-];
-const DELTAS = [
-    ["today", "", "days = 1"],
-    ["last 7 days", "days = -7", ""],
-    ["last 30 days", "days = -30", ""],
-    ["month to date", "day = 1", "days = 1"],
-    ["last month", "day = 1, months = -1", "day = 1"],
-    ["year to date", "day = 1, month = 1", "days = 1"],
-    ["last 365 days", "days = -365", ""],
-];
-const BOUNDS_DATE = DELTAS.map(([k, l, r]) => [k, boundDate(l), boundDate(r)]);
-const BOUNDS_DATETIME = DELTAS.map(([k, l, r]) => [k, boundDatetime(l), boundDatetime(r)]);
+function makeRelativeBetween(path, diff, unit, isProperty, smartDates, fieldType) {
+    const isFuture = diff > 0;
+    let todayCond, diffCond;
 
-function getBounds(generateSmartDates, fieldType) {
-    return generateSmartDates
-        ? BOUNDS_SMART_DATES
-        : fieldType === "date"
-        ? BOUNDS_DATE
-        : BOUNDS_DATETIME;
+    if (smartDates) {
+        const smartUnit = { week: "w", month: "m", year: "y" }[unit] || "d";
+        todayCond = "today";
+        diffCond = isFuture ? `today +${diff}${smartUnit}` : `today ${diff}${smartUnit}`;
+
+        // Edge cases
+        if (diff === 0) {
+            todayCond = "today +1d"; // To match TODAY smart date format
+            diffCond = "today";
+        } else if (isFuture && fieldType === "datetime") {
+            const futureOffset = smartUnit === "d" ? `${diff + 1}d` : `${diff}${smartUnit} +1d`;
+            todayCond = "today +1d"; // because today == today 00:00 in datetimes
+            diffCond = `today +${futureOffset}`;
+        }
+    } else {
+        const boundFn = fieldType === "date" ? boundDate : boundDatetime;
+        todayCond = boundFn();
+        diffCond = boundFn([`${unit}s = ${diff}`]);
+
+        // Edge cases
+        if (diff === 0) {
+            todayCond = boundFn(["days=1"]);
+            diffCond = boundFn();
+        } else if (isFuture && fieldType === "datetime") {
+            const offset = unit === "day" ? [`days=${diff + 1}`] : [`${unit}s=${diff}`, "days=1"];
+            todayCond = boundFn(["days=1"]);
+            diffCond = boundFn(offset);
+        }
+    }
+    // return the lowest date first, makes more sense when reading domain in debug mode
+    return connector("&", [
+        condition(path, isFuture ? ">" : ">=", isFuture ? todayCond : diffCond, false, isProperty),
+        condition(path, isFuture ? "<=" : "<", isFuture ? diffCond : todayCond, false, isProperty),
+    ]);
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {boolean}
+ */
 function introduceInRangeOperators(tree, options = {}) {
     function _introduceInRangeOperator(c, options) {
-        const res1 = isStrictBetween(c);
-        if (res1) {
-            const generateSmartDates =
-                "generateSmartDates" in options ? options.generateSmartDates : true;
-            // @ts-ignore
-            const { path, value1, value2 } = res1;
-            const fieldDef = options.getFieldDef?.(path);
-            const fieldType = fieldDef?.type;
-            const isProperty = fieldDef?.is_property;
-            if (["date", "datetime"].includes(fieldType) && isSimplePath(path, isProperty)) {
-                const bounds = getBounds(generateSmartDates, fieldType);
-                for (const [valueType, leftBound, rightBound] of bounds) {
-                    if (
-                        generateSmartDates
-                            ? value1 === leftBound && value2 === rightBound
-                            : value1._expr === leftBound._expr && value2._expr === rightBound._expr
-                    ) {
-                        return condition(
-                            path,
-                            "in range",
-                            [fieldType, valueType, false, false],
-                            false,
-                            isProperty
-                        );
-                    }
-                }
+        const path = c.children[0].path;
+        const fieldType = options.getFieldDef?.(path)?.type;
+        const isProperty = c.children[0].isProperty;
+        const isDate = ["date", "datetime"].includes(fieldType);
+        if (!isSimpleAnd(c) || !isDate || !isSimplePath(c.children[0])) {
+            return;
+        }
+        const generateSmartDates = options.generateSmartDates ?? true;
+        const base = condition(path, "in range", "dummy", false, isProperty);
+
+        let res = isStrictBetween(c);
+        if (res) {
+            const bounds = getBounds(generateSmartDates, fieldType);
+            const match = bounds.find(([, left, right]) =>
+                generateSmartDates
+                    ? res.value1 === left && res.value2 === right
+                    : res.value1._expr === left._expr && res.value2._expr === right._expr
+            );
+            if (match) {
+                return updateCondition(base, { value: [fieldType, match[0], false, false] });
             }
         }
-        const res2 = isBetween(c);
-        if (res2) {
-            // @ts-ignore
-            const { path, value1, value2 } = res2;
-            const fieldDef = options.getFieldDef?.(path);
-            const fieldType = fieldDef?.type;
-            const isProperty = fieldDef?.is_property;
-            if (["date", "datetime"].includes(fieldType) && isSimplePath(path, isProperty)) {
-                return condition(
-                    path,
-                    "in range",
-                    [
-                        fieldType,
-                        "custom range",
-                        // @ts-ignore
-                        ...normalizeValue([value1, value2]),
-                    ],
-                    false,
-                    isProperty
-                );
-            }
+        res = isRelativeBetween(c, fieldType);
+        if (res) {
+            return updateCondition(base, {
+                value: [fieldType, "relativeRange", res.diff, res.unit],
+            });
+        }
+        res = isBetween(c);
+        if (res) {
+            return updateCondition(base, {
+                value: [fieldType, "dateRange", ...normalizeValue([res.value1, res.value2])],
+            });
         }
     }
     return operate(
@@ -265,41 +326,50 @@ function introduceInRangeOperators(tree, options = {}) {
     );
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {boolean}
+ */
 function eliminateInRangeOperators(tree, options = {}) {
     function _eliminateInRangeOperator(c, options) {
-        const { negate, path, operator, value, isProperty } = c;
-        // @ts-ignore
-        if (operator !== "in range") {
+        if (c.operator !== "in range") {
             return;
         }
-        const { initialPath, lastPart } = splitPath(path, isProperty);
-        const [fieldType, valueType, value1, value2] = value;
+        const { initialPath, lastPart } = splitPath(c);
+        const [fieldType, valueType, v1, v2] = c.value;
+        const smartDates = options.generateSmartDates ?? true;
         let tree;
-        if (valueType === "custom range") {
-            tree = makeBetween(lastPart, value1, value2, isProperty);
+        if (valueType === "dateRange") {
+            tree = makeBetween(lastPart, v1, v2, c.isProperty);
+        } else if (valueType === "relativeRange") {
+            tree = makeRelativeBetween(lastPart, v1, v2, c.isProperty, smartDates, fieldType);
         } else {
-            const generateSmartDates =
-                "generateSmartDates" in options ? options.generateSmartDates : true;
-            const bounds = getBounds(generateSmartDates, fieldType);
+            const bounds = getBounds(smartDates, fieldType);
             const [, leftBound, rightBound] = bounds.find(([v]) => v === valueType);
-            tree = makeStrictBetween(lastPart, leftBound, rightBound, isProperty);
+            tree = makeStrictBetween(lastPart, leftBound, rightBound, c.isProperty);
         }
-        return wrapInAny(tree, initialPath, negate);
+        return wrapInAny(tree, initialPath, c.negate);
     }
     return operate(_eliminateInRangeOperator, tree, options);
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {boolean}
+ */
 function introduceBetweenOperators(tree, options = {}) {
     function _introduceBetweenOperator(c, options) {
         const res = isBetween(c);
         if (!res) {
             return;
         }
-        // @ts-ignore
         const { path, value1, value2 } = res;
         const fieldType = options.getFieldDef?.(path)?.type;
-        if (["integer", "float", "monetary"].includes(fieldType) && isSimplePath(path)) {
-            return condition(path, "between", normalizeValue([value1, value2]));
+        const isProperty = c.children[0].isProperty;
+        if (["integer", "float", "monetary"].includes(fieldType) && isSimplePath(c.children[0])) {
+            return condition(path, "between", normalizeValue([value1, value2]), false, isProperty);
         }
     }
     return operate(
@@ -310,62 +380,71 @@ function introduceBetweenOperators(tree, options = {}) {
     );
 }
 
+/**
+ * @param {Tree} tree
+ * @returns {Tree}
+ */
 function eliminateBetweenOperators(tree) {
     function _eliminateBetweenOperator(c) {
-        const { negate, path, operator, value, isProperty } = c;
-        // @ts-ignore
-        if (operator !== "between") {
+        if (c.operator !== "between") {
             return;
         }
-        const { initialPath, lastPart } = splitPath(path, isProperty);
+        const { initialPath, lastPart } = splitPath(c);
         return wrapInAny(
-            makeBetween(lastPart, value[0], value[1], isProperty),
+            makeBetween(lastPart, c.value[0], c.value[1], c.isProperty),
             initialPath,
-            negate
+            c.negate
         );
     }
     return operate(_eliminateBetweenOperator, tree);
 }
 
-function _eliminateAnyOperator(c) {
-    const { path, operator, value, negate } = c;
-    if (
-        operator === "any" &&
-        isTree(value) &&
-        value.type === "condition" &&
-        typeof path === "string" &&
-        typeof value.path === "string" &&
-        !negate &&
-        !value.negate &&
-        ["between", "in range"].includes(value.operator)
-    ) {
-        return condition(
-            `${path}.${value.path}`,
-            value.operator,
-            value.value,
-            false,
-            value.isProperty
-        );
-    }
-}
-
+/**
+ * @param {Tree} tree
+ * @returns {Tree}
+ */
 function eliminateAnyOperators(tree) {
+    function _eliminateAnyOperator(c) {
+        if (
+            c.operator === "any" &&
+            isTree(c.value) &&
+            c.value.type === "condition" &&
+            typeof c.path === "string" &&
+            typeof c.value.path === "string" &&
+            !c.negate &&
+            !c.value.negate &&
+            ["between", "in range"].includes(c.value.operator)
+        ) {
+            return updateCondition(c.value, { path: `${c.path}.${c.value.path}` });
+        }
+    }
     return operate(_eliminateAnyOperator, tree);
 }
 
+/**
+ * @param {Tree} tree
+ * @returns {Tree}
+ */
 function removeFalseTrueLeaves(tree) {
     function _removeFalseTrueLeave(c) {
-        const { path, operator, value, negate, isProperty } = c;
-        if (areEqualTrees(condition(path, operator, value, false, isProperty), FALSE_TREE)) {
-            return connector(negate ? "&" : "|", []);
+        if (c.operator !== "=" || c.value !== 1) {
+            return;
         }
-        if (areEqualTrees(condition(path, operator, value, false, isProperty), TRUE_TREE)) {
-            return connector(negate ? "|" : "&", []);
+        if (c.path === 0) {
+            return connector(c.negate ? "&" : "|", []);
+        }
+        if (c.path === 1) {
+            return connector(c.negate ? "|" : "&", []);
         }
     }
     return operate(_removeFalseTrueLeave, tree);
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {boolean}
+ */
 export function introduceVirtualOperators(tree, options = {}) {
     return applyTransformations(
         [
@@ -380,6 +459,11 @@ export function introduceVirtualOperators(tree, options = {}) {
     );
 }
 
+/**
+ * @param {Tree} tree
+ * @param {TreeOperatorOptions} options
+ * @returns {boolean}
+ */
 export function eliminateVirtualOperators(tree, options = {}) {
     return applyTransformations(
         [
@@ -393,6 +477,11 @@ export function eliminateVirtualOperators(tree, options = {}) {
     );
 }
 
+/**
+ * @param {Tree} tree
+ * @param {Tree} otherTree
+ * @returns {boolean}
+ */
 export function areEquivalentTrees(tree, otherTree) {
     const simplifiedTree = removeFalseTrueLeaves(eliminateVirtualOperators(tree));
     const otherSimplifiedTree = removeFalseTrueLeaves(eliminateVirtualOperators(otherTree));
