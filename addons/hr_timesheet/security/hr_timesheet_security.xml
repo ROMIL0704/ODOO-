@@ -64,6 +64,9 @@
             <field name="name">account.analytic.line.timesheet.approver</field>
             <field name="model_id" ref="analytic.model_account_analytic_line" />
             <field name="domain_force">[
+                '|',
+                ('project_id', '=', False),
+                '&amp;',
                 ('project_id', '!=', False),
                 '|', '|',
                     ('project_id.privacy_visibility', '!=', 'followers'),
