@@ -39,6 +39,17 @@ export class AnchorSlide extends Interaction {
     }
 
     /**
+     * Returns whether the anchor scroll animation should be triggered for the
+     * given target element.
+     *
+     * @param {HTMLElement} anchorEl - The scroll target element.
+     * @returns {string|boolean}
+     */
+    shouldScroll(anchorEl) {
+        return anchorEl?.dataset.anchor;
+    }
+
+    /**
      * Automatically opens the specific accordion item and closes the others.
      *
      * @param {HTMLElement} anchorEl - The accordion item element to handle.
@@ -69,7 +80,7 @@ export class AnchorSlide extends Interaction {
         // Escape special characters to make the selector work.
         hash = "#" + CSS.escape(hash.substring(1));
         const anchorEl = this.el.ownerDocument.querySelector(hash);
-        const scrollValue = anchorEl?.dataset.anchor;
+        const scrollValue = this.shouldScroll(anchorEl);
         // No need to scroll when target is _blank as it should open in new tab
         if (!anchorEl || !scrollValue || this.el.target === "_blank") {
             return;
