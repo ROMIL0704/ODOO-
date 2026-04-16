@@ -238,6 +238,7 @@ export class FormatPlugin extends Plugin {
 
     removeAllFormats() {
         const targetedNodes = this.dependencies.selection.getTargetedNodes();
+        this.trigger("on_remove_all_formats_handlers", targetedNodes);
         this.removeFormats(Object.keys(formatsSpecs), targetedNodes);
         this.trigger("on_all_formats_removed_handlers");
         this.dependencies.history.addStep();
@@ -389,7 +390,8 @@ export class FormatPlugin extends Plugin {
             while (
                 parentNode &&
                 !isBlock(parentNode) &&
-                !this.dependencies.split.isUnsplittable(parentNode) &&
+                (!this.dependencies.split.isUnsplittable(parentNode) ||
+                    parentNode.dataset.textEffect) &&
                 (parentNode.classList.length === 0 || isClassListSplittable(parentNode.classList))
             ) {
                 const isUselessZws =
@@ -732,7 +734,10 @@ export class FormatPlugin extends Plugin {
 
 function getOrCreateSpan(node, ancestors) {
     const document = node.ownerDocument;
-    const span = ancestors.find((element) => element.tagName === "SPAN" && element.isConnected);
+    const span = ancestors.find(
+        (element) =>
+            element.tagName === "SPAN" && element.isConnected && !element.dataset.textEffect
+    );
     const lastInlineAncestor = ancestors.findLast(
         (element) => !isBlock(element) && element.isConnected
     );
