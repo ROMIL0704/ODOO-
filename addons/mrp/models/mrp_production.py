@@ -3156,6 +3156,11 @@ class MrpProduction(models.Model):
         self.qty_producing = 0
         self._set_qty_producing(False)
 
+    def action_reset_component_quantity(self):
+        self.ensure_one()
+        for move in self.move_raw_ids.filtered(lambda m: not m.manual_consumption and m.quantity != m.product_uom_qty):
+            move.quantity = move.product_uom_qty
+
     def _track_log_get_default_subtype(self, track_init_values):
         self.ensure_one()
         if 'state' in track_init_values and self.state == 'confirmed':
