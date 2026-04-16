@@ -247,23 +247,17 @@ class AccountMove(models.Model):
     def _l10n_es_edi_facturae_get_corrective_data(self):
         self.ensure_one()
         if self.move_type.endswith('refund'):
-            if not self.reversed_entry_id:
-                raise UserError(_("The credit note/refund appears to have been issued manually. For the purpose of "
-                                  "generating a Facturae document, it's necessary that the credit note/refund is created "
-                                  "directly from the associated invoice/bill."))
-
-            refunded_invoice = self.env['account.move'].browse(self._l10n_es_edi_facturae_get_refunded_invoices()[self.id])
-            tax_period = refunded_invoice._l10n_es_edi_facturae_get_tax_period()
+            refunded_invoice = self.env['account.move'].browse(self._l10n_es_edi_facturae_get_refunded_invoices()[self.id]).name or self.original_invoice_credited
 
             reason_code = self.l10n_es_edi_facturae_reason_code or '10'
             reason_description = SPANISH_CREDIT_REASON_TYPE[reason_code]
             return {
-                'refunded_invoice_record': self.original_invoice_credited,
+                'refunded_invoice_record': refunded_invoice,
                 'ReasonCode': reason_code,
                 'Reason': reason_description,
                 'TaxPeriod': {
-                    'StartDate': tax_period.get('start'),
-                    'EndDate': tax_period.get('end'),
+                    'StartDate': self.l10n_es_invoicing_period_start_date,
+                    'EndDate': self.l10n_es_invoicing_period_end_date,
                 }
             }
         return {}
@@ -917,8 +911,10 @@ class AccountMove(models.Model):
             })
         return print_items
 
-    def create(self, vals_list):
-        moves = super().create(vals_list)
-        for move in moves.filtered(lambda m: m.move_type in ['out_refund', 'in_refund']):
-            move.original_invoice_credited = move.reversed_entry_id.name
-        return moves
+    def _reverse_moves(self, default_values_list=None, cancel=False):
+        default_values_list = list(default_values_list or [{} for _ in self])
+        for move, vals in zip(self, default_values_list):
+            vals.setdefault('original_invoice_credited', move.name or False)
+            vals.setdefault('l10n_es_invoicing_period_start_date', move._l10n_es_edi_facturae_get_tax_period()['start'] or False)
+            vals.setdefault('l10n_es_invoicing_period_end_date', move._l10n_es_edi_facturae_get_tax_period()['end'] or False)
+        return super()._reverse_moves(default_values_list=default_values_list, cancel=cancel)
