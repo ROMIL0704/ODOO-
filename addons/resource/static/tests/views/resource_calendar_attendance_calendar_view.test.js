@@ -17,6 +17,7 @@ import {
 } from "@web/../tests/views/calendar/calendar_test_helpers";
 import { defineResourceModels } from "../resource_test_helpers";
 import { ResourceCalendarAttendance } from "../mock_server/mock_models/resource_calendar_attendance";
+import { waitFor } from "@odoo/hoot-dom";
 
 defineResourceModels();
 beforeEach(async () => {
@@ -45,6 +46,7 @@ test(`resource calendar week multi select creation`, async () => {
         type: "calendar",
         context: { default_calendar_id: 1 },
     });
+    await animationFrame();
     const { drop, moveTo } = await drag(".fc-day[data-date='2025-01-01'] .fc-daygrid-day-events");
     await moveTo(".fc-day[data-date='2025-01-03'] .fc-daygrid-day-events");
     await animationFrame();
@@ -89,6 +91,7 @@ test(`resource calendar week daygrid to timegrid`, async () => {
         resModel: "resource.calendar.attendance",
         type: "calendar",
     });
+    await animationFrame();
     expect(".fc-timegrid-event").toHaveCount(0, {
         message: "No not duration_based attendance exists at mount time",
     });
@@ -125,6 +128,7 @@ test(`resource calendar week timegrid to daygrid`, async () => {
         resModel: "resource.calendar.attendance",
         type: "calendar",
     });
+    await animationFrame();
     expect(".fc-timegrid-event").toHaveCount(1, {
         message: "The preloaded time-based attendance should appear in timegrid",
     });
@@ -150,8 +154,10 @@ test(`resource calendar week simple click on empty slot in timegrid`, async () =
         resModel: "resource.calendar.attendance",
         type: "calendar",
     });
+    await animationFrame();
     await click(".fc-timegrid-slot-lane[data-time='10:00:00']");
     await animationFrame();
+    await waitFor(".o_cw_popover")
     expect("div[name=hour_from] input").toHaveValue(10, { message: "Click origin" });
     expect("div[name=hour_to] input").toHaveValue(11, {
         message: "It should create a record of 1 hour by default",
@@ -181,6 +187,7 @@ test(`resource calendar week move and resize event`, async () => {
         resModel: "resource.calendar.attendance",
         type: "calendar",
     });
+    await animationFrame();
     await moveEventToTime(1, "2025-01-01 12:00:00");
     await animationFrame();
     await resizeEventToTime(1, "2025-01-01 16:00:00");
@@ -220,11 +227,10 @@ test(`resource calendar week move recurrent event opens popover with multiple sa
         resModel: "resource.calendar.attendance",
         type: "calendar",
     });
+    await animationFrame();
     await moveEventToTime(1, "2025-01-01 14:00:00");
     await animationFrame();
-    expect(".o_cw_popover").toBeDisplayed({
-        message: "Dragging a recurrent record should open the popover",
-    });
+    await waitFor(".o_cw_popover")
     expect(".popover-footer .o-dropdown-caret:contains('Save')").toHaveCount(1, {
         message: "Save should be a dropdown (multiple options) for a recurrent record",
     });
@@ -236,6 +242,59 @@ test(`resource calendar week move recurrent event opens popover with multiple sa
     expect(".o-dropdown-item").toHaveCount(2, {
         message: "Save dropdown should offer multiple options for a recurrent record",
     });
+    await click(".popover-footer .btn:contains('Discard')");
+    await animationFrame();
+});
+
+test.tags("desktop");
+test(`resource calendar week resize recurrent event opens popover with multiple save options`, async () => {
+    ResourceCalendarAttendance._records = [{
+        id: 1,
+        calendar_id: 1,
+        date: "2025-01-01",
+        hour_from: 10,
+        hour_to: 12,
+        duration_based: false,
+        recurrency: true,
+        recurrency_interval: 1,
+        recurrency_type: "weeks",
+        recurrency_end_type: "forever",
+    }];
+    onRpc("resource.calendar", "get_attendances", () => [{
+        id: 1,
+        calendar_id: 1,
+        date: "2025-01-01",
+        hour_from: 10,
+        hour_to: 12,
+        duration_hours: 2,
+        duration_based: false,
+        recurrency: true,
+        recurrency_interval: 1,
+        recurrency_type: "weeks",
+        recurrency_end_type: "forever",
+        other_dates: [],
+    }]);
+    await mountView({
+        resModel: "resource.calendar.attendance",
+        type: "calendar",
+    });
+    await animationFrame();
+    await resizeEventToTime(1, "2025-01-01 16:00:00");
+    await animationFrame();
+    await waitFor(".o_cw_popover")
+    expect(".popover-footer .o-dropdown-caret:contains('Save')").toHaveCount(1, {
+        message: "Save should be a dropdown (multiple options) for a recurrent record",
+    });
+    expect(".popover-footer .btn:contains('Discard')").toHaveCount(1, {
+        message: "Discard button should be shown (record is dirty after the drag)",
+    });
+    await click(".popover-footer .o-dropdown-caret:contains('Save')");
+    await animationFrame();
+    expect(".o-dropdown-item").toHaveCount(2, {
+        message: "Save dropdown should offer multiple options for a recurrent record",
+    });
+    await click(".popover-footer .btn:contains('Discard')");
+    await animationFrame();
 });
 
 test.tags("desktop");
@@ -244,8 +303,12 @@ test(`resource calendar week select in timegrid`, async () => {
         resModel: "resource.calendar.attendance",
         type: "calendar",
     });
+    await animationFrame();
     await selectTimeRange("2025-01-01 10:00:00", "2025-01-01 12:00:00");
     await animationFrame();
+    await waitFor(".o_cw_popover")
     expect("div[name=hour_from] input").toHaveValue(10);
     expect("div[name=hour_to] input").toHaveValue(12);
+    await click(".popover-footer .btn:contains('Discard')");
+    await animationFrame();
 });

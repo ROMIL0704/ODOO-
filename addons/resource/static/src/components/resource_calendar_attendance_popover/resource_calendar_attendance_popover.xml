@@ -50,7 +50,7 @@
                                 Save
                             </button>
                             <button class="btn btn-sm btn-secondary ms-auto"
-                                    t-if="record.dirty"
+                                    t-if="record.dirty || !record.resId"
                                     t-on-click="onDiscard.bind(this, record)">
                                 Discard
                             </button>

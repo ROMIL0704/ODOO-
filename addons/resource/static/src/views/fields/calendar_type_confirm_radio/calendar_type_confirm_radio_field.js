@@ -51,4 +51,4 @@ export const calendarTypeConfirmRadioField = {
     displayName: _t("Confirm the calendar type change"),
 };
 
-registry.category("fields").add("calendar_type_confirm_radio", calendarTypeConfirmRadioField);
+registry.category("fields").add("form.calendar_type_confirm_radio", calendarTypeConfirmRadioField);

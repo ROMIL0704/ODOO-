@@ -28,6 +28,8 @@ export class ResourceCalendarAttendancePopover extends Component {
         archInfo: { type: Object },
         context: { type: Object },
         delta: { type: Object, optional: true },
+        startDelta: { type: Object, optional: true },
+        endDelta: { type: Object, optional: true },
         isAllDay: { type: Boolean, optional: true },
     };
 
@@ -71,20 +73,27 @@ export class ResourceCalendarAttendancePopover extends Component {
                 onRootLoaded: (root) => {
                     root.canSaveOnUpdate = false;
                     if (this.props.delta) {
-                        const start = this.getDateWithDelta(this.props.startOcurrenceDateTime)
+                        const start = this.props.startOcurrenceDateTime.plus(this.props.delta)
                         if (this.props.isAllDay) {
                             root.update({
                                 date: start,
                                 duration_based: true,
                             });
                         } else {
-                            const end = this.getDateWithDelta(this.props.endOcurrenceDateTime)
+                            const end = this.props.endOcurrenceDateTime.plus(this.props.delta)
                             root.update({
                                 date: start,
                                 hour_from: start.hour + start.minute / 60,
                                 hour_to: end.hour + end.minute / 60,
                             });
                         }
+                    } else if (this.props.startDelta && this.props.endDelta) {
+                        const start = this.props.startOcurrenceDateTime.plus(this.props.startDelta)
+                        const end = this.props.endOcurrenceDateTime.plus(this.props.endDelta)
+                        root.update({
+                            hour_from: start.hour + start.minute / 60,
+                            hour_to: end.hour + end.minute / 60,
+                        });
                     }
                 },
                 onRecordChanged: (record, changes) => {
@@ -134,7 +143,7 @@ export class ResourceCalendarAttendancePopover extends Component {
     }
 
     onDiscard(record) {
-        if (this.props.delta) {
+        if (this.props.delta || this.props.startDelta || this.props.endDelta || !record.resId) {
             this.props.close();
         } else {
             record.discard();

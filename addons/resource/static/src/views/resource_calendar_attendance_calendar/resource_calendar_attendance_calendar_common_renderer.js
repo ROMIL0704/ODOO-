@@ -57,14 +57,30 @@ export class ResourceCalendarAttendanceCalendarCommonRenderer extends CalendarCo
         super.onEventDragStart(...arguments);
     }
 
-    onEventResize(info) {
-        const res = super.onEventResize(...arguments)
-        return res;
-    }
-
     onEventResizeStart(info) {
         this.popover.close();
         super.onEventResizeStart(...arguments);
+    }
+
+    onEventResize(info) {
+        const record = this.props.model.records[info.event.id];
+        if (record.rawRecord.recurrency) {
+            this.fc.api.unselect();
+            const dropTarget = document.elementFromPoint(
+                info.jsEvent.clientX,
+                info.jsEvent.clientY
+            );
+            dropTarget.fcSeg = info.el.fcSeg
+            record.startDelta = info.startDelta;
+            record.endDelta = info.endDelta;
+            this.openPopover(dropTarget, record);
+            this.highlightEvent(info.event, "fc-event-mirror");
+            this.popoverPromise.promise.then(() => {
+                this.props.model.load()
+            });
+        } else {
+            super.onEventResize(...arguments);
+        }
     }
 
     async onEventDrop(info) {
@@ -170,6 +186,8 @@ export class ResourceCalendarAttendanceCalendarCommonRenderer extends CalendarCo
             archInfo: this.resourceCalendarAttendancePopoverService.archInfo,
             context: this.props.model.meta.context,
             delta: record?.delta,
+            startDelta: record?.startDelta,
+            endDelta: record?.endDelta,
             isAllDay: record?.isAllDay,
         };
     }

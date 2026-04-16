@@ -108,6 +108,11 @@ class ResourceCalendarAttendance(models.Model):
         "The recurrency interval should be greater than 0",
     )
 
+    _check_count = models.Constraint(
+        "CHECK(recurrency IS NOT TRUE OR recurrency_end_type != 'times' OR recurrency_count > 0)",
+        "The recurrency count should be greater than 0",
+    )
+
     _check_recurrency_until = models.Constraint(
         "CHECK(recurrency_until IS NULL OR recurrency_until >= date)",
         "A recurrency should finish after the first occurence",
@@ -326,7 +331,7 @@ class ResourceCalendarAttendance(models.Model):
                 case 'date' if attendance.recurrency_until == date.max:
                     attendance.recurrency_until = date.today()
                 case 'times' if attendance.date and attendance.recurrency_type and attendance.recurrency_interval and attendance.recurrency_count:
-                    attendance.recurrency_until = attendance.date + timedelta(**{attendance.recurrency_type: attendance.recurrency_interval * attendance.recurrency_count})
+                    attendance.recurrency_until = attendance.date + timedelta(**{attendance.recurrency_type: attendance.recurrency_interval * (attendance.recurrency_count - 1)})
                 case 'forever':
                     attendance.recurrency_until = date.max
 

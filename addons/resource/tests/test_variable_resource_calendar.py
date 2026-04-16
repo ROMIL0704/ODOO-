@@ -377,3 +377,19 @@ class TestVariableResourceCalendar(TransactionCase):
             'date': date(2025, 1, 5),
             'recurrency_until': date(2025, 1, 5),
         })
+
+    def test_recurrency_count_one_occurrence(self):
+        """Test that setting recurrency_count to 1 computes recurrency_until equal to the attendance date."""
+        attendance = self.env["resource.calendar.attendance"].create({
+            'calendar_id': self.variable_calendar.id,
+            'date': date(2025, 3, 10),
+            'hour_from': 8,
+            'hour_to': 12,
+            'recurrency': True,
+            'recurrency_interval': 1,
+            'recurrency_type': 'weeks',
+            'recurrency_end_type': 'times',
+            'recurrency_count': 1,
+        })
+        self.assertEqual(attendance.recurrency_until, date(2025, 3, 10),
+            "With 1 occurrence, recurrency_until should equal the attendance date")
