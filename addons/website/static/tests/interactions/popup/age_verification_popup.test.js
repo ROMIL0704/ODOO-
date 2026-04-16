@@ -3,6 +3,8 @@ import { animationFrame, tick } from "@odoo/hoot-dom";
 import { mockDate } from "@odoo/hoot-mock";
 import { setupInteractionWhiteList, startInteractions } from "@web/../tests/public/helpers";
 import { contains, defineStyle } from "@web/../tests/web_test_helpers";
+import { registry } from "@web/core/registry";
+import { startInteractionsWithSnippet } from "../../helpers";
 
 setupInteractionWhiteList("website.age_verification_popup");
 beforeEach(() => defineStyle(/* css */ `* { transition: none !important; }`));
@@ -12,72 +14,55 @@ describe.current.tags("interaction_dev");
 const modalSelector = "#sAgeVerificationPopup .modal";
 const modalErrorMessageSelector = `${modalSelector} #verification_error span`;
 
-/**
- * Generate age verification popup template.
- *
- * @param {Object} [options]
- * @param {string} [options.confirmationType="yes_or_no"]
- * @param {number} [options.minAge=18]
- * @returns {string} Age verification popup template
- */
-function getAgeVerificationTemplate({ confirmationType = "yes_or_no", minAge = 18 } = {}) {
-    const TEMPLATES = {
-        yes_or_no: `
-            <div>
-                <a href="#" class="o_age_verification_btn o_age_verification_yes_btn oe_unremovable">Yes</a>
-                <a href="#" class="o_age_verification_btn o_age_verification_no_btn oe_unremovable">No</a>
-            </div>
-        `,
-        birth_year: `
-            <div>
-                <input
-                    type="number"
-                    class="form-control"
-                    name="age_verification_birth_year"
-                    min="1900"
-                    placeholder="Enter your birth year"/>
-                <a href="#" class="o_age_verification_btn o_age_verification_year_btn oe_unremovable">Verify</a>
-            </div>
-        `,
-        birth_date: `
-            <div>
-                <div class="input-group">
-                    <input
-                        type="text"
-                        class="form-control"
-                        name="age_verification_birth_date"
-                        placeholder="Enter your birth date"/>
-                    <div><i class="fa fa-calendar"></i></div>
-                </div>
-                <p><a href="#" class="o_age_verification_btn o_age_verification_date_btn oe_unremovable">Verify</a></p>
-            </div>
-        `,
-    };
-
-    return `
-        <div class="s_popup s_age_verification_popup o_snippet_invisible" data-vcss="001" id="sAgeVerificationPopup" data-invisible="1">
-            <div class="modal fade s_popup_middle" tabindex="-1" role="dialog"
-                data-bs-focus="false" data-bs-backdrop="false" data-bs-keyboard="false"
-                data-min-age="${minAge}" data-blur-background="true" data-show-after="0" data-display="afterDelay" data-consents-duration="30">
-                <div class="modal-dialog">
-                    <div class="modal-content oe_structure">
-                        <section>
-                            <div id="verification_error" class="d-none">
-                                <span>You must be older to continue!</span>
-                            </div>
-                            <div>
-                                <h2>Are you 18 years or older?</h2>
-                                <p>Our services are available only to adults of legal age.</p>
-                            </div>
-                            <div id="age_confirmation_block" class="row">
-                                ${TEMPLATES[confirmationType]}
-                            </div>
-                        </section>
-                    </div>
-                </div>
-            </div>
+const TEMPLATES = {
+    yes_or_no: `
+        <div>
+            <a href="#" class="o_age_verification_btn o_age_verification_yes_btn oe_unremovable">Yes</a>
+            <a href="#" class="o_age_verification_btn o_age_verification_no_btn oe_unremovable">No</a>
         </div>
-    `;
+    `,
+    birth_year: `
+        <div>
+            <input
+                type="number"
+                class="form-control"
+                name="age_verification_birth_year"
+                min="1900"
+                placeholder="Enter your birth year"/>
+            <a href="#" class="o_age_verification_btn o_age_verification_year_btn oe_unremovable">Verify</a>
+        </div>
+    `,
+    birth_date: `
+        <div>
+            <div class="input-group">
+                <input
+                    type="text"
+                    class="form-control"
+                    name="age_verification_birth_date"
+                    placeholder="Enter your birth date"/>
+                <div><i class="fa fa-calendar"></i></div>
+            </div>
+            <p><a href="#" class="o_age_verification_btn o_age_verification_date_btn oe_unremovable">Verify</a></p>
+        </div>
+    `,
+};
+
+
+function addAgeVerificationSnippetPreprocessor({ minAge = 18, confirmationType }) {
+    registry
+        .category("html_builder.snippetsPreprocessor")
+        .add("test_snippets", function (namespace, snippets) {
+            const ageVerificationPopupEl = snippets.querySelector(
+                "[data-snippet='s_age_verification_popup']"
+            );
+            console.log(ageVerificationPopupEl);
+            console.log(2);
+            ageVerificationPopupEl.querySelector(".modal").dataset.minAge = minAge;
+            if (confirmationType) {
+                ageVerificationPopupEl.querySelector("#age_confirmation_block").innerHtml =
+                    TEMPLATES[confirmationType];
+            }
+        });
 }
 
 /**
@@ -89,7 +74,8 @@ function getAgeVerificationTemplate({ confirmationType = "yes_or_no", minAge = 1
  * @returns {Promise<{ core: InteractionService }>}
  */
 async function setupAgeVerificationPopup(options) {
-    const { core } = await startInteractions(getAgeVerificationTemplate(options));
+    addAgeVerificationSnippetPreprocessor(options);
+    const { core } = await startInteractionsWithSnippet("s_age_verification_popup");
     await tick();
     await animationFrame();
     expect(core.interactions).toHaveLength(1);
