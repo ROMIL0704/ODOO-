@@ -17,7 +17,7 @@ class TestSearch(TransactionCase):
         # are by default excluded from the searches and to provide a second
         # `order` argument.
 
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
         c = Partner.create({'name': 'test_search_order_C'})
         d = Partner.create({'name': 'test_search_order_D', 'active': False})
         a = Partner.create({'name': 'test_search_order_A'})
@@ -61,16 +61,16 @@ class TestSearch(TransactionCase):
         id_desc_active_desc = Partner.search([('name', 'like', 'test_search_order%'), '|', ('active', '=', True), ('active', '=', False)], order="id desc, active desc")
         self.assertEqual([e, ab, b, a, d, c], list(id_desc_active_desc), "Search with 'ID DESC, ACTIVE DESC' order failed.")
 
-        a.ref = "ref1"
-        c.ref = "ref2"
+        a.function = "function1"
+        c.function = "function2"
         ids = (a | b | c).ids
         for order, result in [
-            ('ref', a | c | b),
-            ('ref desc', b | c | a),
-            ('ref asc nulls first', b | a | c),
-            ('ref asc nulls last', a | c | b),
-            ('ref desc nulls first', b | c | a),
-            ('ref desc nulls last', c | a | b)
+            ('function', a | c | b),
+            ('function desc', b | c | a),
+            ('function asc nulls first', b | a | c),
+            ('function asc nulls last', a | c | b),
+            ('function desc nulls first', b | c | a),
+            ('function desc nulls last', c | a | b)
         ]:
             with self.subTest(order):
                 self.assertEqual(
@@ -78,8 +78,8 @@ class TestSearch(TransactionCase):
                     result.mapped('name'))
 
         # sorting by an m2o should alias to the natural order of the m2o
-        self.patch_order('res.country', 'phone_code')
-        a.country_id, c.country_id = self.env['res.country'].create([{
+        self.patch_order('test_orm.country', 'phone_code')
+        a.country_id, c.country_id = self.env['test_orm.country'].create([{
             'name': "Country 1",
             'code': 'C1',
             'phone_code': '01',
@@ -104,7 +104,7 @@ class TestSearch(TransactionCase):
 
         # NULLS applies to the m2o itself, not its sub-fields, so a null `phone_code`
         # will sort normally (larger than non-null codes)
-        b.country_id = self.env['res.country'].create({'name': "Country X", 'code': 'C3'})
+        b.country_id = self.env['test_orm.country'].create({'name': "Country X", 'code': 'C3'})
 
         for order, result in [
             ('country_id', a | c | b),
@@ -121,7 +121,7 @@ class TestSearch(TransactionCase):
 
         # a field DESC should reverse the nested behaviour (and thus the inner
         # NULLS clauses), but the outer NULLS clause still has no effect
-        self.patch_order('res.country', 'phone_code NULLS FIRST')
+        self.patch_order('test_orm.country', 'phone_code NULLS FIRST')
         for order, result in [
             ('country_id', b | a | c),
             ('country_id desc', c | a | b),
@@ -177,8 +177,12 @@ class TestSearch(TransactionCase):
         self.assertEqual(user_ids, expected_ids, 'search on res_users did not provide expected ids or expected order')
 
     def test_11_indirect_inherits_m2o_order(self):
+        # TODO (rugo) ir.cron -> m2o -> res.users (_order = name)
+
         Cron = self.env['ir.cron']
         Users = self.env['res.users']
+
+        self.patch_order('ir.cron', 'id')
 
         user_ids = {}
         cron_ids = {}
@@ -191,6 +195,8 @@ class TestSearch(TransactionCase):
         self.assertEqual(ids, expected_ids)
 
     def test_12_m2o_order_loop_self(self):
+        # TODO (rugo) ir.module.category -> m2o -> ir.module.category
+
         Cats = self.env['ir.module.category']
         cat_ids = {}
         def create(name, **kw):
@@ -242,11 +248,11 @@ class TestSearch(TransactionCase):
         # not have an active field
         self.addCleanup(self.registry.reset_changes) # reset the registry to avoid polluting other tests
 
-        model_country = self.env['res.country']
+        model_country = self.env['test_orm.country']
         self.assertNotIn('active', model_country._fields)  # just in case someone adds the active field in the model
         self.env['ir.model.fields'].create({
             'name': 'x_active',
-            'model_id': self.env.ref('base.model_res_country').id,
+            'model_id': self.env.ref('test_orm.model_test_orm_country').id,
             'ttype': 'boolean',
         })
         self.assertEqual('x_active', model_country._active_name)
@@ -259,7 +265,7 @@ class TestSearch(TransactionCase):
         self.assertIn(country_ussr, ussr_search, "Search with active_test on a custom x_active field failed")
 
     def test_21_search_count(self):
-        Partner = self.env['res.partner']
+        Partner = self.env['test_orm.partner']
         count_partner_before = Partner.search_count([])
         partners = Partner.create([
             {'name': 'abc'},
@@ -271,14 +277,16 @@ class TestSearch(TransactionCase):
         self.assertEqual(3, Partner.search_count([], limit=3))
 
     def test_22_like_folding(self):
-        Model = self.env['res.country']
+        Model = self.env['test_orm.country']
+
+        self.patch_order('test_orm.country', 'name, id')
 
         # there is just one query for the first search as it matches all
         # the second search does not run, because the domain is False
         with self.assertQueries(["""
-            SELECT "res_country"."id"
-            FROM "res_country"
-            ORDER BY "res_country"."name"->>%s, "res_country"."id"
+            SELECT "test_orm_country"."id"
+            FROM "test_orm_country"
+            ORDER BY "test_orm_country"."name", "test_orm_country"."id"
         """]):
             Model.search([('code', 'ilike', '')])
             Model.search([('code', 'not ilike', '')])

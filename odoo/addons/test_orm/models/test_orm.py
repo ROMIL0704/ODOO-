@@ -253,18 +253,6 @@ class TestOrmEmailmessage(models.Model):
     active = fields.Boolean('Active Message', related='message.active', store=True, related_sudo=False)
 
 
-class TestOrmPartner(models.Model):
-    """
-    Simplified model for partners. Having a specific model avoids all the
-    overrides from other modules that may change which fields are being read,
-    how many queries it takes to use that model, etc.
-    """
-    _name = 'test_orm.partner'
-    _description = 'Discussion Partner'
-
-    name = fields.Char(string='Name')
-
-
 class TestOrmMulti(models.Model):
     """ Model for testing multiple onchange methods in cascade that modify a
         one2many field several times.
@@ -273,7 +261,7 @@ class TestOrmMulti(models.Model):
     _description = 'Test ORM Multi'
 
     name = fields.Char(related='partner.name', readonly=True)
-    partner = fields.Many2one('res.partner')
+    partner = fields.Many2one('test_orm.partner')
     lines = fields.One2many('test_orm.multi.line', 'multi')
     partners = fields.One2many(related='partner.child_ids')
     tags = fields.Many2many('test_orm.multi.tag', domain=[('name', 'ilike', 'a')])
@@ -354,49 +342,6 @@ class TestOrmCreativeworkMovie(models.Model):
     editions = fields.One2many(
         'test_orm.creativework.edition', 'res_id', domain=[('res_model', '=', 'test_orm.creativework.movie')],
     )
-
-
-class TestOrmMixed(models.Model):
-    _name = 'test_orm.mixed'
-    _description = 'Test ORM Mixed'
-
-    foo = fields.Char()
-    text = fields.Text()
-    truth = fields.Boolean()
-    count = fields.Integer()
-    number = fields.Float(digits=(10, 2), default=3.14)
-    number2 = fields.Float(digits='ORM Precision')
-    date = fields.Date()
-    moment = fields.Datetime()
-    now = fields.Datetime(compute='_compute_now')
-    lang = fields.Selection(string='Language', selection='_get_lang')
-    reference = fields.Reference(string='Related Document',
-        selection='_reference_models')
-    comment0 = fields.Html()
-    comment1 = fields.Html(sanitize=False)
-    comment2 = fields.Html(sanitize_attributes=True, strip_classes=False)
-    comment3 = fields.Html(sanitize_attributes=True, strip_classes=True)
-    comment4 = fields.Html(sanitize_attributes=True, strip_style=True)
-    comment5 = fields.Html(sanitize_overridable=True, sanitize_attributes=False)
-
-    currency_id = fields.Many2one('res.currency', default=lambda self: self.env.ref('base.EUR'))
-    amount = fields.Monetary()
-
-    def _compute_now(self):
-        # this is a non-stored computed field without dependencies
-        for message in self:
-            message.now = fields.Datetime.now()
-
-    @api.model
-    def _get_lang(self):
-        return self.env['res.lang'].get_installed()
-
-    @api.model
-    def _reference_models(self):
-        models = self.env['ir.model'].sudo().search([('state', '!=', 'manual')])
-        return [(model.model, model.name)
-                for model in models
-                if not model.model.startswith('ir.')]
 
 
 class DomainBool(models.Model):
@@ -1418,14 +1363,6 @@ class TestOrmModel_Parent_M2o(models.Model):
     def _compute_cost(self):
         for record in self:
             record.cost = sum(child.cost for child in record.child_ids)
-
-
-class TestOrmCountry(models.Model):
-    _name = 'test_orm.country'
-    _description = 'Country, ordered by name'
-    _order = 'name, id'
-
-    name = fields.Char()
 
 
 class TestOrmCity(models.Model):
