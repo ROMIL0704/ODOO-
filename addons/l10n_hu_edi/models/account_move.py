@@ -114,6 +114,15 @@ class AccountMove(models.Model):
         compute='_compute_message_html',
     )
 
+    def write(self, vals):
+        result = super().write(vals)
+        if 'delivery_date' in vals:
+            # Duplicated from _compute_invoice_currency_rate
+            for move in self.filtered(lambda m: m.country_code == 'HU'):
+                if move.is_invoice(include_receipts=True):
+                    move.invoice_currency_rate = move.expected_currency_rate
+        return result
+
     # === Constraints === #
 
     @api.constrains('l10n_hu_edi_state', 'state')
@@ -134,6 +143,11 @@ class AccountMove(models.Model):
         if self.country_code == 'HU' and self.delivery_date:
             return self.delivery_date
         return super()._get_invoice_currency_rate_date()
+
+    def _get_rate_defining_field_name(self):
+        if self.country_code == 'HU' and self.delivery_date:
+            return 'delivery_date'
+        return super()._get_rate_defining_field_name()
 
     @api.depends('l10n_hu_edi_messages')
     def _compute_message_html(self):
