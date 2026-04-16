@@ -70,6 +70,7 @@ class AccountMove(models.Model):
             latest_doc = sorted_docs[:1]
             accepted_docs = sorted_docs.filtered(lambda d: d.state in ('accepted', 'accepted_with_errors'))
             move.l10n_es_edi_csv = accepted_docs[:1].csv
+
             if latest_doc.state in ('accepted', 'accepted_with_errors'):
                 move.l10n_es_edi_sii_state = 'sent'
                 move.l10n_es_edi_sii_error = latest_doc.response_message if latest_doc.state == 'accepted_with_errors' else False
@@ -78,7 +79,7 @@ class AccountMove(models.Model):
                 move.l10n_es_edi_sii_error = False
             else:
                 move.l10n_es_edi_sii_state = 'sent' if accepted_docs else 'to_send'
-                move.l10n_es_edi_sii_error = latest_doc.response_message if latest_doc.state == 'rejected' else False
+                move.l10n_es_edi_sii_error = latest_doc.response_message
 
     @api.depends('move_type', 'company_id', 'invoice_line_ids.tax_ids')
     def _compute_l10n_es_edi_is_required(self):
@@ -161,12 +162,18 @@ class AccountMove(models.Model):
         # It will also avoid the move to be sent by different parallel transactions
         self._l10n_es_sii_lock_move()
 
+        target_state = 'to_cancel' if cancel else 'to_send'
+
+        document = self.l10n_es_edi_sii_document_ids.filtered(lambda d: d.state == target_state)[:1]
+        if not document:
+            document = self.env['l10n_es_edi_sii.document'].sudo().create({
+                'move_id': self.id,
+                'state': target_state,
+            })
+
         errors = self._l10n_es_sii_check_move_configuration()
         if errors:
-            self.env['l10n_es_edi_sii.document'].sudo().create({
-                'move_id': self.id,
-                'is_cancel': cancel,
-                'state': 'rejected',
+            document.sudo().write({
                 'response_message': Markup("%s<br/>%s") % (
                     self.env._("Invalid invoice configuration:"),
                     Markup("<br/>").join(errors)
@@ -175,12 +182,6 @@ class AccountMove(models.Model):
             return False
 
         communication_type = self.l10n_es_edi_csv and not cancel and 'A1' or 'A0'
-        document = self.env['l10n_es_edi_sii.document'].sudo().create({
-            'move_id': self.id,
-            'is_cancel': cancel,
-            'state': 'to_send',
-        })
-
         info_list = self._l10n_es_edi_get_invoices_info()
 
         # Trigger the document model to handle the actual sending
@@ -190,9 +191,6 @@ class AccountMove(models.Model):
         if result and result.get('error_1117') and not self.env.context.get('error_1117'):
             document.sudo().unlink()
             return self.with_context(error_1117=True)._send_l10n_es_sii_document(cancel=cancel)
-
-        if document.state in ('accepted', 'accepted_with_errors', 'cancelled', 'rejected'):
-            self.l10n_es_edi_sii_document_ids.filtered(lambda d: d.state == 'rejected').sudo().unlink()
 
         return True
 

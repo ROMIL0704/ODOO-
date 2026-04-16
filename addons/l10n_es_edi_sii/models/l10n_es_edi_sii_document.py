@@ -32,15 +32,12 @@ class L10nEsEdiSiiDocument(models.Model):
         comodel_name='res.company',
         related='move_id.company_id',
     )
-    is_cancel = fields.Boolean(
-        string="Is a Cancellation",
-    )
     state = fields.Selection(
         selection=[
             ('to_send', "To Send"),
             ('accepted', "Accepted"),
             ('accepted_with_errors', "Accepted with Errors"),
-            ('rejected', "Rejected"),
+            ('to_cancel', "To Cancel"),
             ('cancelled', "Cancelled"),
         ],
         string="State",
@@ -79,7 +76,7 @@ class L10nEsEdiSiiDocument(models.Model):
             if doc.attachment_id:
                 doc.sii_json_file = base64.b64encode(doc.attachment_id.raw).decode('utf-8')
             else:
-                communication_type = 'A1' if doc.move_id.l10n_es_edi_csv and not doc.is_cancel else 'A0'
+                communication_type = 'A1' if doc.move_id.l10n_es_edi_csv and doc.state != 'to_cancel' else 'A0'
                 header = {
                     'IDVersionSii': '1.1',
                     'Titular': {
@@ -147,7 +144,6 @@ class L10nEsEdiSiiDocument(models.Model):
             'res_id': self.move_id.id,
         })
         self.sudo().write({'attachment_id': attachment.id})
-        return attachment
 
     # -------------------------------------------------------------------------
     # WEB SERVICE LOGIC
@@ -172,7 +168,7 @@ class L10nEsEdiSiiDocument(models.Model):
             return {'error_1117': True}
 
         if success:
-            state = 'cancelled' if self.is_cancel else 'accepted'
+            state = 'cancelled' if self.state == 'to_cancel' else 'accepted'
             if response_data.get('accepted_with_errors'):
                 state = 'accepted_with_errors'
 
@@ -196,18 +192,12 @@ class L10nEsEdiSiiDocument(models.Model):
             response_msg = response_data.get('response_message', self.env._('Unknown Error'))
 
             self.sudo().write({
-                'state': 'rejected',
                 'response_message': response_msg,
             })
 
             self.move_id.message_post(
                 body=self.env._("The document was rejected by SII with the following error: %s") % response_msg
             )
-
-        previously_rejected = self.move_id.l10n_es_edi_sii_document_ids.filtered(
-            lambda d: d.state == 'rejected' and d.id != self.id
-        )
-        previously_rejected.sudo().unlink()
 
         return {'success': success, 'state': self.state}
 
@@ -232,7 +222,7 @@ class L10nEsEdiSiiDocument(models.Model):
                 if company.l10n_es_sii_test_env and connection_vals.get('test_url'):
                     serv._binding_options['address'] = connection_vals['test_url']
 
-                if self.is_cancel:
+                if self.state == 'to_cancel':
                     if is_sale:
                         res = serv.AnulacionLRFacturasEmitidas(header, info_list)
                     else:
@@ -279,7 +269,7 @@ class L10nEsEdiSiiDocument(models.Model):
             elif (
                 (respl_dict.get('RegistroDuplicado') and respl.RegistroDuplicado.EstadoRegistro == 'Correcta')
                 or
-                (self.is_cancel and respl_dict.get('CodigoErrorRegistro') == 3001)
+                (self.state == 'to_cancel' and respl_dict.get('CodigoErrorRegistro') == 3001)
             ):
                 return True, {
                     'csv': csv_number or self.move_id.l10n_es_edi_csv,

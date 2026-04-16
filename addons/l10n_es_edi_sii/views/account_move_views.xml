@@ -52,15 +52,16 @@
                     <page string="SII History" name="sii_history" 
                           invisible="not l10n_es_edi_is_required or not l10n_es_edi_sii_document_ids">
                         <field name="l10n_es_edi_sii_document_ids" readonly="1">
-                            <list decoration-danger="state == 'rejected'" 
+                            <list decoration-danger="state in ('to_send', 'to_cancel') and response_message"
                                   decoration-success="state == 'accepted'"
                                   decoration-warning="state == 'accepted_with_errors'"
                                   decoration-muted="state == 'cancelled'">
                                 <field name="create_date" string="Date"/>
                                 <field name="state" widget="badge" 
                                        decoration-success="state == 'accepted'"
-                                       decoration-danger="state == 'rejected'"
-                                       decoration-warning="state == 'accepted_with_errors'"/>
+                                       decoration-danger="state in ('to_send', 'to_cancel') and response_message"
+                                       decoration-warning="state == 'accepted_with_errors'"
+                                       decoration-info="state in ('to_send', 'to_cancel') and not response_message"/>
                                 <field name="csv" string="CSV"/>
                                 <field name="response_message" optional="hide"/>
                                 <field name="sii_json_file" filename="sii_json_filename" widget="binary" string="Download JSON" groups="base.group_no_one"/>
