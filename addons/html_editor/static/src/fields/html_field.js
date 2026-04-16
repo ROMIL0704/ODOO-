@@ -138,7 +138,10 @@ export class HtmlField extends Component {
     }
 
     get displayReadonly() {
-        return this.props.readonly || (this.sandboxedPreview && !this.state.showCodeView);
+        const isListView = this.env.config && this.env.config.viewType === "list";
+        return (
+            isListView || this.props.readonly || (this.sandboxedPreview && !this.state.showCodeView)
+        );
     }
 
     get wysiwygKey() {
