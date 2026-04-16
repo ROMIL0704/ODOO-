@@ -1746,7 +1746,7 @@ class HrEmployee(models.Model):
                             bank_account.allow_out_payment = False
                         if vals['work_contact_id']:
                             bank_account.partner_id = vals['work_contact_id']
-        if version_vals:
+        if version_vals and not self.env.context.get('from_version_write'):
             version_vals['last_modified_date'] = fields.Datetime.now()
             version_vals['last_modified_uid'] = self.env.uid
             self.version_id.write(version_vals)
