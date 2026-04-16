@@ -63,7 +63,7 @@ class TestSwissQR(AccountTestInvoicingCommon):
         """ Generates a test res.partner.bank. """
         return self.env['res.partner.bank'].create(
             {
-                'account_number': number,
+                'formatted_account_number': number,
                 'partner_id': self.env.user.company_id.partner_id.id,
                 'allow_out_payment': True,
             }
@@ -119,7 +119,7 @@ class TestSwissQR(AccountTestInvoicingCommon):
             "{unstr_msg}\n"
             "EPD"
         ).format(
-            iban=invoice.partner_bank_id.sanitized_account_number,
+            iban=invoice.partner_bank_id.account_number,
             ref_type=ref_type,
             struct_ref=struct_ref or '',
             unstr_msg=unstr_msg,
