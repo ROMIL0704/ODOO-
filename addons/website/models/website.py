@@ -2460,19 +2460,6 @@ class Website(models.CachedModel):
         base_url = self.get_base_url()
         logo_url = f"{base_url}/logo.png?company={self.company_id.id}"
         schema = JsonLd(
-            "Organization", {"name": self.name, "url": base_url}
+            "Organization", {"name": self.name, "url": base_url},
         ).add_nested({"logo": JsonLd("ImageObject", {"url": logo_url})})
-        if with_id:
-            schema.set({"id": f"{base_url}/#organization"})
-        # Will remove once task-5346732 get's merged
-        social_links = [
-            self[f'social_{media}']
-            for media in [
-                'facebook', 'linkedin', 'twitter',
-                'instagram', 'tiktok', 'youtube',
-                'github', 'discord',
-            ]
-        ]
-        if same_as := list(filter(None, social_links)):
-            schema.set({"same_as": same_as})
-        return schema
+        return schema.set({"id": f"{base_url}/#organization"}) if with_id else schema

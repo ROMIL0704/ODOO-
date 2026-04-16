@@ -878,14 +878,14 @@ class WebsiteStructuredDataMixin(models.AbstractModel):
     _name = 'website.structured_data.mixin'
     _description = 'Website Structured Data Mixin'
 
-    def _to_structured_data(self, **_kwargs):
+    def _to_structured_data(self, is_detail_page=False):
         """Return a list of JsonLd builders for this record.
 
         Default implementation returns the Organization schema of the
         current website.  Override in sub-models to append page-specific
         schemas (BlogPosting, Product, BreadcrumbList, ...).
 
-        :param _kwargs: Optional data for overriding models.
+        :param is_detail_page: whether the structured data is for a detail page
         :return: string containing the JSON-LD structured data
         :rtype: str (JSON-LD)
         """

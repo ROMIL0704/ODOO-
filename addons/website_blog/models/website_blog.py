@@ -117,7 +117,7 @@ class BlogBlog(models.Model):
             (self.name, f"{base_url}{self.website_url}"),
         ]
 
-    def _to_structured_data_blog(self, posts=None, blog_details=False):
+    def _to_structured_data_blog(self, blog_details=False):
         """Return the Blog schema for a single blog.
 
         :param posts: Optional paginated post records for hasPart.
@@ -141,7 +141,7 @@ class BlogBlog(models.Model):
             )
             if image := self._get_image_url():
                 image = f"{base_url}{image}"
-        blog_sd = JsonLd(
+        return JsonLd(
             "Blog",
             {
                 "id": f"{blog_url}/#blog",
@@ -150,57 +150,6 @@ class BlogBlog(models.Model):
                 "description": description,
             },
         ).add_nested({"image": JsonLd("ImageObject", {"url": image}) if image else None, "publisher": organization})
-        if posts:
-            posts_sd = posts._to_structured_data_summary()
-            blog_sd.add_nested({"has_part": posts_sd})
-        return blog_sd
-
-    def _to_structured_data_collectionpage(self, website, posts):
-        """Return the generic /blog CollectionPage schema."""
-        base_url = website.get_base_url()
-        return JsonLd(
-            "CollectionPage", {"name": self.env._("Blog"), "url": f"{base_url}/blog"},
-        ).add_nested({
-            "has_part": posts._to_structured_data_summary(),
-            "is_part_of": JsonLd("Organization", {"id": f"{base_url}/#organization"}),
-        })
-
-    def _to_structured_data(self, **kwargs):
-        """Build Blog JSON-LD.
-
-        If a blog record is provided, return the Blog schema.
-        If no blog record is provided, return the generic /blog CollectionPage
-        schema.
-
-        :param kwargs: Optional for structured data generation.
-        :param kwargs[posts]: Optional post records to include as hasPart in the
-            Blog schema.
-        :return: Ordered list of structured data schemas.
-        :rtype: str (JSON-LD)
-        """
-        posts = kwargs.get('posts')
-        blog = kwargs.get('blog')
-        website = self.env['website'].get_current_website()
-        schemas = super()._to_structured_data(**kwargs)
-
-        if blog:
-            schemas.append(blog._to_structured_data_blog(posts=posts, blog_details=True))
-            items = blog._get_breadcrumb_items()
-        else:
-            # Generic /blog collection schema
-            if posts:
-                for blog_record in posts.mapped('blog_id'):
-                    schemas.append(blog_record._to_structured_data_blog())
-                schemas.append(self._to_structured_data_collectionpage(website, posts))
-            base_url = website.get_base_url()
-            items = [
-                (website.name, base_url),
-                (self.env._("Blog"), f"{base_url}/blog"),
-            ]
-
-        if breadcrumbs := self._get_breadcrumb_structured_data(items):
-            schemas.append(breadcrumbs)
-        return JsonLd.render_structured_data(schemas)
 
 
 class BlogTagCategory(models.Model):
@@ -371,22 +320,51 @@ class BlogPost(models.Model):
             "image": images_schema,
         })
 
-    def _to_structured_data(self, **kwargs):
+    def _to_structured_data(self, is_detail_page=False):
         """Full structured data for individual blog post pages.
 
-        :param kwargs: Optional data for parent implementations.
+        :param is_detail_page: Whether to render post detail schemas.
         :return: Ordered list of structured data schemas.
         :rtype: str (JSON-LD)
         """
-        self.ensure_one()
-        schemas = super()._to_structured_data(**kwargs)
-        schemas.extend([
-            self.blog_id._to_structured_data_blog(),
-            self._to_structured_data_blog_post(),
-        ])
-        if breadcrumbs := self._get_breadcrumb_structured_data(self._get_breadcrumb_items()):
-            schemas.append(breadcrumbs)
+        schemas = super()._to_structured_data()
+        if is_detail_page:
+            self.ensure_one()
+            schemas.extend([
+                self.blog_id._to_structured_data_blog(),
+                self._to_structured_data_blog_post(),
+            ])
+            items = self._get_breadcrumb_items()
+        else:
+            website = self.env['website'].get_current_website()
+            if current_blog := self.env['blog.blog'].browse(self.env.context.get('blog_id')).exists():
+                schemas.append(current_blog._to_structured_data_blog(blog_details=True))
+                if self:
+                    schemas.append(self._to_structured_data_collectionpage())
+                items = current_blog._get_breadcrumb_items()
+            else:
+                # Generic /blog collection schema
+                if self:
+                    for blog_record in self.mapped('blog_id'):
+                        schemas.append(blog_record._to_structured_data_blog())
+                    schemas.append(self._to_structured_data_collectionpage())
+                base_url = website.get_base_url()
+                items = [
+                    (website.name, base_url),
+                    (self.env._("Blog"), f"{base_url}/blog"),
+                ]
+        schemas.append(self._get_breadcrumb_structured_data(items))
         return JsonLd.render_structured_data(schemas)
+
+    def _to_structured_data_collectionpage(self):
+        """Return the generic /blog CollectionPage schema."""
+        base_url = self.env['website'].get_current_website().get_base_url()
+        return JsonLd(
+            "CollectionPage", {"name": self.env._("Blog"), "url": f"{base_url}/blog"},
+        ).add_nested({
+            "has_part": self._to_structured_data_summary(),
+            "is_part_of": JsonLd("Organization", {"id": f"{base_url}/#organization"}),
+        })
 
     @api.depends('content', 'teaser_manual')
     def _compute_teaser(self):
