@@ -244,7 +244,6 @@ class PosOrder(models.Model):
 
     def recompute_prices(self):
         self.ensure_one()
-        company = self.company_id
 
         for line in self.lines:
             if len(line.combo_line_ids):
@@ -252,6 +251,12 @@ class PosOrder(models.Model):
             elif not line.combo_parent_id:
                 self._compute_line_price(line)
 
+        self._update_amounts()
+
+    def _update_amounts(self):
+        """Recompute amount_tax and amount_total from current line prices without resetting price_unit."""
+        self.ensure_one()
+        company = self.company_id
         order_lines = self.lines
         base_lines = [line._prepare_base_line_for_taxes_computation() for line in order_lines]
         self.env['account.tax']._add_tax_details_in_base_lines(base_lines, company)
@@ -264,11 +269,11 @@ class PosOrder(models.Model):
         self.amount_tax = tax_totals['tax_amount_currency']
         self.amount_total = tax_totals['total_amount_currency']
 
-    def _compute_line_price(self, line):
+    def _compute_line_price(self, line, price=False):
         pricelist = self.pricelist_id
         selected_attributes = line.attribute_value_ids
         product = line.product_id.with_context(line.product_id._get_product_price_context(selected_attributes))
-        price = pricelist._get_product_price(product, 1.0, currency=self.currency_id)
+        price = price or pricelist._get_product_price(product, 1.0, currency=self.currency_id)
         line.price_unit = price
         line.tax_ids = line.product_id.taxes_id._filter_taxes_by_company(self.company_id)
         tax_ids_after_fiscal_position = self.fiscal_position_id.map_tax(line.tax_ids)
