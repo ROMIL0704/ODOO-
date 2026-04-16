@@ -772,6 +772,8 @@ class configmanager:
 
     @classmethod
     def _is_addons_path(cls, path):
+        if '*' in path.split(os.sep):
+            return any(cls._is_addons_path(p) for p in glob.glob(path) if os.path.isdir(p))
         for f in os.listdir(path):
             modpath = os.path.join(path, f)
 
@@ -785,6 +787,12 @@ class configmanager:
     def _check_addons_path(cls, option, opt, value):
         ad_paths = []
         for path in map(cls._normalize, cls._check_comma(option, opt, value)):
+            if '*' in path.split(os.sep):
+                expanded = sorted(p for p in glob.glob(path) if os.path.isdir(p) and cls._is_addons_path(p))
+                if not expanded:
+                    cls._log(logging.WARNING, "option %s, no valid addons directory found in %r, skipped", opt, path)
+                ad_paths.extend(expanded)
+                continue
             if not os.path.isdir(path):
                 cls._log(logging.WARNING, "option %s, no such directory %r, skipped", opt, path)
                 continue
