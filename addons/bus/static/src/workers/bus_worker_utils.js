@@ -156,3 +156,23 @@ export class Logger {
         });
     }
 }
+
+/**
+ * A Set that maintains a maximum size by evicting the oldest entries once the capacity
+ * threshold is exceeded.
+ */
+export class BoundedSet extends Set {
+    constructor(maxSize) {
+        super();
+        this.maxSize = maxSize;
+    }
+
+    add(item) {
+        super.add(item);
+        if (this.size > this.maxSize) {
+            const oldest = this.values().next().value;
+            this.delete(oldest);
+        }
+        return this;
+    }
+}

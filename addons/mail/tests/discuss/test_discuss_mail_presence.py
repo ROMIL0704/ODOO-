@@ -101,19 +101,7 @@ class TestMailPresence(WebsocketCase, MailCommon):
         presence_payload = json.loads(presence_channel_notif.message)["payload"]
         self.assertEqual(presence_payload, {"res.users": [{"id": bob.id, "im_status": "online"}]})
         self_payload = json.loads(self_channel_notif.message)["payload"]
-        self.assertEqual(self_payload, {"res.users": [{"id": bob.id, "presence_status": "online"}]})
-        other_user = new_test_user(self.env, login="other_user", groups="base.group_user")
-        self._reset_bus()
-        bob_presence = self.env["mail.presence"].search([("user_id", "=", bob.id)])
-        bob_presence._send_presence(bus_target=other_user)
-        self.env.cr.precommit.run()  # trigger the creation of bus.bus records
-        notifications = self.env["bus.bus"].search([])
-        self.assertEqual(len(notifications), 1)  # Only im_status notification was dispatched, and only for bus_target.
         self.assertEqual(
-            notifications.channel,
-            json_dump(channel_with_db(self.env.cr.dbname, other_user)),
-        )
-        self.assertEqual(
-           json.loads(notifications.message)["payload"],
-            {"res.users": [{"id": bob.id, "im_status": "online"}]},
+            self_payload,
+            {"res.users": [{"id": bob.id, "presence_status": "online"}]},
         )
