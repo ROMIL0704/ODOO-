@@ -1,17 +1,22 @@
 import { logPosMessage } from "@point_of_sale/app/utils/pretty_console_log";
+import { _t } from "@web/core/l10n/translation";
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
 const BATCH_SIZE = 500; // Can be adjusted based on performance testing
 const TRANSACTION_TIMEOUT = 5000; // 5 seconds timeout for transactions
 const CONSOLE_COLOR = "#3ba9ff";
 
 export default class IndexedDB {
-    constructor(dbName, dbVersion, dbStores, whenReady) {
+    constructor(dbName, dbVersion, dbStores, whenReady, dialog) {
         this.db = null;
         this.dbName = dbName;
         this.dbVersion = dbVersion;
         this.dbStores = dbStores;
         this.dbInstance = null;
         this.activeTransactions = new Set();
+        this.dialog = dialog;
+        this._isReconnecting = false;
+        this._reloadDialogShown = false;
         this.databaseEventListener(whenReady);
     }
 
@@ -19,12 +24,84 @@ export default class IndexedDB {
         const indexedDB =
             window.indexedDB || window.mozIndexedDB || window.webkitIndexedDB || window.msIndexedDB;
 
+<<<<<<< 80324293091a64033b1a95ba8f478c9411b6bd12
         if (!indexedDB) {
+||||||| c87847f1363c28dbd075c6b6b79391f4f4106f13
+        let isInitialized = false;
+        const timeout = setTimeout(() => {
+            if (!isInitialized) {
+                whenReady({ success: false, instance: this, timeout: true });
+            }
+        }, INITIALIZATION_TIMEOUT);
+        let error = null;
+        try {
+            this.db = await this.openDatabase();
+        } catch (err) {
+            this.db = null;
+            error = err;
+=======
+        let isInitialized = false;
+        const timeout = setTimeout(() => {
+            if (!isInitialized) {
+                whenReady?.({ success: false, instance: this, timeout: true });
+            }
+        }, INITIALIZATION_TIMEOUT);
+        let error = null;
+        try {
+            this.db = await this.openDatabase();
+            this._setupVisibilityProbe();
+        } catch (err) {
+            this.db = null;
+            error = err;
+            // Known iOS/Safari WebKit bug: the IDB server process was killed by the OS.
+            // No reconnect will succeed — only a page reload restores the daemon.
+            if (err?.message?.includes("Connection to Indexed Database server lost")) {
+                this._showReloadDialog();
+            }
+>>>>>>> 56ba82fcc68d9a2a11af0506182a07554c1e36d3
             logPosMessage(
                 "IndexedDB",
+<<<<<<< 80324293091a64033b1a95ba8f478c9411b6bd12
                 "databaseEventListener",
                 "Your browser does not support IndexedDB. Data will not be saved.",
                 CONSOLE_COLOR
+||||||| c87847f1363c28dbd075c6b6b79391f4f4106f13
+                "method",
+                `Failed to open database: ${err.message}`,
+                CONSOLE_COLOR,
+                [err]
+            );
+        } finally {
+            isInitialized = true;
+            clearTimeout(timeout);
+            whenReady({ success: Boolean(this.db), instance: this, error });
+        }
+    }
+
+    async openDatabase(version, retryCount = 0) {
+        if (retryCount >= MAX_OPEN_RETRIES) {
+            throw new IDBError(
+                "OpenError",
+                "Failed to open database: max upgrade retries exceeded"
+=======
+                "method",
+                `Failed to open database: ${err.message}`,
+                CONSOLE_COLOR,
+                [err]
+            );
+        } finally {
+            isInitialized = true;
+            clearTimeout(timeout);
+            whenReady?.({ success: Boolean(this.db), instance: this, error });
+        }
+    }
+
+    async openDatabase(version, retryCount = 0) {
+        if (retryCount >= MAX_OPEN_RETRIES) {
+            throw new IDBError(
+                "OpenError",
+                "Failed to open database: max upgrade retries exceeded"
+>>>>>>> 56ba82fcc68d9a2a11af0506182a07554c1e36d3
             );
         }
 
@@ -215,11 +292,83 @@ export default class IndexedDB {
                 `Error creating transaction: ${e.message}`,
                 CONSOLE_COLOR
             );
+            if (e.name === "InvalidStateError") {
+                this.db = null;
+                this._attemptReconnect();
+            }
             return false;
         }
     }
 
+<<<<<<< 80324293091a64033b1a95ba8f478c9411b6bd12
     reset() {
+||||||| c87847f1363c28dbd075c6b6b79391f4f4106f13
+    async reset() {
+=======
+    _attemptReconnect() {
+        if (this._isReconnecting) {
+            return;
+        }
+        this._isReconnecting = true;
+        setTimeout(async () => {
+            if (this.db) {
+                try {
+                    this.db.close();
+                } catch {
+                    // already closed
+                }
+                this.db = null;
+            }
+            try {
+                this.db = await this.openDatabase();
+            } catch (e) {
+                logPosMessage(
+                    "IndexedDB",
+                    "_attemptReconnect",
+                    `Reconnect failed: ${e.message}`,
+                    CONSOLE_COLOR,
+                    [e]
+                );
+            }
+            this._isReconnecting = false;
+        }, 3000);
+    }
+
+    _setupVisibilityProbe() {
+        if (this._visibilityProbeAttached) {
+            return;
+        }
+        this._visibilityProbeAttached = true;
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState !== "visible" || !this.db) {
+                return;
+            }
+            try {
+                this.db.transaction([this.dbStores[0][1]], "readonly").abort();
+            } catch {
+                this.db = null;
+                this._attemptReconnect();
+            }
+        });
+    }
+
+    _showReloadDialog() {
+        if (!this.dialog || this._reloadDialogShown) {
+            return;
+        }
+        this._reloadDialogShown = true;
+        this.dialog.add(AlertDialog, {
+            title: _t("Database Connection Lost"),
+            body: _t(
+                "The connection to the local database was lost. Reloading the page will restore it and prevent any loss of unsaved orders."
+            ),
+            confirmLabel: _t("Reload"),
+            confirm: () => window.location.reload(),
+        });
+    }
+
+    async reset() {
+>>>>>>> 56ba82fcc68d9a2a11af0506182a07554c1e36d3
         if (!this.dbInstance) {
             return false;
         }
