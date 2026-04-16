@@ -1,9 +1,10 @@
 import { test, expect, animationFrame } from "@odoo/hoot";
-import { mountWithCleanup } from "@web/../tests/web_test_helpers";
+import { getService, mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { setupPosEnv, getFilledOrder, expectFormattedPrice } from "../utils";
 import { definePosModels } from "../data/generate_model_definitions";
 import { queryOne } from "@odoo/hoot-dom";
 import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
+import { localization } from "@web/core/l10n/localization";
 
 definePosModels();
 
@@ -61,4 +62,42 @@ test("showPaymentMethod", async () => {
     // Is Refund + payment interface supporting refunds
     card.payment_interface = { supports_refunds: true };
     expect(comp.showPaymentMethod(card)).toBe(true);
+});
+
+test("non-cash payment clamps overpayment and shows ship later", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    store.config.payment_method_ids = [card];
+    store.config.ship_later = true;
+    const comp = await mountWithCleanup(PaymentScreen, {
+        props: { orderUuid: order.uuid },
+    });
+
+    expect(queryOne(".payment-buttons").textContent).toInclude("Ship Later");
+    await comp.addNewPaymentLine(card);
+    comp.updateSelectedPaymentline(99);
+
+    expect(order.payment_ids[0].amount).toBe(order.totalDue);
+    expect(order.remainingDue).toBe(0);
+});
+
+test("+50 payment input respects comma decimal separator", async () => {
+    const store = await setupPosEnv();
+    const order = await getFilledOrder(store);
+    const card = store.models["pos.payment.method"].get(2);
+    patchWithCleanup(localization, { decimalPoint: ",", thousandsSep: "." });
+
+    const comp = await mountWithCleanup(PaymentScreen, {
+        props: { orderUuid: order.uuid },
+    });
+    await comp.addNewPaymentLine(card);
+    const numberBuffer = getService("number_buffer");
+
+    numberBuffer.sendKey("+50");
+    numberBuffer.capture();
+
+    expect(numberBuffer.get()).toBe("67,85");
+    expect(order.payment_ids[0].amount).toBe(67.85);
+    expect(order.change).toBe(-50);
 });
