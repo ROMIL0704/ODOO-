@@ -593,6 +593,16 @@ class TestL10nPlEdi(AccountTestInvoicingCommon, CronMixinCase):
             ).ids,
         )
 
+        attachment = self.env['ir.attachment'].search([
+            ('res_model', '=', 'account.move'),
+            ('res_id', '=', created_move.id),
+            ('name', '=', 'KSeF-7492091229-20260210-0700A043714A-5E.xml'),
+        ], limit=1)
+        self.assertTrue(attachment)
+        path = 'l10n_pl_edi/tests/export_xmls/fa3_bill.xml'
+        with tools.file_open(path, mode='rb') as file:
+            self.assertEqual(attachment.raw, file.read())
+
     def test_l10n_pl_edi_download_bill_retry_after(self):
         """Test that when a rate limit error occurs the progress is preserved and the cron is rescheduled."""
 
@@ -631,6 +641,12 @@ class TestL10nPlEdi(AccountTestInvoicingCommon, CronMixinCase):
 
         bill_1 = self.env['account.move'].search([('l10n_pl_edi_number', '=', 'KSEF-BILL-001')])
         self.assertTrue(bill_1)
+        bill_1_attachment = self.env['ir.attachment'].search([
+            ('res_model', '=', 'account.move'),
+            ('res_id', '=', bill_1.id),
+            ('name', '=', 'KSeF-KSEF-BILL-001.xml'),
+        ], limit=1)
+        self.assertTrue(bill_1_attachment)
 
         bill_2 = self.env['account.move'].search([('l10n_pl_edi_number', '=', 'KSEF-BILL-002')])
         self.assertFalse(bill_2)
