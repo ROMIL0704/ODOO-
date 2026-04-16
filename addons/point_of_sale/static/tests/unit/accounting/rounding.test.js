@@ -166,6 +166,30 @@ test("Rounding sale DOWN 1 (cash only)", async () => {
     expect(order.change).toBe(0);
 });
 
+test("Rounding sale DOWN 0.05 (cash only) with overpayment", async () => {
+    const store = await setupPosEnv();
+    const { cashPm } = prepareRoundingVals(store, 0.05, "DOWN", true);
+    const order = store.addNewOrder();
+    const product = store.models["product.template"].get(15);
+    product.update({
+        list_price: 1.98,
+        taxes_id: [],
+    });
+    product.product_variant_ids[0].update({
+        lst_price: 1.98,
+    });
+    order.pricelist_id = false;
+
+    await store.addLineToOrder({ product_tmpl_id: product }, order);
+    expect(order.totalDue).toBe(1.98);
+
+    order.addPaymentline(cashPm);
+    order.payment_ids[0].setAmount(5);
+
+    expect(order.amountPaid).toBe(5);
+    expect(order.remainingDue).toBe(0);
+});
+
 test("Rounding sale DOWN 1 (all methods)", async () => {
     const store = await setupPosEnv();
     const { cashPm, cardPm } = prepareRoundingVals(store, 1, "DOWN", false);

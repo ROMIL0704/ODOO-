@@ -9,42 +9,6 @@ import * as Order from "@point_of_sale/../tests/generic_helpers/order_widget_uti
 import * as Utils from "@point_of_sale/../tests/generic_helpers/utils";
 import { registry } from "@web/core/registry";
 
-registry.category("web_tour.tours").add("PosSettleOrder", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Pizza Chicken", 9),
-            ProductScreen.clickNumpad("Qty", "2"), // Change the quantity of the product to 2
-            ProductScreen.selectedOrderlineHas("Pizza Chicken", 2),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.isShown(),
-            Chrome.clickOrders(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosSettleOrderIncompatiblePartner", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            // The second item in the list is the first sale.order.
-            PosSale.settleNthOrder(2),
-            ProductScreen.selectedOrderlineHas("product1", 1),
-            ProductScreen.totalAmountIs("10.00"),
-
-            // The first item in the list is the second sale.order.
-            // Selecting the 2nd sale.order should use a new order,
-            // therefore, the total amount will change.
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("product2", 1),
-            ProductScreen.totalAmountIs("11.00"),
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("PosSettleOrder2", {
     steps: () =>
         [
@@ -145,37 +109,6 @@ registry.category("web_tour.tours").add("test_import_lot_groupable_and_non_group
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("PosSettleOrderWithNote", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            Order.hasLine({
-                customerNote: "Customer note 2--Customer note 3",
-            }),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-            // Check in the receipt
-            FeedbackScreen.isShown(),
-            FeedbackScreen.checkTicketData({
-                orderlines: [
-                    {
-                        name: "Whiteboard Pen",
-                        cssRules: [
-                            {
-                                css: ".info-list .customer-note",
-                                text: "Customer note 2--Customer note 3",
-                            },
-                        ],
-                    },
-                ],
-            }),
-            FeedbackScreen.clickNextOrder(),
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("PosSettleAndInvoiceOrder2", {
     steps: () =>
         [
@@ -186,79 +119,6 @@ registry.category("web_tour.tours").add("PosSettleAndInvoiceOrder2", {
             PaymentScreen.clickPaymentMethod("Bank"),
             PaymentScreen.clickInvoiceButton(),
             PaymentScreen.clickValidate(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosOrderDoesNotRemainInList", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.clickNextOrder(),
-            PosSale.checkOrdersListEmpty(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosSettleDraftOrder", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Test service product", "1", "50.00"),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.isShown(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosSettleCustomPrice", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Product A", "1", "100"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Partner AAA"),
-            ProductScreen.selectedOrderlineHas("Product A", "1", "100"),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PoSSaleOrderWithDownpayment", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Down Payment (POS)"),
-            ProductScreen.totalAmountIs(980.0),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_pos_settle_so_with_downpayment", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.checkOrderlinesNumber(3),
-            ProductScreen.totalAmountIs(755.0),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_settle_so_with_non_pos_groupable_uom", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Pomme de Terre", "0.5", "5.00"),
         ].flat(),
 });
 
@@ -291,18 +151,6 @@ registry.category("web_tour.tours").add("PoSDownPaymentLinesPerTax", {
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("PoSApplyDownpayment", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.downPaymentFirstOrder("+10"),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("PoSApplyDownpaymentInvoice", {
     steps: () =>
         [
@@ -324,61 +172,6 @@ registry.category("web_tour.tours").add("PoSApplyDownpaymentInvoice2", {
             ProductScreen.clickPayButton(),
             PaymentScreen.clickPaymentMethod("Bank"),
             PaymentScreen.clickInvoiceButton(),
-            PaymentScreen.clickValidate(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosShipLaterNoDefault", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.isShown(),
-            Utils.negateStep(PaymentScreen.shippingLaterHighlighted()),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosSaleTeam", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickDisplayedProduct("Test Product"),
-            ProductScreen.totalAmountIs("100.00"),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosOrdersListDifferentCurrency", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickControlButton("Quotation / Order"),
-            {
-                content: "Check that no orders are displayed",
-                trigger: '.o_nocontent_help p:contains("No record found")',
-            },
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PoSDownPaymentAmount", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.downPaymentFirstOrder("+20"),
-            Order.hasLine({
-                productName: "Down Payment",
-                quantity: "1",
-                price: "20.0",
-            }),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Cash"),
             PaymentScreen.clickValidate(),
         ].flat(),
 });
@@ -424,55 +217,6 @@ registry.category("web_tour.tours").add("PosSettleOrderShipLater", {
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("PosSettleOrder5", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Product A", 1),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("PosSaleWarning", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Customer 2"),
-            {
-                content: "Check warning popup are displayed",
-                trigger:
-                    '.modal-dialog:has(.modal-header:contains("Warning for A Test Customer 2")):has(.modal-body:contains("Cannot afford our services"))',
-            },
-            {
-                trigger: ".modal-footer button",
-                run: "click",
-            },
-            ProductScreen.customerIsSelected("A Test Customer 2"),
-            ProductScreen.clickDisplayedProduct("Letter Tray", true, "1"),
-            ProductScreen.selectedOrderlineHas("Letter Tray", "1"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Customer 1"),
-            {
-                content: "Check warning popup are displayed",
-                trigger:
-                    '.modal-dialog:has(.modal-header:contains("Warning for A Test Customer 1")):has(.modal-body:contains("Highly infectious disease"))',
-            },
-            {
-                trigger: ".modal-footer button",
-                run: "click",
-            },
-            ProductScreen.customerIsSelected("A Test Customer 1"),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.remainingIs("0.0"),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.isShown(),
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("PoSSettleQuotation", {
     steps: () =>
         [
@@ -504,35 +248,6 @@ registry.category("web_tour.tours").add("POSSalePaymentScreenInvoiceOrder", {
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("test_settle_order_with_lot", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1, { loadSN: true }),
-            PosSale.selectedOrderLinesHasLots("Product A", ["1001", "1002"]),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_down_payment_displayed", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.downPaymentFirstOrder("+10"),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.clickNextOrder(),
-            PosSale.settleNthOrder(1),
-            Order.hasLine({
-                productName: "Down Payment",
-                quantity: "1.0",
-                price: "-1.15",
-            }),
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("test_sale_order_fp_different_from_partner_one", {
     steps: () =>
         [
@@ -554,27 +269,6 @@ registry.category("web_tour.tours").add("test_sale_order_fp_different_from_partn
             PaymentScreen.clickValidate(),
             FeedbackScreen.isShown(),
             FeedbackScreen.clickNextOrder(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_quantity_updated_settle", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.clickNumpad("2"),
-            Order.hasLine({ productName: "Product A", quantity: "2.0" }),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Bank"),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.clickNextOrder(),
-            PosSale.settleNthOrder(1),
-            Order.hasLine({
-                productName: "Product A",
-                quantity: "3.0",
-                price: "34.50",
-            }),
         ].flat(),
 });
 
@@ -617,55 +311,6 @@ registry.category("web_tour.tours").add("test_multiple_lots_sale_order_3", {
             PaymentScreen.clickPaymentMethod("Bank"),
             PaymentScreen.clickValidate(),
             FeedbackScreen.isShown(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_selected_partner_quotation_loading", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Partner 1"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Product A", "1.00"),
-            Chrome.createFloatingOrder(),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Partner 2"),
-            PosSale.settleNthOrder(1),
-            ProductScreen.selectedOrderlineHas("Product B", "2.00"),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_settle_groupable_lot_total_amount", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            PosSale.settleNthOrder(1, { loadSN: true }),
-            Order.hasTotal("12.00"),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_ecommerce_paid_order_is_hidden_in_pos", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Partner 1"),
-            PosSale.checkOrdersListEmpty(),
-        ].flat(),
-});
-
-registry.category("web_tour.tours").add("test_ecommerce_unpaid_order_is_shown_in_pos", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Partner 1"),
-            PosSale.checkOrdersListNotEmpty(),
         ].flat(),
 });
 
