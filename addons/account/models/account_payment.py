@@ -1163,6 +1163,103 @@ class AccountPayment(models.Model):
         # We need to set values to each payment to avoid recomputation later
         self.filtered(lambda pay: pay.state in {False, 'draft', 'paid'}).state = 'paid'
 
+        self._check_interco_pending_moves()
+
+    def _check_interco_pending_moves(self):
+        """
+            Check if there are pending moves on other companies that wait for this payment
+        """
+        if interco_candidates_map := self.filtered(lambda payment:
+            payment.memo
+            and payment.payment_type == 'inbound'
+            and not payment.partner_id.company_id
+       ).grouped('memo'):
+            invoices_sudo = self.env['account.move'].sudo().search([
+                ('company_id', '!=', self.company_id.id),
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('payment_state', 'in', ('not_paid', 'partial')),
+                ('ref', 'in', interco_candidates_map.keys()),
+            ])
+            for invoice_sudo in invoices_sudo:
+                for payment in interco_candidates_map.get(invoice_sudo.ref):
+                    payment._generate_interco_clearing(invoice_sudo)
+
+    def _generate_interco_clearing(self, invoice_sudo):
+        self.ensure_one()
+        other_company = invoice_sudo.company_id
+        other_company_partner = other_company.partner_id
+
+        _liquidity_lines, counterpart_lines, _writeoff_lines = self._seek_for_lines()
+
+        # reconcile payment entry (if present)
+        if counterpart_lines:
+            counterpart_account = counterpart_lines.account_id
+            counterpart_balance = sum(line.credit for line in counterpart_lines)
+
+            payment_clearing = self.env['account.move'].create({
+                'move_type': 'entry',
+                'journal_id': self.company_id.account_interco_clearing_journal_id.id,
+                'ref': self.memo,
+                'line_ids': [
+                    Command.create({
+                        'name': 'Counterpart',
+                        'account_id': counterpart_account.id,
+                        'partner_id': invoice_sudo.partner_id.id,
+                        'currency_id': self.currency_id.id,
+                        'amount_currency': self.amount,
+                        'debit': counterpart_balance,
+                    }),
+                    Command.create({
+                        'name': 'Intercompany',
+                        'account_id': self.company_id.account_interco_payable_id.id,
+                        'partner_id': other_company_partner.id,
+                        'currency_id': self.currency_id.id,
+                        'amount_currency': -self.amount,
+                        'credit': counterpart_balance,
+                    }),
+                ]
+            })
+            payment_clearing.action_post()
+            payment_clearing_line = payment_clearing.line_ids.filtered(lambda line: line.account_id == counterpart_account)
+            (counterpart_lines + payment_clearing_line).reconcile()
+
+        # Reconcile invoice
+        other_base_amount = self.currency_id._convert(
+            self.amount, other_company.currency_id, other_company, invoice_sudo.invoice_date or self.date
+        )
+        invoice_ar_line = invoice_sudo.line_ids.filtered(lambda acc: acc.account_type == 'asset_receivable')
+        self_partner = self.company_id.partner_id.with_company(other_company)
+
+        entry = self.env['account.move'].with_company(other_company).create({
+            'move_type': 'entry',
+            'journal_id': other_company.account_interco_clearing_journal_id.id,
+            'ref': f"Interco Settlement - {self.memo}",
+            'line_ids': [
+                Command.create({
+                    'name': self.memo,
+                    'account_id': self_partner.property_account_payable_id.id,
+                    'partner_id': self_partner.id,
+                    'currency_id': self.currency_id.id,
+                    'amount_currency': self.amount,
+                    'debit': other_base_amount,
+                    'credit': 0.0,
+                }),
+                Command.create({
+                    'name': self.memo,
+                    'account_id': invoice_ar_line.account_id.id,
+                    'partner_id': self.partner_id.id,
+                    'currency_id': self.currency_id.id,
+                    'amount_currency': -self.amount,
+                    'debit': 0.0,
+                    'credit': other_base_amount,
+                }),
+            ],
+        })
+        entry.action_post()
+        entry_receivable_line = entry.line_ids.filtered(lambda line: line.account_id == invoice_ar_line.account_id)
+        (entry_receivable_line + invoice_ar_line).reconcile()
+
     def action_validate(self):
         for payment in self:
             if payment.outstanding_account_type == 'asset_cash':
