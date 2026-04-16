@@ -117,6 +117,7 @@
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" class="o_calendar_archived_web_ribbon" invisible="active"/>
                     <widget name="web_ribbon" title="Draft" bg_color="text-bg-500" invisible="not active or not is_draft"/>
                     <field name="active" invisible="1"/>
+                    <field name="current_attendee" invisible="1"/> <!--Required to check if cancellation emails must be sent.-->
                     <field name="is_draft" invisible="1"/> <!--Required to compute the names of the activities.-->
                     <field name="user_can_edit" invisible="1"/>
                     <field name="invalid_email_partner_ids" invisible="1"/> <!-- this field will be used in

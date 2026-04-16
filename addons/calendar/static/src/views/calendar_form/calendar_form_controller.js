@@ -25,39 +25,27 @@ export class CalendarFormController extends FormController {
     }
 
     /**
-     * Custom delete function for calendar events, which can call the unlink action or not.
-     * When there is only one attendee, who is also the organizer, and the organizer is not listed in the current attendees, it performs the default delete.
-     * Otherwise, it calls the unlink action on the server.
+     * @override
+     *
+     * If the event is deleted by the organizer, the event is deleted, otherwise it is declined.
      */
-    async deleteRecord() {
+    deleteRecord() {
         const record = this.model.root;
-        const rootValues = record._values;
-        let recurrenceUpdate = false;
-        if (record.data.recurrency) {
-            recurrenceUpdate = await this.askRecurrenceUpdatePolicy();
-        }
-        if (rootValues.attendees_count == 1 && rootValues.user_id.id !== rootValues.partner_ids._currentIds[0]) {
-            await this._archiveRecord(record.resId, recurrenceUpdate);
-        } else {
-            await this.orm.call("calendar.event", "action_unlink", [
-                this.model.root.resId,
-                this.model.root.data.partner_ids.resIds,
-                this.model.root.data.recurrence_update,
-            ])
-            .then((action) => {
-                if (action && action.context) {
-                    this.actionService.doAction(action);
-                } else {
-                    this.actionService.doAction({
-                        type: "ir.actions.act_window",
-                        name: "Meetings",
-                        res_model: "calendar.event",
-                        view_mode: "calendar",
-                        views: [[false, "calendar"]],
-                        target: "current",
+        if (user.isAdmin || user.user_id === record.data.user_id) {
+            if (!record.data.recurrency && user.partnerId === record.attendeeId && record.data.attendees_count == 1) {
+                super.deleteRecord(...arguments);
+            } else {
+                this.orm
+                    .call("calendar.event", "action_unlink", [record.id, record.attendeeId])
+                    .then((action) => {
+                        this.actionService.doAction(action);
                     });
-                }
-            });
+            }
+        } else {
+            // Decline event
+            this.orm
+                .call("calendar.attendee", "do_decline", [record.calendarAttendeeId])
+                .then(this.model.load.bind(this.model));
         }
     }
 
