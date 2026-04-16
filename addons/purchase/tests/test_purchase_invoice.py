@@ -1308,3 +1308,23 @@ class TestInvoicePurchaseMatch(TestPurchaseToInvoiceCommon):
             'quantity': 1,
             'product_id': pol.product_id.id,
         }])
+
+    def test_bill_description_only_line_purchase_matching(self):
+        """Test purchase matching on a description-only purchase order line (with a set description but without product)."""
+
+        bill = self.env['account.move'].create({
+            'move_type': 'in_invoice',
+            'partner_id': self.partner.id,
+            'invoice_date': '2020-06-15',
+            'invoice_line_ids': [Command.create({
+                'product_uom_id': self.uom_unit.id,
+                'quantity': 2,
+                'price_unit': 100,
+            })]
+        })
+        bill.action_post()
+
+        matches = self.env['purchase.bill.line.match'].search(bill.action_purchase_matching()['domain'])
+        self.assertRecordValues(matches, [
+            {'product_uom_qty': 2.0, 'product_uom_price': 100, 'billed_amount_untaxed': 200, 'aml_id': bill.invoice_line_ids.id}
+        ])
