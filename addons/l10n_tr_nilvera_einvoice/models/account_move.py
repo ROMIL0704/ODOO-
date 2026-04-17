@@ -4,6 +4,7 @@ from markupsafe import Markup
 from urllib.parse import quote, urlencode, urlparse
 
 from odoo import _, api, fields, models
+from datetime import timedelta
 from odoo.exceptions import UserError
 from odoo.tools import SQL
 from odoo.addons.l10n_tr_nilvera.const import NILVERA_ERROR_CODE_MESSAGES
@@ -225,7 +226,9 @@ class AccountMove(models.Model):
         with _get_nilvera_client(self.env.company) as client:
             endpoint = f"/{invoice_channel}/{quote(document_category)}"
             start_date = self._get_nilvera_last_fetch_date(invoice_channel, journal_type)
-            end_date = fields.Datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            # Nilvera seems to delay recent documents; extend end_date by 3 hours (TR GMT+3)
+            # to avoid missing them during synchronization.
+            end_date = (fields.Datetime.now() + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%S")
             page = 1
 
             # We filter documents by their CreatedDate on Nilvera, which represents when the document was created on
