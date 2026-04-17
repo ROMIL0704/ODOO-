@@ -235,7 +235,7 @@ export function setActiveProperties(fieldEl, field) {
     const classList = fieldEl.classList;
     const textarea = fieldEl.querySelector("textarea");
     const input = fieldEl.querySelector(
-        'input[type="text"], input[type="email"], input[type="number"], input[type="tel"], input[type="url"], textarea'
+        "input[type='text'], input[type='email'], input[type='number'], input[type='tel'], input[type='url'], textarea, input[type='password']"
     );
     const fileInputEl = fieldEl.querySelector("input[type=file]");
     const selectInputEl = fieldEl.querySelector("select");
@@ -286,8 +286,20 @@ export function replaceFieldElement(oldFieldEl, fieldEl) {
     const previousType = previousInputEl.type;
     [...oldFieldEl.childNodes].forEach((node) => node.remove());
     [...fieldEl.childNodes].forEach((node) => oldFieldEl.appendChild(node));
-    [...fieldEl.attributes].forEach((el) => oldFieldEl.removeAttribute(el.nodeName));
-    [...fieldEl.attributes].forEach((el) => oldFieldEl.setAttribute(el.nodeName, el.nodeValue));
+    const existingClasses = oldFieldEl.classList;
+    [...oldFieldEl.attributes].forEach(({ name }) => {
+        if (name !== "class") {
+            oldFieldEl.removeAttribute(name);
+        }
+    });
+    [...fieldEl.attributes].forEach(({ name, value }) => {
+        if (name === "class") {
+            value.split(" ").forEach((cls) => cls && existingClasses.add(cls));
+        } else {
+            oldFieldEl.setAttribute(name, value);
+        }
+    });
+    oldFieldEl.className = [...existingClasses].join(" ");
     if (!["selection", "many2one"].includes(oldFieldEl.dataset.type)) {
         const dataAttributesToRemove = [
             "otherOptionAllowed",
