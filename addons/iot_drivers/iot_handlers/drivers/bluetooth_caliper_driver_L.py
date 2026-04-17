@@ -4,7 +4,7 @@ import dbus
 from gatt import Device
 import logging
 
-from odoo.addons.iot_drivers.iot_handlers.interfaces.bluetooth_interface_L import bluetooth_devices
+from odoo.addons.iot_drivers.iot_handlers.interfaces.bluetooth_interface_L import BTInterface, bluetooth_devices
 from odoo.addons.iot_drivers.driver import Driver
 from odoo.addons.iot_drivers.event_manager import event_manager
 
@@ -12,7 +12,7 @@ _logger = logging.getLogger(__name__)
 
 
 class SylvacBtDriver(Driver):
-    connection_type = 'bluetooth'
+    interface = BTInterface
 
     def __init__(self, identifier, device):
         super().__init__(identifier, device)
@@ -20,7 +20,6 @@ class SylvacBtDriver(Driver):
         self.gatt_device.btdriver = self
         self.gatt_device.connect()
         self.device_type = 'device'
-        self.device_connection = 'bluetooth'
         self.device_name = device.alias()
         self._actions['read_once'] = self._action_read_once
 

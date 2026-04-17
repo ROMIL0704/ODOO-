@@ -156,7 +156,6 @@ class IotBoxOwlHomePage(Controller):
             'name': device.device_name,
             'type': device.device_type,
             'identifier': device.device_identifier,
-            'connection': device.device_connection,
         } for device in iot_devices.values()]
         devices += list(unsupported_devices.values())
 
