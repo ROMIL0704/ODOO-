@@ -7,12 +7,42 @@ import {
     useInputBuilderComponent,
 } from "@html_builder/core/utils";
 import { isSmallInteger } from "@html_builder/utils/utils";
-import { Component, onWillUpdateProps } from "@odoo/owl";
+import { Component, onWillUpdateProps, onPatched } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { SelectMenu } from "@web/core/select_menu/select_menu";
 import { useSortable } from "@web/core/utils/sortable_owl";
 import { useService } from "@web/core/utils/hooks";
 import { useThrottleForAnimation } from "@web/core/utils/timing";
+
+const INPUTS_SELECTOR =
+    "input[type='text'], input[type='email'], input[type='number'], input[type='tel'], input[type='url'], textarea";
+
+/**
+ * Focus the last added input item to a list container.
+ *
+ * @param {string} refName The list container's ref.
+ */
+export function useAutoFocusNewItem(refName) {
+    const ref = useRef(refName);
+    let size = 0;
+    function autofocus() {
+        const prevSize = size;
+        const inputContainerEls = ref.el.querySelectorAll(".o_row_draggable");
+        size = inputContainerEls.length;
+        const lastInputContainerEl = inputContainerEls[size - 1];
+        if (size > prevSize) {
+            const lastInputEl = lastInputContainerEl.querySelector(INPUTS_SELECTOR);
+            if (lastInputEl) {
+                lastInputEl.focus();
+                if (lastInputEl.type !== "number") {
+                    lastInputEl.selectionStart = lastInputEl.selectionEnd =
+                        lastInputEl.value.length;
+                }
+            }
+        }
+    }
+    onPatched(autofocus);
+}
 
 export class BuilderList extends Component {
     static template = "html_builder.BuilderList";
@@ -65,6 +95,7 @@ export class BuilderList extends Component {
         }
         this.dialog = useService("dialog");
         useBuilderComponent();
+        useAutoFocusNewItem("table");
         const { state, commit, preview } = useInputBuilderComponent({
             id: this.props.id,
             defaultValue: this.parseDisplayValue([]),
