@@ -224,16 +224,19 @@ export class Message extends Component {
 
     computeActions() {
         const allActions = this.messageActions.actions;
-        const quickActions = allActions.slice(
-            0,
-            allActions.length > this.quickActionCount
-                ? this.quickActionCount - 1
-                : this.quickActionCount
-        );
-        const moreActions =
-            allActions.length > this.quickActionCount
+        const quickActions = !this.message.isEmpty
+            ? allActions.slice(
+                  0,
+                  allActions.length > this.quickActionCount
+                      ? this.quickActionCount - 1
+                      : this.quickActionCount
+              )
+            : [];
+        const moreActions = !this.message.isEmpty
+            ? allActions.length > this.quickActionCount
                 ? allActions.slice(this.quickActionCount - 1)
-                : false;
+                : false
+            : allActions;
         const moreAction = moreActions?.length
             ? this.messageActions.more(this.messageActionsParams, {
                   actions: moreActions,

@@ -5114,6 +5114,7 @@ class MailThread(models.AbstractModel):
 
     def _clean_empty_message(self, message):
         message.message_link_preview_ids._unlink_and_notify()
+        message.reaction_ids.unlink()
 
     def _store_message_update_extra_fields(self, res: Store.FieldList):
         pass
