@@ -73,6 +73,7 @@
                 </a>
             </td>
         </t>
+
         <t t-else="">
             <td
                 name="price"

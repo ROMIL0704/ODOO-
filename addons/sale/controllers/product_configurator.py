@@ -350,6 +350,10 @@ class SaleProductConfiguratorController(Controller):
             exclusions=attribute_exclusions["exclusions"],
             archived_combinations=attribute_exclusions["archived_combinations"],
         )
+
+        if request.env["res.groups"]._is_feature_enabled("product.group_show_uom_price"):
+            values.update(product_or_template._get_reference_price_data(values["price"], uom))
+
         # Shouldn't be sent client-side
         values.pop("pricelist_rule_id", None)
         return values

@@ -230,6 +230,17 @@ class ProductTemplate(models.Model):
 
     # === BUSINESS METHODS ===#
 
+    def _get_reference_price_data(self, price, uom):
+        """Compute base unit price and name for a given price and UoM."""
+        self.ensure_one()
+
+        price_per_product_uom = uom._compute_price(price=price, to_unit=self.uom_id)
+
+        return {
+            "base_unit_name": self.base_unit_name,
+            "base_unit_price": self._get_base_unit_price(price_per_product_uom),
+        }
+
     def _get_website_accessory_product(self):
         domain = Domain(self.env["website"].sale_product_domain())
         if not self.env.user._is_internal():
@@ -362,6 +373,9 @@ class ProductTemplate(models.Model):
         comparison_prices_enabled = self.env["res.groups"]._is_feature_enabled(
             "website_sale.group_product_price_comparison"
         )
+        product_reference_price_enabled = self.env["res.groups"]._is_feature_enabled(
+            "product.group_show_uom_price"
+        )
 
         res = {}
         for template in self:
@@ -394,6 +408,13 @@ class ProductTemplate(models.Model):
             if not base_price and comparison_prices_enabled and template.compare_list_price:
                 template_price_vals["base_price"] = template.currency_id._convert(
                     template.compare_list_price, currency, self.env.company, date, round=False
+                )
+
+            if product_reference_price_enabled:
+                template_price_vals["base_unit_price"] = (
+                    template.product_variant_id._get_base_unit_price(
+                        template_price_vals["price_reduce"]
+                    )
                 )
 
             res[template.id] = template_price_vals
