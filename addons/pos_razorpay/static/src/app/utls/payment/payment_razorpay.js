@@ -31,9 +31,9 @@ export class PaymentRazorpay extends PaymentInterface {
     }
 
     _callRazorpay(data, action) {
-        return this.env.services.orm.silent
-            .call("pos.payment.method", action, [[this.payment_method_id.id], data])
-            .catch(this._handleOdooConnectionFailure.bind(this));
+        return this.callPaymentMethod(action, [[this.payment_method_id.id], data]).catch(
+            this._handleOdooConnectionFailure.bind(this)
+        );
     }
 
     _handleOdooConnectionFailure(data = {}) {
@@ -228,7 +228,11 @@ export class PaymentRazorpay extends PaymentInterface {
             clearTimeout(this.pollingTimeout);
 
             // If the user navigates to another screen, stop the polling
-            if (this.pos.router.state.current !== "PaymentScreen") {
+            if (
+                this.pos?.router?.state?.current &&
+                this.pos.router.state.current !== "PaymentScreen"
+            ) {
+                this._removePaymentHandler();
                 return;
             }
 
