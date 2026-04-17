@@ -22,7 +22,7 @@ from odoo.tools.translate import LazyTranslate
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
-    from odoo.orm.types import DomainType
+    from odoo.orm.types import DomainType, ValuesType
 
 _lt = LazyTranslate(__name__)
 SEARCH_PANEL_ERROR_MESSAGE = _lt("Too many items to display.")
@@ -41,10 +41,89 @@ class Base(models.AbstractModel):
 
     @api.model
     @api.readonly
-    def web_name_search(self, name, specification, domain=None, operator='ilike', limit=100):
+    def web_name_search(
+        self,
+        name: str,
+        specification: dict[str, dict],
+        domain: DomainType | None = None,
+        operator: str = 'ilike',
+        limit: int = 100
+    ) -> list[dict]:
+        """
+        Search for records that have a display name matching the given
+        ``name`` pattern when compared with the given ``operator``, while also
+        matching the optional search domain (``domain``).
+        The result is a dictionnary formatted according to the given
+        ``specification``.
+
+        Unlike the standard ``name_search()`` method, ``web_name_search()``
+        can traverse relational fields to fetch nested field values in a
+        single call.
+
+        Example::
+
+            records.web_name_search(
+                name = "Note",
+                operator = "ilike",
+                specification = {
+                    'display_name': {},
+                    'author_id': {
+                        'fields': {
+                            'display_name': {}
+                        }
+                    },
+                    'line_ids': {
+                        'fields': {
+                            'name': {}
+                        },
+                        'limit': 5,
+                        'order': 'sequence asc'
+                    }
+                }
+            )
+
+            >>> [{
+                'id': 1,
+                'display_name': 'Note G',
+                'author_id': {
+                    'id': 42,
+                    'display_name': 'Ada Lovelace'
+                },
+                'line_ids': [
+                    {'id': 10, 'name': 'Intro'},
+                    {'id': 11, 'name': 'Body'}
+                ],
+                '__formatted_display_name': "Note G"
+            }]
+
+        :param name: the name pattern to match
+        :param domain: search domain (see :meth:`~.search` for syntax),
+            specifying further restrictions
+        :param operator: domain operator for matching ``name``, such as
+            ``'like'`` or ``'='``.
+        :param limit: max number of records to return
+        :param dict specification: A dictionary defining the fields to read.
+            The keys are field names, and the values are configuration dictionaries.
+            Passing an empty dictionary as a value simply reads the field's value.
+
+            Supported keys inside a field's configuration dictionary:
+
+            * ``fields`` (dict): Nested specification for relational or property fields.
+            * ``context`` (dict): Context to apply when evaluating the relational field.
+            * ``limit`` (int): Maximum number of records to fetch (for x2many fields).
+            * ``order`` (str): Sorting order to apply (for x2many fields).
+
+        :return: A list of dictionaries representing the requested records.
+        :rtype: list[dict]
+        :return: list of dictionaries following the specification for all matching records.
+        """
         id_name_pairs = self.name_search(name, domain, operator, limit)
         if len(specification) == 1 and 'display_name' in specification:
-            return [{'id': id, 'display_name': name, '__formatted_display_name': self.with_context(formatted_display_name=True).browse(id).display_name} for id, name in id_name_pairs]
+            return [{
+                'id': id,
+                'display_name': name,
+                '__formatted_display_name': self.with_context(formatted_display_name=True).browse(id).display_name
+            } for id, name in id_name_pairs]
         records = self.browse([id for id, _ in id_name_pairs])
         results = records.with_context(formatted_display_name=True).web_read(specification)
         if 'display_name' in specification:
@@ -55,12 +134,28 @@ class Base(models.AbstractModel):
 
     @api.model
     @api.readonly
-    def web_search_read(self, domain, specification, offset=0, limit=None, order=None, count_limit=None):
-        records = self.search_fetch(domain, specification.keys(), offset=offset, limit=limit, order=order)
+    def web_search_read(
+        self,
+        domain: DomainType,
+        specification: dict[str, dict],
+        offset: int = 0,
+        limit: int | None = None,
+        order: str | None = None,
+        count_limit: int | None = None
+    ) -> dict[str, int | list[dict]]:
+        # HERE: ADD DOCSTRING
+        records = self.search_fetch(domain, list(specification), offset=offset, limit=limit, order=order)
         values_records = records.web_read(specification)
         return self._format_web_search_read_results(domain, values_records, offset, limit, count_limit)
 
-    def _format_web_search_read_results(self, domain, records, offset=0, limit=None, count_limit=None):
+    def _format_web_search_read_results(
+        self,
+        domain: DomainType,
+        records: list[dict],
+        offset: int = 0,
+        limit: int | None = None,
+        count_limit: int | None = None
+    ) -> dict[str, int | list[dict]]:
         if not records:
             return {
                 'length': 0,
@@ -79,7 +174,8 @@ class Base(models.AbstractModel):
             'records': records,
         }
 
-    def web_save(self, vals, specification: dict[str, dict], next_id=None) -> list[dict]:
+    def web_save(self, vals: ValuesType, specification: dict[str, dict], next_id=None) -> list[dict]:
+        # HERE: ADD DOCSTRING
         if self:
             self.write(vals)
         else:
@@ -89,6 +185,7 @@ class Base(models.AbstractModel):
         return self.with_context(bin_size=True).web_read(specification)
 
     def web_save_multi(self, vals_list: list[dict], specification: dict[str, dict]) -> list[dict]:
+        # HERE: ADD DOCSTRING
         if len(self) != len(vals_list):
             raise ValueError("Each record must have a corresponding vals entry.")
 
@@ -99,6 +196,58 @@ class Base(models.AbstractModel):
 
     @api.readonly
     def web_read(self, specification: dict[str, dict]) -> list[dict]:
+        """
+        Read the requested fields for the records in ``self``, returning their values
+        as a list of dicts according to the provided specification.
+
+        Unlike the standard ``read()`` method, ``web_read()`` can traverse relational
+        fields to fetch nested field values in a single call.
+
+        Example::
+
+            records.web_read({
+                'display_name': {},
+                'author_id': {
+                    'fields': {
+                        'display_name': {}
+                    }
+                },
+                'line_ids': {
+                    'fields': {
+                        'name': {}
+                    },
+                    'limit': 5,
+                    'order': 'sequence asc'
+                }
+            })
+
+            >>> [{
+                'id': 1,
+                'display_name': 'Note G',
+                'author_id': {
+                    'id': 42,
+                    'display_name': 'Ada Lovelace'
+                },
+                'line_ids': [
+                    {'id': 10, 'name': 'Intro'},
+                    {'id': 11, 'name': 'Body'}
+                ]
+            }]
+
+        :param dict specification: A dictionary defining the fields to read.
+            The keys are field names, and the values are configuration dictionaries.
+            Passing an empty dictionary as a value simply reads the field's value.
+
+            Supported keys inside a field's configuration dictionary:
+
+            * ``fields`` (dict): Nested specification for relational or property fields.
+            * ``context`` (dict): Context to apply when evaluating the relational field.
+            * ``limit`` (int): Maximum number of records to fetch (for x2many fields).
+            * ``order`` (str): Sorting order to apply (for x2many fields).
+
+        :return: A list of dictionaries representing the requested records.
+        :rtype: list[dict]
+        """
         fields_to_read = list(specification) or ['id']
 
         if fields_to_read == ['id']:
@@ -1307,7 +1456,12 @@ class Base(models.AbstractModel):
 
     @api.model
     @api.readonly
-    def read_progress_bar(self, domain, group_by, progress_bar):
+    def read_progress_bar(
+        self,
+        domain: DomainType,
+        group_by: str,
+        progress_bar: dict[str, str | dict]
+    ) -> dict[str, dict]:
         """
         Gets the data needed for all the kanban column progressbars.
         These are fetched alongside read_group operation.
@@ -1574,7 +1728,7 @@ class Base(models.AbstractModel):
 
 
     @api.model
-    def search_panel_select_range(self, field_name, **kwargs):
+    def search_panel_select_range(self, field_name: str, **kwargs) -> dict[str, str | typing.Literal[False] | list[str]]:
         """
         Return possible values of the field field_name (case select="one"),
         possibly with counters, and the parent field (if any and required)
@@ -1715,7 +1869,7 @@ class Base(models.AbstractModel):
 
 
     @api.model
-    def search_panel_select_multi_range(self, field_name, **kwargs):
+    def search_panel_select_multi_range(self, field_name: str, **kwargs) -> dict[str, str | list[dict]]:
         """
         Return possible values of the field field_name (case select="multi"),
         possibly with counters and groups.
@@ -1775,9 +1929,12 @@ class Base(models.AbstractModel):
 
         if field.type == 'selection':
             return {
-                'values': self._search_panel_selection_range(field_name, model_domain=model_domain,
-                                extra_domain=extra_domain, **kwargs
-                            )
+                'values': self._search_panel_selection_range(
+                    field_name,
+                    model_domain=model_domain,
+                    extra_domain=extra_domain,
+                    **kwargs
+                )
             }
 
         Comodel = self.env.get(field.comodel_name).with_context(hierarchical_naming=False)
@@ -1840,14 +1997,18 @@ class Base(models.AbstractModel):
 
             return { 'values': field_range, }
 
-        if field.type == 'many2one':
+        # `field.type == "many2one"` is enforced by the initial check
+        else:
             if enable_counters or not expand:
                 extra_domain &= Domain(kwargs.get('group_domain', true))
-                domain_image = self._search_panel_field_image(field_name,
-                                    model_domain=model_domain, extra_domain=extra_domain,
-                                    only_counters=expand,
-                                    set_limit=limit and not (expand or group_by or comodel_domain), **kwargs
-                                )
+                domain_image = self._search_panel_field_image(
+                    field_name,
+                    model_domain=model_domain,
+                    extra_domain=extra_domain,
+                    only_counters=expand,
+                    set_limit=limit and not (expand or group_by or comodel_domain),
+                    **kwargs
+                )
 
             if not (expand or group_by or comodel_domain):
                 values = list(domain_image.values())
@@ -2099,7 +2260,7 @@ class Base(models.AbstractModel):
 
         return result
 
-    def web_override_translations(self, values):
+    def web_override_translations(self, values: dict[str, str]) -> None:
         """
         This method is used to override all the modal translations of the given fields
         with the provided value for each field.
