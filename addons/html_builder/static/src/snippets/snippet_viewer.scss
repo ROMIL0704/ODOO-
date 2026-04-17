@@ -1,4 +1,7 @@
 .o_add_snippets_preview {
+    $snippet-margin-x: map-get($spacers, 5) * .5;
+    $snippet-margin-bottom: map-get($spacers, 3) * 4;
+
     overflow: hidden;
 
     > body {
@@ -16,12 +19,19 @@
         width: 333%;
         height: 100%;
 
+        .o_snippets_container {
+            column-count: 2;
+        }
+
+        .o_snippet_item {
+            break-inside: avoid;
+        }
+
         .o_snippet_preview_wrap {
             min-height: 100px;
             box-shadow: 0 0 6rem rgba(0, 0, 0, 0.16);
-            margin: map-get($spacers, 5) (map-get($spacers, 5) * .5) (map-get($spacers, 3) * 4);
+            margin: 0 $snippet-margin-x $snippet-margin-bottom;
             background-color: var(--body-bg);
-            transform: scale(.98);
             cursor: pointer;
 
             [data-snippet="s_carousel"],
@@ -64,6 +74,12 @@
 
                 &.s_popup {
                     min-height: 660px;
+
+                    // Adjust popup height for mobile preview
+                    // (e.g. s_newsletter_benefits_popup)
+                    @include media-breakpoint-down(md) {
+                        min-height: 795px;
+                    }
 
                     > .modal {
                         --black-50: rgba(0, 0, 0, 0.25) !important;
@@ -178,4 +194,41 @@
             color: $white;
         }
     }
+
+    &.o_is_mobile_preview_html {
+        > body {
+            width: 100%;
+            height: 100%;
+            scrollbar-width: thin;
+        }
+        .o_snippets_preview_row {
+            .o_snippets_container {
+                column-count: 3;
+            }
+            .o_custom_snippet_edit > * {
+                font-size: x-large;
+            }
+            .o_snippet_preview_wrap {
+                margin: 0 ($snippet-margin-x * .5) ($snippet-margin-bottom * .5);
+
+                &:hover, &:focus-visible {
+                    &::after {
+                        outline: 3px solid $o-we-handles-accent-color;
+                    }
+                }
+
+                &[data-label]:not([data-label=""])::before,
+                &.o_snippet_preview_install > .o_snippet_preview_install_btn {
+                    transform: scale(1.3);
+                }
+            }
+        }
+    }
+}
+
+.o_is_mobile_preview_iframe {
+    transform: scale(2);
+    transform-origin: top left;
+    width: 50%;
+    height: 50%;
 }
