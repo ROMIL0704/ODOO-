@@ -81,7 +81,6 @@ from odoo.tools.xml_utils import _validate_xml
 
 import odoo.addons.base
 from . import case, test_cursor
-from odoo.addons.base.models import ir_actions_report
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable
@@ -1450,15 +1449,24 @@ class TransactionCase(BaseCase):
         with ExitStack() as stack:
             if not type(self)._registry_patched:
                 stack.enter_context(self.enter_registry_test_mode())
-            old_run_wkhtmltopdf = ir_actions_report._run_wkhtmltopdf
+            report_model = self.env.registry['ir.actions.report']
+            old_run_pdf_engine = report_model._run_pdf_engine
+            old_run_pdf_engine_without_processing = report_model._run_pdf_engine_without_processing
 
-            def _patched_run_wkhtmltopdf(args):
-                with patch.object(self, 'http_request_key', 'wkhtmltopdf'), release_test_lock():
-                    args = ['--cookie', TEST_CURSOR_COOKIE_NAME, 'wkhtmltopdf', *args]
-                    return old_run_wkhtmltopdf(args)
+            def _patched_run_pdf_engine(*args, **kwargs):
+                # PDF rendering may trigger backend HTTP requests from a subprocess.
+                with patch.object(self, 'http_request_allow_all', True), release_test_lock():
+                    return old_run_pdf_engine(*args, **kwargs)
+
+            def _patched_run_pdf_engine_without_processing(*args, **kwargs):
+                with patch.object(self, 'http_request_allow_all', True), release_test_lock():
+                    return old_run_pdf_engine_without_processing(*args, **kwargs)
 
             stack.enter_context(
-                patch.object(ir_actions_report, '_run_wkhtmltopdf', _patched_run_wkhtmltopdf)
+                patch.object(report_model, '_run_pdf_engine', _patched_run_pdf_engine)
+            )
+            stack.enter_context(
+                patch.object(report_model, '_run_pdf_engine_without_processing', _patched_run_pdf_engine_without_processing)
             )
             yield
 
@@ -2541,15 +2549,23 @@ class HttpCase(TransactionCase):
         self.opener = Opener(self)
         self.http_key_sequence = itertools.count()
         # we need to allow requests during pdf rendering.
-        old_run_wkhtmltopdf = ir_actions_report._run_wkhtmltopdf
+        report_model = self.env.registry['ir.actions.report']
+        old_run_pdf_engine = report_model._run_pdf_engine
+        old_run_pdf_engine_without_processing = report_model._run_pdf_engine_without_processing
 
-        def _patched_run_wkhtmltopdf(args):
-            with patch.object(self, 'http_request_key', 'wkhtmltopdf'), release_test_lock():
-                args = ['--cookie', TEST_CURSOR_COOKIE_NAME, 'wkhtmltopdf', *args]
-                return old_run_wkhtmltopdf(args)
+        def _patched_run_pdf_engine(*args, **kwargs):
+            with patch.object(self, 'http_request_allow_all', True), release_test_lock():
+                return old_run_pdf_engine(*args, **kwargs)
+
+        def _patched_run_pdf_engine_without_processing(*args, **kwargs):
+            with patch.object(self, 'http_request_allow_all', True), release_test_lock():
+                return old_run_pdf_engine_without_processing(*args, **kwargs)
 
         self.startPatcher(
-            patch.object(ir_actions_report, '_run_wkhtmltopdf', _patched_run_wkhtmltopdf),
+            patch.object(report_model, '_run_pdf_engine', _patched_run_pdf_engine),
+        )
+        self.startPatcher(
+            patch.object(report_model, '_run_pdf_engine_without_processing', _patched_run_pdf_engine_without_processing),
         )
 
     @contextmanager
