@@ -229,3 +229,12 @@ class ProductProduct(models.Model):
         """
         self.ensure_one()
         return self.env["website"].image_url(self, "image_1024")
+
+    def _get_extra_tracking_values(self, **kwargs):
+        extra_tracking_values = {}
+        if (
+            kwargs.get('res_model') == self._name
+            and (res_id := kwargs.get('res_id'))
+        ):
+            extra_tracking_values['product_id'] = res_id
+        return extra_tracking_values
