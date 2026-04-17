@@ -2,6 +2,7 @@ import { Component } from "@odoo/owl";
 import { SelectMenu } from "@web/core/select_menu/select_menu";
 import { hasTouch } from "@web/core/browser/feature_detection";
 import { standardFieldProps } from "../standard_field_props";
+import { useNavigation } from "@web/core/navigation/navigation";
 
 export class BaseBadgesField extends Component {
     static template = "web.BaseBadgesField";
@@ -18,6 +19,24 @@ export class BaseBadgesField extends Component {
     static components = {
         SelectMenu,
     };
+
+    setup() {
+        this.navigation = useNavigation("badgesContainer", {
+            hotkeys: {
+                arrowright: {
+                    callback: (navigator) => navigator.next(),
+                },
+                arrowleft: {
+                    callback: (navigator) => navigator.previous(),
+                },
+                space: {
+                    callback: (navigator) => {
+                        navigator.activeItem?.select();
+                    },
+                },
+            },
+        });
+    }
 
     get options() {
         return this.props.options;
