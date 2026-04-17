@@ -104,20 +104,6 @@ class SaleOrder(models.Model):
                 return allowed_line_qty, warning
         return super()._verify_updated_quantity(order_line, product_id, new_qty, uom_id, **kwargs)
 
-    def _get_cart_and_free_qty(self, product):
-        """Get cart quantity and free quantity for given product.
-
-        Note: self.ensure_one()
-
-        :param product: `product.product` record.
-        :returns: cart quantity and available quantity in the product uom
-        :rtype: tuple
-        """
-        self.ensure_one()
-        product.ensure_one()
-
-        return self._get_cart_qty(product.id), self._get_free_qty(product)
-
     def _get_free_qty(self, product):
         return product.with_context(warehouse_id=self._get_shop_warehouse_id()).free_qty
 
@@ -134,28 +120,6 @@ class SaleOrder(models.Model):
         """
         self.ensure_one()
         return self.website_id.warehouse_id.id
-
-    def _get_cart_qty(self, product_id):
-        """Return the quantity of the given product in the current cart, if any.
-
-        :param int product_id: `product.product` id
-        :return: product quantity in the product uom
-        :rtype: float
-        """
-        if not self:
-            return 0.0
-        order_lines = self._get_common_product_lines(product_id)
-        return sum(
-            order_lines.mapped(
-                lambda sol: sol.product_uom_id._compute_quantity(
-                    sol.product_uom_qty, sol.product_id.uom_id
-                )
-            )
-        )
-
-    def _get_common_product_lines(self, product_id=None):
-        """Get all the lines of the current order with the given product."""
-        return self.order_line.filtered(lambda sol: sol.product_id.id == product_id)
 
     def _check_cart_is_ready_to_be_paid(self):
         values = [line.shop_warning for line in self.order_line if not line._check_availability()]
