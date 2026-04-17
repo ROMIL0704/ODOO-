@@ -606,8 +606,30 @@ export class Form extends Interaction {
                 } else if (inputEl.type === "file" && !this.isFileInputValid(inputEl)) {
                     return true;
                 } else if (this.requirementFunction(fieldEl) === false) {
-                    this.updateStatusInline(fieldEl.dataset.errorMessage, inputEl);
+                    this.updateStatusInline(
+                        fieldEl.dataset.customError
+                            ? fieldEl.dataset.customErrorMessage
+                            : fieldEl.dataset.errorMessage,
+                        inputEl
+                    );
                     return true;
+                } else if (inputEl.hasAttribute("maxlength") && inputEl.hasAttribute("minlength")) {
+                    const maxChars = inputEl.maxLength;
+                    const minChars = inputEl.minLength;
+                    const valueLength = inputEl.value.length;
+                    if (
+                        (valueLength || inputEl.required) &&
+                        (valueLength > maxChars || valueLength < minChars)
+                    ) {
+                        this.updateStatusInline(
+                            _t(
+                                "Value of this field does not lie within character limit.(Min: %(minChars)s, Max: %(maxChars)s)",
+                                { maxChars, minChars }
+                            ),
+                            inputEl
+                        );
+                        return true;
+                    }
                 }
 
                 // Note that checkValidity also takes care of the case where
@@ -755,6 +777,29 @@ export class Form extends Interaction {
                 }
             }
         }
+        // Checking the files type.
+        const allowedMimetypes = inputEl.accept ? inputEl.accept.split(",") : [];
+        if (allowedMimetypes.length) {
+            const invalidFiles = Object.values(inputEl.files).map((file) => {
+                const mimetype = file.type;
+                if (
+                    mimetype &&
+                    !allowedMimetypes.includes(mimetype) &&
+                    !allowedMimetypes.includes(mimetype.split("/")[0] + "/*")
+                ) {
+                    return file.name; // return invalid file name
+                }
+                return null;
+            }).filter(Boolean);
+            if (invalidFiles.length) {
+                const errorMessage = _t(
+                    "The following file(s) have invalid type: %(fileNames)s. Allowed type(s): %(allowedMimeTypes)s.",
+                    { fileNames: invalidFiles, allowedMimeTypes: allowedMimetypes }
+                );
+                this.updateStatusInline(errorMessage, inputEl);
+                return false;
+            }
+        }
         return true;
     }
 
@@ -804,9 +849,29 @@ export class Form extends Interaction {
             case "!contains":
                 return !isContains(comparable, value);
             case "substring":
-                return value.includes(comparable);
-            case "!substring":
-                return !value.includes(comparable);
+            case "!substring": {
+                const words = JSON.parse(comparable).map(
+                    ({ requirement_text }) => requirement_text
+                );
+                // Pass if no words.
+                if (!words.length) {
+                    return true;
+                }
+                // substring: at least one word must be included.
+                // !substring: no word must be included.
+                return comparator === "substring"
+                    ? words.some((w) => value.includes(w))
+                    : words.every((w) => !value.includes(w));
+            }
+            case "domain": {
+                const domains = JSON.parse(comparable).map(({ requirement_text }) =>
+                    requirement_text.trim().toLowerCase()
+                );
+                if (!domains.length) {
+                    return true;
+                }
+                return domains.some((domain) => value.toLowerCase().endsWith("@" + domain));
+            }
             case "equal":
             case "selected":
                 return value === comparable;
