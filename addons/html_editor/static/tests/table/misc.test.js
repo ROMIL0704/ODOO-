@@ -7,6 +7,7 @@ import { execCommand } from "../_helpers/userCommands";
 import { expandToolbar } from "../_helpers/toolbar";
 import { expectElementCount } from "../_helpers/ui_expectations";
 import { unformat } from "../_helpers/format";
+import { contains } from "@web/../tests/web_test_helpers";
 
 function insertTable(editor, cols, rows) {
     execCommand(editor, "insertTable", { cols, rows });
@@ -111,4 +112,38 @@ test("can color cells", async () => {
     expect(cells[0]).toHaveStyle({ "background-color": "rgba(107, 173, 222, 0.6)" });
     expect(cells[1]).toHaveStyle({ "background-color": "rgba(107, 173, 222, 0.6)" });
     expect(cells[2]).not.toHaveStyle({ "background-color": "rgba(107, 173, 222, 0.6)" });
+});
+test("apply bg color to full table cells using custom hex input", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+            <table class="table table-bordered o_table">
+                <tbody>
+                    <tr>
+                        <td><p>[ab</p></td>
+                        <td><p>cd]</p></td>
+                        <td><p>ef</p></td>
+                    </tr>
+                </tbody>
+            </table>
+        `)
+    );
+    await expandToolbar();
+    await click(".o-we-toolbar .o-select-color-background");
+    await expectElementCount(".o_font_color_selector", 1);
+    await click(".btn:contains('Custom')");
+    await contains(".o_hex_input").edit("#FF0000");
+    await animationFrame();
+    expect(getContent(el)).toBe(
+        unformat(`
+            <table class="table table-bordered o_table o_selected_table">
+                <tbody>
+                    <tr>
+                        <td style="background-color: rgb(255, 0, 0); color: rgb(55, 65, 81);" class="o_selected_td"><p>ab</p></td>
+                        <td style="background-color: rgb(255, 0, 0); color: rgb(55, 65, 81);" class="o_selected_td"><p>cd</p></td>
+                        <td><p>ef</p></td>
+                    </tr>
+                </tbody>
+            </table>
+        `)
+    );
 });
