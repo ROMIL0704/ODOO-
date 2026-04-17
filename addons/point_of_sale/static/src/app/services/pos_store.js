@@ -44,6 +44,7 @@ import { initLNA } from "../utils/init_lna";
 import { accountTaxHelpers } from "@account/helpers/account_tax";
 import { SnoozedProductTracker } from "@point_of_sale/app/models/utils/snooze_tracker";
 import { Domain } from "@web/core/domain";
+import { GeneratePrinterData } from "../utils/printer/generate_printer_data";
 
 const { DateTime } = luxon;
 export const CONSOLE_COLOR = "#F5B427";
@@ -79,6 +80,7 @@ export class PosStore extends WithLazyGetterTrap {
         "alert",
         "pos_router",
         "mail.sound_effects",
+        "customer_display_service",
     ];
 
     constructor() {
@@ -100,6 +102,7 @@ export class PosStore extends WithLazyGetterTrap {
             action,
             pos_router,
             alert,
+            customer_display_service,
         }
     ) {
         this.env = env;
@@ -115,6 +118,7 @@ export class PosStore extends WithLazyGetterTrap {
         this.router = pos_router;
         this.sound = env.services["mail.sound_effects"];
         this.notification = notification;
+        this.customerDisplay = customer_display_service;
         this.pushOrderMutex = new Mutex();
         this.router.popStateCallback = this.handleUrlParams.bind(this);
         this.searchProductDBState = null;
@@ -154,6 +158,7 @@ export class PosStore extends WithLazyGetterTrap {
             type: "pending",
             message: _t("Checking Local Network Access permission..."),
         };
+        this.debounceUpdateCustomerDisplay = debounce(this.sendOrderToCustomerDisplay, 100);
 
         this.syncingOrders = new Set();
         await this.initServerData();
@@ -257,6 +262,7 @@ export class PosStore extends WithLazyGetterTrap {
         }
 
         this.router.navigate(routeName, routeParams);
+        this.debounceUpdateCustomerDisplay();
         return true;
     }
 
@@ -314,6 +320,10 @@ export class PosStore extends WithLazyGetterTrap {
                     this.router.state.current === "LoginScreen" && this.navigate("SaverScreen"),
             },
         ];
+    }
+
+    get customerDisplayPath() {
+        return `/pos_customer_display/${this.config.id}/${this.device.identifier}`;
     }
 
     async reloadData(fullReload = false) {
@@ -390,6 +400,7 @@ export class PosStore extends WithLazyGetterTrap {
                       params: this.router.state.params,
                   };
         this.navigate(page.page, page.params);
+        await this.initCustomerDisplay();
         return process;
     }
 
@@ -3203,6 +3214,39 @@ export class PosStore extends WithLazyGetterTrap {
 
     isProductSnoozed(product) {
         return this.snoozedProductTracker.isProductSnoozed(product);
+    }
+
+    async initCustomerDisplay() {
+        await this.customerDisplay.initSender(
+            this.device.identifier,
+            this.models,
+            GeneratePrinterData
+        );
+
+        // List of model-event pairs that should trigger a customer display update.
+        const customerDisplayEventListeners = [
+            { model: "pos.order", event: "create" },
+            { model: "pos.order", event: "update" },
+            { model: "pos.order", event: "delete" },
+            { model: "pos.order.line", event: "update" },
+            { model: "pos.payment", event: "update" },
+        ];
+        for (const { model, event: eventName } of customerDisplayEventListeners) {
+            this.models[model].addEventListener(
+                eventName,
+                this.debounceUpdateCustomerDisplay.bind(this)
+            );
+        }
+    }
+
+    sendOrderToCustomerDisplay() {
+        if (["SaverScreen", "LoginScreen"].includes(this.router.state.current)) {
+            this.customerDisplay.send({
+                displayScreenSaver: true,
+            });
+        } else {
+            this.customerDisplay.sendOrder(this.selectedOrder);
+        }
     }
 }
 
