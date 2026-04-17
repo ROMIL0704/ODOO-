@@ -706,7 +706,7 @@ class ProductTemplate(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         ''' Store the initial standard price in order to be able to retrieve the cost of a product template for a given date'''
-        templates = super().create(vals_list)
+        templates = super(ProductTemplate, self.with_context(skip_standard_price_tracking=True)).create(vals_list)
         if self.env.context.get("create_product_product", True):
             templates._create_variant_ids()
 

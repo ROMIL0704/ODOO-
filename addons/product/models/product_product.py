@@ -783,6 +783,19 @@ class ProductProduct(models.Model):
         # Make sure the `create_product_product` context is not kept, unless it was already set.
         return products.with_env(self.env)
 
+    def write(self, vals):
+        if 'standard_price' in vals and not self.env.context.get('skip_standard_price_tracking'):
+            self._track_add({
+                product.id: {'standard_price': product.standard_price} for product in self
+            })
+            single_variant_products = self.filtered(
+                lambda p: p.product_tmpl_id.product_variant_count == 1,
+            )
+            single_variant_products.mapped('product_tmpl_id')._track_add({
+                product.product_tmpl_id.id: {'standard_price': product.standard_price} for product in single_variant_products
+            })
+        return super().write(vals)
+
     def action_archive(self):
         records = self.filtered('active')
         combo_items = self.env['product.combo.item'].search([('product_id', 'in', records.ids)])
