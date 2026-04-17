@@ -2,7 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import api, models, _
-from odoo.tools import format_datetime
+from odoo.tools import format_date, format_datetime
 from markupsafe import Markup
 
 
@@ -21,6 +21,10 @@ def autoIncrement():
 class StockTraceabilityReport(models.TransientModel):
     _name = 'stock.traceability.report'
     _description = 'Traceability Report'
+
+    @api.model
+    def _has_expiration_date(self):
+        return 'expiration_date' in self.env['stock.lot']._fields
 
     @api.model
     def _get_move_lines(self, move_lines, line_id=None):
@@ -134,6 +138,7 @@ class StockTraceabilityReport(models.TransientModel):
         res_model, res_id, ref = self._get_reference(move_line)
         dummy, is_used = self._get_linked_move_lines(move_line)
         location_source, location_destination = self._get_partner_names(move_line)
+        has_expiration_date = self._has_expiration_date()
         data = [{
             'level': level,
             'unfoldable': unfoldable,
@@ -147,6 +152,7 @@ class StockTraceabilityReport(models.TransientModel):
             'product_qty_uom': "%s %s" % (self._quantity_to_str(move_line.uom_id, move_line.product_id.uom_id, move_line.quantity), move_line.product_id.uom_id.name),
             'lot_name': move_line.lot_id.name,
             'lot_id': move_line.lot_id.id,
+            'expiration_date': has_expiration_date and move_line.lot_id.expiration_date or False,
             'location_source': location_source,
             'location_destination': location_destination,
             'partner_id': move_line.picking_partner_id.id,
@@ -160,6 +166,8 @@ class StockTraceabilityReport(models.TransientModel):
     def _final_vals_to_lines(self, final_vals, level):
         lines = []
         for data in final_vals:
+            has_expiration_date = bool(data.get('expiration_date'))
+            expiration_date = data.get('expiration_date', False) and format_date(self.env, data['expiration_date'])
             lines.append({
                 'id': autoIncrement(),
                 'model': data['model'],
@@ -169,6 +177,7 @@ class StockTraceabilityReport(models.TransientModel):
                 'is_used': data.get('is_used', False),
                 'lot_name': data.get('lot_name', False),
                 'lot_id': data.get('lot_id', False),
+                'has_expiration_date': has_expiration_date,
                 'reference': data.get('reference_id', False),
                 'location_source': data.get('location_source', False),
                 'location_destination': data.get('location_destination', False),
@@ -180,12 +189,14 @@ class StockTraceabilityReport(models.TransientModel):
                             data.get('product_id', False),
                             format_datetime(self.env, data.get('date', False), tz=False, dt_format=False),
                             data.get('lot_name', False),
+                            expiration_date,
                             data.get('location_source', False),
                             data.get('location_destination', False),
                             data.get('product_qty_uom', 0)],
                 'level': level,
                 'unfoldable': data['unfoldable'],
             })
+
         return lines
 
     def _get_linked_move_lines(self, move_line):

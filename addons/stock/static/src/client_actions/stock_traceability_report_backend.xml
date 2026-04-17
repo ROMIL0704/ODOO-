@@ -7,11 +7,14 @@
                 <t t-set-slot="control-panel-buttons">
                     <div class="o_cp_buttons" role="toolbar" aria-label="Control panel buttons" t-custom-ref="buttons">
                         <button type="button" class="btn btn-primary" t-on-click="() => this.onClickPrint()">Print</button>
+                        <button t-if="this.state.fold_counter !== this.state.total_lines_count" type="button" class="btn btn-secondary ms-1" t-on-click="() => this.onClickUnfold()">Unfold</button>
+                        <button t-else="" type="button" class="btn btn-secondary ms-1" t-on-click="() => this.onClickFold()">Fold</button>
                     </div>
                 </t>
 
                 <div class="container-fluid o_stock_reports_page o_stock_reports_no_print">
                     <t t-if="this.state.lines.length">
+                        <t t-set="hasExpirationDate" t-value="this.hasExpirationDate()"/>
                         <h1 class="o_report_heading text-start">Traceability Report</h1>
                         <div class="o_stock_reports_table table-responsive">
                             <table class="table">
@@ -21,6 +24,7 @@
                                         <th class="o_report_line_header">Product</th>
                                         <th class="o_report_line_header">Date</th>
                                         <th class="o_report_line_header">Lot/Serial #</th>
+                                        <th t-if="hasExpirationDate" class="o_report_line_header">Expiration Date</th>
                                         <th class="o_report_line_header">From</th>
                                         <th class="o_report_line_header">To</th>
                                         <th class="o_report_line_header">Quantity</th>
@@ -30,6 +34,7 @@
                                     <t t-call="stock.ReportMRPLines">
                                         <t t-set="lines" t-value="this.state.lines"/>
                                         <t t-set="hasUpDown" t-value="true"/>
+                                        <t t-set="hasExpirationDate" t-value="hasExpirationDate"/>
                                     </t>
                                 </tbody>
                             </table>
@@ -45,7 +50,7 @@
         <t t-foreach="lines" t-as="line" t-key="line.id">
             <t t-set="column" t-value="0" />
             <tr t-att-class="line.model === 'stock.move.line' ? 'o_stock_reports_level0' : 'o_stock_reports_default_style'">
-                <t t-foreach="line.columns" t-as="col" t-key="col_index">
+                <t t-foreach="this.getLineColumns(line, hasExpirationDate)" t-as="col" t-key="col_index">
                     <td t-att-class="line.unfoldable ? 'o_stock_reports_unfoldable' : ''">
                         <t t-if="col_first">
                             <span t-attf-style="margin-left: {{line.level}}px"/>
@@ -78,6 +83,7 @@
             <t t-if="!line.isFolded and line.lines.length" t-call="stock.ReportMRPLines">
                 <t t-set="lines" t-value="line.lines"/>
                 <t t-set="hasUpDown" t-value="false"/>
+                <t t-set="hasExpirationDate" t-value="hasExpirationDate"/>
             </t>
         </t>
     </t>

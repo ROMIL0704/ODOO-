@@ -12,6 +12,10 @@ function processLine(line) {
     return { ...line, lines: [], isFolded: true };
 }
 
+function countUnfoldableLines(lines) {
+    return lines.filter((line) => line.unfoldable).length;
+}
+
 function extractPrintData(lines) {
     const data = [];
     for (const line of lines) {
@@ -48,6 +52,9 @@ export class TraceabilityReport extends Component {
 
         this.state = useState({
             lines: this.props.state?.lines || [],
+            // used to know whether we should show the unfold or fold button in the control panel
+            fold_counter: 0, 
+            total_lines_count: 0,
         });
 
         const { active_id, active_model, auto_unfold, context, lot_name, ttype, url, lang } =
@@ -80,6 +87,7 @@ export class TraceabilityReport extends Component {
                 this.context,
             ]);
             this.state.lines = mainLines.map(processLine);
+            this.state.total_lines_count = countUnfoldableLines(this.state.lines);
         }
     }
 
@@ -141,6 +149,48 @@ export class TraceabilityReport extends Component {
         });
     }
 
+    hasExpirationDate(lines = this.state.lines) {
+        for (const line of lines) {
+            if (line.has_expiration_date || this.hasExpirationDate(line.lines)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    getLineColumns(line, hasExpirationDate) {
+        if (hasExpirationDate) {
+            return line.columns;
+        }
+        return line.columns.filter((col, index) => index !== 4);
+    }
+
+    async onClickUnfold() {
+        const unfoldLines = async (lines) => {
+            for (const line of lines) {
+                if (line.unfoldable) {
+                    if (line.isFolded) {
+                        await this.toggleLine(line);
+                    }
+                    await unfoldLines(line.lines);
+                }
+            }
+        };
+        await unfoldLines(this.state.lines);
+    }
+
+    onClickFold() {
+        const foldLines = (lines) => {
+            for (const line of lines) {
+                if (!line.isFolded) {
+                    this.toggleLine(line);
+                }
+                foldLines(line.lines);
+            }
+        };
+        foldLines(this.state.lines);
+    }
+
     async toggleLine(line) {
         line.isFolded = !line.isFolded;
         if (!line.lines.length) {
@@ -151,7 +201,12 @@ export class TraceabilityReport extends Component {
                     level: line.level + 30 || 1,
                 })
             ).map(processLine);
+            this.state.total_lines_count += countUnfoldableLines(line.lines);
         }
+        this.state.fold_counter = Math.max(
+            this.state.fold_counter + (line.isFolded ? -1 : 1),
+            0
+        );
     }
 }
 
