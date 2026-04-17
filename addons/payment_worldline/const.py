@@ -16,6 +16,7 @@ DEFAULT_PAYMENT_METHOD_CODES = {
 PAYMENT_METHODS_MAPPING = {
     "alipay_plus": 5405,
     "amex": 2,
+    "blik": 3204,
     "bancontact": 3012,
     "bizum": 5001,
     "cartes_bancaires": 130,
@@ -34,6 +35,8 @@ PAYMENT_METHODS_MAPPING = {
     "p24": 3124,
     "paypal": 840,
     "post_finance_pay": 3203,
+    "swish": 350,
+    "sepa_direct_debit": 771,
     "twint": 5407,
     "upi": 56,
     "visa": 1,
