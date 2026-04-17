@@ -113,6 +113,13 @@ class SaleOrder(models.Model):
             },
         }
 
+    def action_open_shipment_wizard(self):
+        self.ensure_one()
+        delivery_note = self.env["delivery.note"]._create_from_sale_order(self)
+        return delivery_note._get_records_action(
+            name=self.env._("Ship Order %s", self.name), target="new"
+        )
+
     def _prepare_delivery_line_vals(self, carrier, price_unit):
         context = {}
         if self.partner_id:
