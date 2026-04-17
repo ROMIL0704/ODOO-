@@ -9,10 +9,10 @@
             <xpath expr="//field[@name='vat']" position="attributes">
                 <attribute name="required">l10n_in_is_gst_registered_enabled and l10n_in_gst_treatment in ['regular', 'composition', 'special_economic_zone', 'deemed_export']</attribute>
             </xpath>
-            <xpath expr="//field[@name='vat']" position="before">
+            <xpath expr="//div[@name='vat_container']" position="before">
                 <field name="l10n_in_gst_treatment" invisible="'IN' not in fiscal_country_codes or not l10n_in_is_gst_registered_enabled" readonly="parent_id"/>
             </xpath>
-            <xpath expr="//field[@name='vat']" position="after">
+            <xpath expr="//div[@name='vat_container']" position="after">
                 <field name="l10n_in_pan_entity_id" invisible="country_code != 'IN'" readonly="parent_id"/>
                 <field name="l10n_in_tan" invisible="country_code != 'IN' or not l10n_in_pan_entity_id" readonly="parent_id"/>
             </xpath>
@@ -58,12 +58,12 @@
         </field>
     </record>
 
-    <record id="l10n_in_view_partner_base_vat_form" model="ir.ui.view">
+    <record id="l10n_in_view_partner_form_inherited" model="ir.ui.view">
         <field name="name">l10n.in.gstin.status.view.partner.inherit</field>
         <field name="model">res.partner</field>
-        <field name="inherit_id" ref="base_vat.view_partner_base_vat_form" />
+        <field name="inherit_id" ref="base.view_partner_form" />
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='vies_valid']" position="after">
+            <xpath expr="//field[@name='vat']" position="after">
                 <span invisible="country_code != 'IN' or not l10n_in_gstin_status_feature_enabled or not vat or 'IN' not in fiscal_country_codes">
                     <span invisible="not l10n_in_gstin_verified_date or not l10n_in_gstin_verified_status"
                         class="oe_inline text-success">Active</span>
