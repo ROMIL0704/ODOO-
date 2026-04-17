@@ -371,7 +371,7 @@ class WebsiteAuthSignupHome(AuthSignupHome):
         if not user:
             return response
 
-        # Prepare and log message for fields not in res.users model.
+        # Prepare and log a message for fields not present in the `res.users`.
         partner = user.partner_id
         message_body, attachment_vals_list = self._prepare_message_for_non_existing_field(partner, kwargs)
 

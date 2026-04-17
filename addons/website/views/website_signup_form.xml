@@ -14,7 +14,7 @@
                 <span class="s_website_form_label_content">Email</span>
                 <span class="s_website_form_mark"> *</span>
             </label>
-            <input class="form-control s_website_form_input" type="text" name="login" placeholder="name@example.com" data-fill-with="login" t-att-value="login" id="login" autocapitalize="off" autocomplete="off" required="required" t-att-autofocus="'autofocus' if login else None"/>
+            <input class="form-control s_website_form_input" type="text" name="login" placeholder="name@example.com" data-fill-with="login" t-att-value="login" id="login" autocapitalize="off" autocomplete="off" required="required"/>
         </div>
 
         <div data-name="Field" class="s_website_form_field mb-3 s_website_form_model_required field-password o_caps_lock_warning" data-type="password">
@@ -23,8 +23,8 @@
                 <span class="s_website_form_mark"> *</span>
             </label>
             <div class="input-group mb-1">
-                <input class="form-control s_website_form_input" type="password" name="password" placeholder="••••••••••" data-fill-with="password" t-att-value="password" id="password" autocapitalize="off" autocomplete="off" required="required" t-att-autofocus="'autofocus' if autofocus else None"/>
-                <button type="button" class="btn btn-sm btn-secondary o_show_password">
+                <input class="form-control s_website_form_input" type="password" name="password" placeholder="••••••••••" data-fill-with="password" t-att-value="password" id="password" autocapitalize="off" autocomplete="off" required="required"/>
+                <button type="button" class="btn btn-sm border border-start-0 o_show_password">
                     <i class="fa fa-eye"/>
                 </button>
             </div>
@@ -36,8 +36,8 @@
                 <span class="s_website_form_mark"> *</span>
             </label>
             <div class="input-group mb-1">
-                <input class="form-control s_website_form_input" type="password" name="confirm_password" placeholder="••••••••••" data-fill-with="confirm_password" t-att-value="confirm_password" autofocus="autofocus" id="confirm_password" autocapitalize="off" autocomplete="off" required="required"/>
-                <button type="button" class="btn btn-sm btn-secondary o_show_password">
+                <input class="form-control s_website_form_input" type="password" name="confirm_password" placeholder="••••••••••" data-fill-with="confirm_password" t-att-value="confirm_password" id="confirm_password" autocapitalize="off" autocomplete="off" required="required"/>
+                <button type="button" class="btn btn-sm border border-start-0 o_show_password">
                     <i class="fa fa-eye"/>
                 </button>
             </div>
@@ -46,7 +46,7 @@
 
     <template id="website_signup" inherit_id="auth_signup.signup">
         <xpath expr="//form[hasclass('oe_signup_form')]" position="replace">
-            <section class="s_website_form pt40 pb40 o_signup oe_unremovable" data-vcss="001" data-snippet="s_website_form" data-name="Form" t-ignore="True">
+            <section class="s_website_form pt40 pb40 oe_unremovable" data-vcss="001" data-snippet="s_website_form" data-name="Form" t-ignore="True">
                 <div class="container">
                     <form id="o_signup_form" class="oe_signup_form o_mark_required" action="/web/signup" data-model_name="res.users" data-success-mode="redirect" data-mark="*" data-success-page="/my" hide-change-model="true" data-custom-url-submit="true">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
