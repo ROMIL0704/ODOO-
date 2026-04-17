@@ -320,14 +320,20 @@ class ProductPricelistItem(models.Model):
 
     @api.constrains('base_pricelist_id', 'pricelist_id', 'base')
     def _check_pricelist_recursion(self):
-        def dfs_path(from_item, path, seen=set()):
+        def dfs_path(from_item, path, seen=None):
+            if seen is None:
+                seen = set()
             if from_item.base_pricelist_id in path:
                 return path + from_item.base_pricelist_id
-            for to_item in from_item.base_pricelist_id.item_ids:
-                if to_item.base != 'pricelist' or to_item.id in seen:
+            pricelist_based_items = self.env['product.pricelist.item'].search([
+                ('pricelist_id', '=', from_item.base_pricelist_id.id),
+                ('base', '=', 'pricelist'),
+            ])
+            for to_item in pricelist_based_items:
+                if to_item.id in seen:
                     continue
                 seen.add(to_item.id)
-                if res := dfs_path(to_item, path + from_item.base_pricelist_id):
+                if res := dfs_path(to_item, path + from_item.base_pricelist_id, seen):
                     return res
             return path.browse()
 
