@@ -3,6 +3,7 @@ import { rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { Cache } from "@web/core/utils/cache";
 import { BuilderAction } from "@html_builder/core/builder_action";
+import { selectElements } from "@html_editor/utils/dom_traversal";
 
 /**
  * @typedef {object} Template
@@ -456,3 +457,25 @@ export function setDatasetIfUndefined(snippetEl, optionName, value) {
 }
 
 registry.category("website-plugins").add(DynamicSnippetOptionPlugin.id, DynamicSnippetOptionPlugin);
+
+class DynamicFilterSnippetPlugin extends Plugin {
+    static id = "dynamicFilterSnippet";
+    /** @type {import("plugins").WebsiteResources} */
+    resources = {
+        clean_for_save_processors: (root) => {
+            for (const dynamicFilterSnippetEl of selectElements(
+                root,
+                "[data-oe-dynamic-filter-snippet]"
+            )) {
+                dynamicFilterSnippetEl.replaceChildren();
+                const params = dynamicFilterSnippetEl.getAttribute(
+                    "data-oe-dynamic-filter-snippet"
+                );
+                dynamicFilterSnippetEl.removeAttribute("data-oe-dynamic-filter-snippet");
+                dynamicFilterSnippetEl.setAttribute("t-dynamic-filter-snippet", params);
+            }
+        },
+    };
+}
+
+registry.category("website-plugins").add(DynamicFilterSnippetPlugin.id, DynamicFilterSnippetPlugin);

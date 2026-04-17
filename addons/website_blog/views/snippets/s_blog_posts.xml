@@ -1,5 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+
+<template id="s_dynamic_blog_posts_container">
+    <div t-attf-class="s_dynamic_snippet_row row #{extra_classes}">
+        <t t-foreach="data" t-as="data_entry">
+            <div t-attf-class="#{column_classes}">
+                <t t-out="data_entry"/>
+            </div>
+        </t>
+    </div>
+</template>
+
+<template id="s_blog_posts_ssr" name="Blog Posts">
+    <t t-call="website.s_dynamic_filter_snippet_template"
+        snippet_name.f="s_blog_posts_ssr"
+        main_page_url.f="/blog"
+        snippet_classes="'s_dynamic_snippet_blog_posts_ssr %s' % snippet_extra_classes"
+        snippet_title.f="Latest Stories"
+        snippet_description.f="Explore fresh ideas and updates from our editorial team."
+        filter_param="json.dumps(dict(
+            content_template_key='website_blog.dynamic_filter_template_blog_post_big_picture',
+            wrapper_template_key='website_blog.s_dynamic_blog_posts_container',
+            content_extra_data=dict(blog_posts_post_author_active=True, blog_posts_post_teaser_active=True, blog_posts_post_date_active=True, blog_posts_post_category_active=True, blog_posts_post_new_active=True),
+            wrapper_extra_data=dict(extra_classes='g-3', column_classes='col-12 col-sm-6 col-lg-4'),
+            filter_xmlid='website_blog.dynamic_filter_latest_blog_posts',
+        ))">
+        <t t-out="0"/>
+    </t>
+</template>
+
+<template id="s_blog_posts_big_picture_ssr" name="Blog Posts Big Picture 2">
+    <t t-set="snippet_extra_classes" t-value="'s_blog_post_big_picture s_blog_posts_effect_marley s_blog_posts_post_picture_size_default'"/>
+    <t t-call="website_blog.s_blog_posts_ssr">
+        <t t-call="website_blog.s_dynamic_snippet_blog_posts_preview_data"/>
+    </t>
+</template>
+
 <!-- Snippet -->
 <template id="s_blog_posts" name="Blog Posts">
     <t t-call="website.s_dynamic_snippet_template"

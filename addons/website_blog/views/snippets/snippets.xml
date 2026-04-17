@@ -7,6 +7,7 @@
             t-thumbnail="/website/static/src/img/snippets_thumbs/s_blog_posts.svg"/>
     </xpath>
     <xpath expr="//t[@id='blog_posts_hook']" position="replace">
+        <t t-snippet="website_blog.s_blog_posts_big_picture_ssr" string="Blog Posts" group="blogs" label="Blog"/>
         <t t-snippet="website_blog.s_blog_posts_big_picture" string="Blog Posts" group="blogs" label="Blog"/>
         <t t-snippet="website_blog.s_blog_posts_card" string="Blog Posts" group="blogs" label="Blog"/>
         <t t-snippet="website_blog.s_blog_posts_horizontal" string="Blog Posts" group="blogs" label="Blog"/>
