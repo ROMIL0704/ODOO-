@@ -47,11 +47,7 @@
             <field name="domain_force">
                 [
                     ('is_self', '=', True),
-                    "|",
-                        ("channel_id.channel_type", "!=", "channel"),
-                        "|",
-                            ("channel_id.group_public_id", "=", False),
-                            ("channel_id.group_public_id", "in", user.all_group_ids.ids),
+                    ("channel_id", "access", "read"),
                 ]
             </field>
             <!--
@@ -77,19 +73,7 @@
                 ]"
             />
             <field name="domain_force">
-                [
-                    "|",
-                        "&amp;",
-                            ("channel_id.channel_type", "!=", "channel"),
-                            "|",
-                                ("channel_id.is_member", "=", True),
-                                ("channel_id.parent_channel_id.is_member", "=", True),
-                        "&amp;",
-                            ("channel_id.channel_type", "=", "channel"),
-                            "|",
-                                ("channel_id.group_public_id", "=", False),
-                                ("channel_id.group_public_id", "in", user.all_group_ids.ids),
-                ]
+                [("channel_id", "access", "read")]
             </field>
             <field name="perm_create" eval="False"/>
             <field name="perm_write" eval="False"/>
@@ -156,9 +140,7 @@
                 [
                     ('is_self', '=', True),
                     ('channel_id.channel_type', '=', 'channel'),
-                    '|',
-                        ('channel_id.group_public_id', '=', False),
-                        ('channel_id.group_public_id', 'in', user.all_group_ids.ids)
+                    ("channel_id", "access", "read"),
                 ]
             </field>
             <!--
@@ -178,9 +160,7 @@
                 [
                     ('is_self', '=', False),
                     ('channel_id.channel_type', '=', 'channel'),
-                    '|',
-                        ('channel_id.group_public_id', '=', False),
-                        ('channel_id.group_public_id', 'in', user.all_group_ids.ids)
+                    ("channel_id", "access", "read"),
                 ]
             </field>
             <field name="perm_read" eval="False"/>
@@ -219,19 +199,7 @@
                 ]"
             />
             <field name="domain_force">
-                [
-                    "|",
-                        "&amp;",
-                            ("channel_id.channel_type", "!=", "channel"),
-                            "|",
-                                ("channel_id.is_member", "=", True),
-                                ("channel_id.parent_channel_id.is_member", "=", True),
-                        "&amp;",
-                            ("channel_id.channel_type", "=", "channel"),
-                            "|",
-                                ("channel_id.group_public_id", "=", False),
-                                ("channel_id.group_public_id", "in", user.all_group_ids.ids),
-                ]
+                [("channel_id", "access", "read")]
             </field>
             <field name="perm_create" eval="False"/>
             <field name="perm_write" eval="False"/>
