@@ -22,12 +22,11 @@ export class BuilderRange extends Component {
         max: { type: Number, optional: true },
         step: { type: Number, optional: true },
         default: { type: Number, optional: true },
-        displayRangeValue: { type: Boolean, optional: true },
-        computedOutput: { type: Function, optional: true },
         unit: { type: String, optional: true },
         saveUnit: { type: String, optional: true },
         applyWithUnit: { type: Boolean, optional: true },
         withNumberInput: { type: Boolean, optional: true },
+        displayNormalizedValue: { type: Boolean, optional: true },
     };
     static defaultProps = {
         ...BuilderComponent.defaultProps,
@@ -35,15 +34,21 @@ export class BuilderRange extends Component {
         max: 100,
         step: 1,
         default: 0,
-        displayRangeValue: false,
         applyWithUnit: true,
         withNumberInput: false,
+        displayNormalizedValue: false,
     };
     static components = { BuilderComponent, BuilderNumberInputBase };
 
     setup() {
         if (this.props.saveUnit && !this.props.unit) {
             throw new Error("'unit' must be defined to use the 'saveUnit' props");
+        }
+
+        if (this.props.displayNormalizedValue && !this.props.withNumberInput) {
+            throw new Error(
+                "'withNumberInput' must be enabled to use the 'displayNormalizedValue' prop"
+            );
         }
 
         if (this.props.withNumberInput) {
@@ -71,13 +76,29 @@ export class BuilderRange extends Component {
         this.preview = (value) => {
             if (this.props.withNumberInput) {
                 // Syncronize the values of range and text inputs during preview
-                this.inputRefNumber.el.value = value;
-                this.inputRefRange.el.value = value;
+                this.inputRefNumber.el.value = this.convertToRatio(value);
+                this.inputRefRange.el.value = value || this.min;
                 this.state.value = this.parseDisplayValue(value);
             }
             return preview(value);
         };
         this.state = state;
+    }
+
+    convertToRatio(value) {
+        if (!this.props.displayNormalizedValue || !value) {
+            return value;
+        }
+        const ratioValue = ((parseFloat(value) - this.min) / (this.max - this.min)) * 99 + 1;
+        return Math.round(ratioValue);
+    }
+
+    convertToValue(value) {
+        if (!this.props.displayNormalizedValue || !value) {
+            return String(value);
+        }
+        const originalValue = ((parseFloat(value) - 1) / 99) * (this.max - this.min) + this.min;
+        return String(originalValue.toFixed(2));
     }
 
     onChangeRange(e) {
@@ -87,9 +108,6 @@ export class BuilderRange extends Component {
 
     onInputRange(e) {
         this.preview(e.target.value);
-        if (this.props.displayRangeValue) {
-            this.state.value = this.parseDisplayValue(e.target.value);
-        }
     }
 
     onKeydownRange(e) {
@@ -112,22 +130,32 @@ export class BuilderRange extends Component {
         this.debouncedCommitNumberValue();
     }
 
-    get inputValueRange() {
-        return this.state.value ? this.formatRawValue(this.state.value) : "0";
+    clampValueForInput(value) {
+        // When displayNormalizedValue is true, the input displays ratioed
+        // values. So we simply clamp to that range. When false, use the
+        // original clampValue.
+        if (this.props.displayNormalizedValue) {
+            return Math.clamp(value, 1, 100);
+        }
+        return this.clampValue(value);
     }
 
-    get displayValueRange() {
-        let value = this.inputValueRange;
-        if (this.props.computedOutput) {
-            value = this.props.computedOutput(value);
-        } else if (this.props.unit) {
-            value = `${value}${this.props.unit}`;
-        }
-        return value;
+    onPreviewNumberInput(value) {
+        this.preview(this.convertToValue(value));
+    }
+
+    onCommitNumberInput(value) {
+        const originalValue = value ? this.convertToValue(value) : this.min.toString();
+        const committedValue = this.commit(originalValue);
+        return this.convertToRatio(committedValue);
+    }
+
+    get inputValueRange() {
+        return this.formatRawValue(this.state.value || this.min);
     }
 
     get displayValueNumber() {
-        return this.formatRawValue(this.state.value).toString();
+        return this.formatRawValue(this.convertToRatio(this.state.value || this.min));
     }
 
     get className() {
@@ -145,5 +173,11 @@ export class BuilderRange extends Component {
 
     get textInputBaseProps() {
         return pick(this.props, ...Object.keys(textInputBasePassthroughProps));
+    }
+
+    get step() {
+        return this.props.displayNormalizedValue
+            ? Math.round((this.props.step / (this.max - this.min)) * 99)
+            : this.props.step;
     }
 }
