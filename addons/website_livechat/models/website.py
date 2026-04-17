@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models, _
+from odoo import api, fields, models
+
 from odoo.addons.mail.tools.discuss import add_guest_to_context
 
 
@@ -19,3 +20,7 @@ class Website(models.Model):
             # sudo - im_livechat.channel: getting bsaic info related to live chat channel is allowed.
             return self.channel_id.sudo().get_livechat_info()
         return {}
+
+    @api.model
+    def _get_settings_to_transfer_to_new_default_website(self):
+        return super()._get_settings_to_transfer_to_new_default_website() + ['channel_id']

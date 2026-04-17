@@ -1202,3 +1202,7 @@ class Website(models.Model):
         :rtype: dict
         """
         return json_scriptsafe.dumps(self._prepare_ecommerce_store_markup_data(), indent=2)
+
+    @api.model
+    def _get_settings_to_transfer_to_new_default_website(self):
+        return super()._get_settings_to_transfer_to_new_default_website() + ['salesperson_id', 'salesteam_id']

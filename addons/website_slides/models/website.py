@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models, _
+from odoo import _, api, fields, models
 
 
 class Website(models.Model):
@@ -21,3 +21,7 @@ class Website(models.Model):
         if search_type == 'slides':
             result.append(self.env['slide.slide']._search_get_detail(self, order, options))
         return result
+
+    @api.model
+    def _get_settings_to_transfer_to_new_default_website(self):
+        return super()._get_settings_to_transfer_to_new_default_website() + ['website_slide_google_app_key']
