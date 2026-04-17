@@ -20,11 +20,13 @@ import typing
 import zoneinfo
 from opcode import opmap, opname
 from types import CodeType
+from weakref import WeakValueDictionary
 
 import werkzeug
 from psycopg2 import OperationalError
 
 import odoo.exceptions
+from odoo.tools.misc import freehash
 
 from .runtime import (
     _MONITORING_BUILTINS,
@@ -479,7 +481,20 @@ Pre-wrapped modules are provided as attributes of `odoo.tools.safe_eval`.
     return d
 
 
+_wrapped_modules = WeakValueDictionary()
+
+
 class wrap_module:
+
+    def __new__(cls, module, attributes):
+        hash_ = freehash((module, attributes))
+        try:
+            return _wrapped_modules[hash_]
+        except KeyError:
+            _wrapped_modules[hash_] = instance = super().__new__(cls)
+            instance.__init = False
+            return instance
+
     def __init__(self, module, attributes):
         """Helper for wrapping a package/module to expose selected attributes
 
@@ -489,6 +504,10 @@ class wrap_module:
                                     are used as an ``attributes`` in case the
                                     corresponding item is a submodule
         """
+        if self.__init:
+            return
+        self.__init = True
+
         # builtin modules don't have a __file__ at all
         modfile = getattr(module, '__file__', '(built-in)')
         self._repr = f"<wrapped {module.__name__!r} ({modfile})>"
@@ -496,6 +515,8 @@ class wrap_module:
             target = getattr(module, attrib)
             if isinstance(target, types.ModuleType):
                 target = wrap_module(target, attributes[attrib])
+            else:
+                safe_whitelist.add_obj(target)
             setattr(self, attrib, target)
 
     def __repr__(self):
