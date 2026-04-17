@@ -1,4 +1,4 @@
-from odoo import models
+from odoo import api, models
 
 
 class ResPartner(models.Model):
@@ -48,3 +48,10 @@ class ResPartner(models.Model):
                 and vat_number[0].upper() in 'ABCDEFGHJNPQRSUVW'\
                 and vat_number[1:-1].isdigit():
                 partner.is_company = True
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        res = super().create(vals_list)
+        for partner in res.filtered(lambda p: p.country_code in ('ES', False) and p.vat and p != p.commercial_partner_id):
+            partner.vat = ""
+        return res
