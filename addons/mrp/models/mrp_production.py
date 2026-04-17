@@ -980,7 +980,16 @@ class MrpProduction(models.Model):
                     production.name = picking_type.sequence_id.next_by_id()
                     moves_to_reassign |= production.move_raw_ids
 
+<<<<<<< d6543e5d2a82804ae390eed7e0a0e84c3a44e379
         res = super(MrpProduction, self).write(vals)
+||||||| abb18fba3a5e68178703bcb097c7bf95793141ab
+        res = super().write(vals)
+=======
+        if 'qty_producing' in vals:
+            res = super(MrpProduction, self.with_context(auto_conso=True)).write(vals)
+        else:
+            res = super().write(vals)
+>>>>>>> c86b6aa19bbe9f6e3690502d8152dd0b3f6c47d6
 
         for production in self:
             if 'date_start' in vals and not self.env.context.get('force_date', False):
