@@ -1260,9 +1260,14 @@
                                                     'list_view_ref': 'account.view_account_list_from_entry',
                                                     'from_bill': move_type == 'in_invoice',
                                                }"
+<<<<<<< 705fd82b6f69fcb6f3a3858febd3883dbf16f879
                                                widget="m2o_cell_with_extra_m2o_fields"
+||||||| 86b2da224a5c543b279a188928bd47e4d59c2037
+=======
+                                               widget="many2one_account_account"
+>>>>>>> 43659873893d219e84300b99df6a7f381f5f66b2
                                                groups="account.group_account_readonly"
-                                               options="{'no_quick_create': True}"
+                                               options="{'no_quick_create': True, 'no_open': True}"
                                                domain="[('company_ids', 'parent_of', company_id), ('account_type', 'not in', ('asset_receivable', 'liability_payable', 'off_balance'))]"
                                                required="display_type not in ('line_section', 'line_subsection', 'line_note')"/>
                                         <field name="analytic_distribution" widget="analytic_distribution"
