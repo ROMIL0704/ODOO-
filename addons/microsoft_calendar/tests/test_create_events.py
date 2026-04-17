@@ -250,6 +250,36 @@ class TestCreateEvents(TestCommon):
         self.assertEqual(recurrence.ms_universal_event_id, False)
         self.assertEqual(recurrence.need_sync_m, False)
 
+    @patch.object(MicrosoftCalendarService, 'insert')
+    def test_create_forever_recurrent_event_limited_by_years(self, mock_insert):
+        """
+        Forever recurrences should be capped by `calendar.max_recurrence_years` before being sent to Outlook.
+        """
+        if not self.sync_odoo_recurrences_with_outlook_feature():
+            return
+
+        self.env['ir.config_parameter'].sudo().set_param('calendar.max_recurrence_years', 3)
+        test_cases = [('yearly', 3), ('monthly', 36)]
+
+        for rrule_type, expected_occurrences in test_cases:
+            mock_insert.reset_mock()
+            values = dict(
+                self.recurrent_event_values,
+                name=f'{rrule_type}_forever_event',
+                rrule_type=rrule_type,
+                end_type='forever',
+            )
+
+            record = self.env["calendar.event"].with_user(self.organizer_user).create(values)
+            self.call_post_commit_hooks()
+            record.invalidate_recordset()
+
+            self.assertEqual(record.need_sync_m, False)
+            self.assertEqual(mock_insert.call_count, 1)
+            payload = mock_insert.call_args[0][0]
+            self.assertEqual(payload['recurrence']['range']['type'], 'numbered')
+            self.assertEqual(payload['recurrence']['range']['numberOfOccurrences'], expected_occurrences)
+
     @patch.object(MicrosoftCalendarService, 'get_events')
     def test_create_recurrent_event_from_outlook_organizer_calendar(self, mock_get_events):
         """

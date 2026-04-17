@@ -620,11 +620,18 @@ class CalendarEvent(models.Model):
                 'startDate': (dtstart.date()).isoformat()
             }
 
+            # Limit the recurrence horizon to avoid generating events for hundreds of years.
+            limit_years = int(self.env['ir.config_parameter'].sudo().get_param('calendar.max_recurrence_years', 15))
             if recurrence.end_type == 'count':  # e.g. stop after X occurence
                 rule_range['numberOfOccurrences'] = min(recurrence.count, MAX_RECURRENT_EVENT)
                 rule_range['type'] = 'numbered'
             elif recurrence.end_type == 'forever':
-                rule_range['numberOfOccurrences'] = MAX_RECURRENT_EVENT
+                if recurrence.rrule_type == 'yearly':
+                    rule_range['numberOfOccurrences'] = min(limit_years, MAX_RECURRENT_EVENT)
+                elif recurrence.rrule_type == 'monthly':
+                    rule_range['numberOfOccurrences'] = min(limit_years * 12, MAX_RECURRENT_EVENT)
+                else:
+                    rule_range['numberOfOccurrences'] = MAX_RECURRENT_EVENT
                 rule_range['type'] = 'numbered'
             elif recurrence.end_type == 'end_date':  # e.g. stop after 12/10/2020
                 rule_range['endDate'] = recurrence.until.isoformat()
