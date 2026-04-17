@@ -236,7 +236,7 @@ class AccountEdiFormat(models.Model):
             invoice_node['DescripcionOperacion'] = invoice.invoice_origin[:500] if invoice.invoice_origin else 'manual'
             reagyp = invoice.invoice_line_ids.tax_ids.filtered(lambda t: t.l10n_es_type == 'sujeto_agricultura')
             if invoice.is_sale_document():
-                nif = invoice.company_id.vat[2:] if invoice.company_id.vat.startswith('ES') else invoice.company_id.vat
+                nif = self.env['res.partner']._split_vat(invoice.company_id.vat, 'ES')[1]
                 info['IDFactura']['IDEmisorFactura'] = {'NIF': nif}
                 info['IDFactura']['NumSerieFacturaEmisor'] = invoice.name[:60]
                 if not is_simplified:
@@ -433,7 +433,7 @@ class AccountEdiFormat(models.Model):
             'IDVersionSii': '1.1',
             'Titular': {
                 'NombreRazon': company.name[:120],
-                'NIF': company.vat[2:] if company.vat.startswith('ES') else company.vat,
+                'NIF': self.env['res.partner']._split_vat(company.vat, 'ES')[1],
             },
             'TipoComunicacion': 'A1' if csv_number else 'A0',
         }
